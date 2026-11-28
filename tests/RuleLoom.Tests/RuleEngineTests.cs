@@ -457,6 +457,56 @@ public class RuleEngineTests
         Assert.Contains(message, result.Error!.Message);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_PropertyGetterThrows_FailsTheRulesReadingIt_AndTheOthersRun()
+    {
+        var engine = new TestCatalog().Engine();
+        RuleDefinition[] rules =
+        [
+            new() { Id = "is-null", Name = "N", EventType = "Event", Condition = Conditions.Op("eq", Conditions.Path("Total"), Conditions.Value(null)) },
+            new() { Id = "big", Name = "B", EventType = "Event", Condition = Conditions.Op("gte", Conditions.Path("Total"), Conditions.Value(500)) },
+            new() { Id = "named", Name = "C", EventType = "Event", Condition = Conditions.Op("eq", Conditions.Path("Number"), Conditions.Value("SO-1")) }
+        ];
+
+        var results = (await engine.ExecuteAsync("Event", new BrokenOrder(), rules, TestContext.Current.CancellationToken)).Rules;
+
+        Assert.Equal([RuleExecutionStatus.Failed, RuleExecutionStatus.Failed, RuleExecutionStatus.Matched], results.Select(r => r.Status));
+        Assert.All(results.Take(2), r => Assert.StartsWith("Reading 'Total' on BrokenOrder failed", r.Error!.Message));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PropertyGetterThrowsInAnActionConditionOrParameter_FailsOnlyThatAction()
+    {
+        var engine = new TestCatalog()
+            .Action("read-total", new DelegatingAction(async (action, context, ct) =>
+                ActionResult.Success($"{await action.GetParameterAsync<object?>("total", context, ct)}")))
+            .Action("ok", new DelegatingAction((_, _, _) => Task.FromResult(ActionResult.Success("ok"))))
+            .Engine();
+        var rule = new RuleDefinition
+        {
+            Id = "r", Name = "R", EventType = "Event",
+            Condition = Conditions.Op("eq", Conditions.Path("Number"), Conditions.Value("SO-1")),
+            Actions =
+            [
+                new ActionDefinition { Action = "ok", Condition = Conditions.Op("gte", Conditions.Path("Total"), Conditions.Value(500)) },
+                new ActionDefinition { Action = "read-total", Parameters = { ["total"] = RulePath.Parse("Total") } },
+                new ActionDefinition { Action = "ok" }
+            ]
+        };
+
+        var actions = (await engine.ExecuteAsync("Event", new BrokenOrder(), [rule], TestContext.Current.CancellationToken)).Rules[0].ActionResults;
+
+        Assert.Equal([ActionExecutionStatus.Failed, ActionExecutionStatus.Failed, ActionExecutionStatus.Executed], actions.Select(a => a.Status));
+        Assert.StartsWith("Reading 'Total' on BrokenOrder failed", actions[0].Error!.Message);
+        Assert.Contains("Reading 'Total' on BrokenOrder failed", actions[1].Error!.ToString());
+    }
+
+    private sealed class BrokenOrder
+    {
+        public string Number => "SO-1";
+        public decimal Total => throw new InvalidOperationException("lazy load after dispose");
+    }
+
     private static RuleDefinition CreateRule(string name, string actionType, int priority = 1) =>
         new()
         {

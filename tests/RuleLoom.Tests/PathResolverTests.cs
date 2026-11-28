@@ -83,6 +83,38 @@ public class PathResolverTests
         Assert.Null(new PathResolver().Resolve(new WithIndexer(), "Item"));
     }
 
+    [Theory]
+    [InlineData("Customer.Name")]
+    [InlineData("Customer.Address.City")]
+    [InlineData("ShippedAt.Value.Year")]
+    public void Resolve_NullOnThePath_ReturnsNull(string path)
+    {
+        Assert.Null(new PathResolver().Resolve(new Shipment(), path));
+    }
+
+    [Fact]
+    public void Resolve_PathThroughValues_ReadsThem()
+    {
+        var shipment = new Shipment { Customer = new() { Name = "Ada", Address = new("Sofia") }, ShippedAt = new DateTime(2026, 7, 1) };
+        var resolver = new PathResolver();
+
+        Assert.Equal("Sofia", resolver.Resolve(shipment, "Customer.Address.City"));
+        Assert.Equal(2026, resolver.Resolve(shipment, "ShippedAt.Value.Year"));
+    }
+
+    [Theory]
+    [InlineData("Total")]
+    [InlineData("Customer.Total")]
+    public void Resolve_GetterThrows_ThrowsNamingThePath(string path)
+    {
+        var shipment = new Shipment { Customer = new() };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => new PathResolver().Resolve(shipment, path));
+
+        Assert.Equal($"Reading '{path}' on Shipment failed: NotSupportedException: lazy load after dispose", ex.Message);
+        Assert.IsType<NotSupportedException>(ex.InnerException);
+    }
+
     private sealed class Order
     {
         public Customer Customer { get; init; } = new();
@@ -91,6 +123,17 @@ public class PathResolverTests
     private sealed class Customer
     {
         public string Name { get; init; } = string.Empty;
+        public Address? Address { get; init; }
+        public decimal Total => throw new NotSupportedException("lazy load after dispose");
+    }
+
+    private sealed record Address(string City);
+
+    private sealed class Shipment
+    {
+        public Customer? Customer { get; init; }
+        public DateTime? ShippedAt { get; init; }
+        public decimal Total => throw new NotSupportedException("lazy load after dispose");
     }
 
     private sealed class CaseSensitiveProperties
