@@ -181,8 +181,8 @@ public class ActionDefinition
     {
         try
         {
-            if (path.Root == PathRoot.Context)
-                await context.GetContextAsync(path.Context!, cancellationToken).ConfigureAwait(false);
+            if (path.Kind == PathKind.Context)
+                await context.GetContextAsync(path.Name, cancellationToken).ConfigureAwait(false);
 
             return context.Resolve(path);
         }

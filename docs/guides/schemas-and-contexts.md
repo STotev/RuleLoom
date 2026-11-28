@@ -280,6 +280,11 @@ app.MapRuleLoom("/rules");   // a real app adds .RequireAuthorization()
       "properties": { "tier": { "type": "string", "title": "Loyalty tier" }, "...": {} }
     }
   ],
+  "variables": [
+    { "name": "current", "label": "Current state", "description": "...", "previousState": true },
+    { "name": "previous", "label": "Previous state", "description": "...", "previousState": true },
+    { "name": "event", "label": "Event envelope", "description": "...", "previousState": false, "schema": { "type": "object", "properties": { "...": {} } } }
+  ],
   "operators": [{ "name": "eq", "label": "equals", "description": "...", "minOperands": 2, "maxOperands": 2 }],
   "actions": [
     { "name": "loyalty-check", "label": "Loyalty check", "description": "..." },

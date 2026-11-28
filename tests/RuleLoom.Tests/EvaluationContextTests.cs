@@ -136,7 +136,7 @@ public class EvaluationContextTests
         var path = RulePath.Parse("Name");
 
         Assert.Equal(CurrentPerson.Name, context.Resolve(path));
-        Assert.Equal(PreviousPerson.Name, context.Resolve(path.InState(PathRoot.Previous)));
+        Assert.Equal(PreviousPerson.Name, context.Resolve(path.InPreviousState()!));
     }
 
     private sealed class Person

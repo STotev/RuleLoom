@@ -54,7 +54,7 @@ internal static class ContextReferences
 
     private static void AddContext(RulePath path, HashSet<string> names)
     {
-        if (path.Root == PathRoot.Context)
-            names.Add(path.Context!);
+        if (path.Kind == PathKind.Context)
+            names.Add(path.Name);
     }
 }

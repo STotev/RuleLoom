@@ -4,30 +4,25 @@ using System.Diagnostics.CodeAnalysis;
 namespace RuleLoom.Abstractions;
 
 /// <summary>
-/// Where a rule path starts reading.
+/// What a rule path starts with: the meaning of its sigil. The sigils are fixed, so this never grows.
 /// </summary>
-public enum PathRoot
+public enum PathKind
 {
-    /// <summary>The subject's current state: <c>Price</c> or <c>$current.Price</c>.</summary>
-    Current,
+    /// <summary>A variable RuleLoom provides: <c>$current</c>, <c>$previous</c> or <c>$event</c>; a path without a sigil
+    /// (<c>Price</c>) reads <c>$current</c>.</summary>
+    Variable,
 
-    /// <summary>The subject's previous state: <c>$previous.Price</c>.</summary>
-    Previous,
-
-    /// <summary>A context: <c>@customer.Tier</c>.</summary>
-    Context,
-
-    /// <summary>The event's envelope (<see cref="RuleEvent"/>): <c>$event.OccurredAt</c>, <c>$event.Metadata.region</c>.</summary>
-    Event
+    /// <summary>A context: related data loaded by a provider, <c>@customer.Tier</c>.</summary>
+    Context
 }
 
 /// <summary>
-/// A parsed rule path: where it starts (<see cref="Root"/>, and <see cref="Context"/> for context paths) and the property
-/// it reads from there. The grammar: <c>Address.City</c> reads the current state; <c>$current.</c> and
-/// <c>$previous.</c> (ignoring case) pick a state, alone they mean the whole state; <c>@name.</c> reads a context
-/// (contexts have no state, so not after <c>$current</c>/<c>$previous</c>); <c>$event.</c> reads the event's envelope
-/// (no state either); other <c>$</c> names are reserved, and
-/// <c>#</c> is reserved for functions. Parse a <see cref="Condition.PathOperand"/>'s path with <see cref="Parse"/>.
+/// A parsed rule path: what it starts with (<see cref="Kind"/> and <see cref="Name"/>) and the property it reads from
+/// there. The grammar: <c>Address.City</c> reads the current state; <c>$current.</c> and <c>$previous.</c> (ignoring
+/// case) pick a state, alone they mean the whole state; <c>$event.</c> reads the event's envelope (no state);
+/// <c>@name.</c> reads a context (no state, so not after <c>$current</c>/<c>$previous</c>); other <c>$</c> names are
+/// unknown; <c>#</c> (functions) and <c>[</c>/<c>]</c> (lists) are reserved. Parse a
+/// <see cref="Condition.PathOperand"/>'s path with <see cref="Parse"/>.
 /// </summary>
 public sealed class RulePath : IEquatable<RulePath>
 {
@@ -37,16 +32,26 @@ public sealed class RulePath : IEquatable<RulePath>
     private static readonly ConcurrentDictionary<string, RulePath> Cache = new();
     private static int _cachedCount;
 
+    private static readonly string KnownVariables =
+        string.Join(", ", RuleVariable.All.SkipLast(1).Select(v => $"${v.Name}")) + $" or ${RuleVariable.All[^1].Name}";
+
     private IReadOnlyList<string>? _segments;
     private RulePath? _otherState;
 
-    private RulePath(PathRoot root, string? context, string property) => (Root, Context, Property) = (root, context, property);
+    private RulePath(RuleVariable variable, string property) =>
+        (Kind, Name, Variable, Property) = (PathKind.Variable, variable.Name, variable, property);
 
-    /// <summary>Where the path starts reading.</summary>
-    public PathRoot Root { get; }
+    private RulePath(string context, string property) => (Kind, Name, Property) = (PathKind.Context, context, property);
 
-    /// <summary>The context name (without <c>@</c>) when <see cref="Root"/> is <see cref="PathRoot.Context"/>.</summary>
-    public string? Context { get; }
+    /// <summary>Whether the path starts with a variable or a context.</summary>
+    public PathKind Kind { get; }
+
+    /// <summary>The variable's name in lower case (<c>current</c>, <c>previous</c>, <c>event</c>), or the context's name
+    /// as written, without the sigil.</summary>
+    public string Name { get; }
+
+    /// <summary>The variable a <see cref="PathKind.Variable"/> path reads; <c>null</c> for a context.</summary>
+    internal RuleVariable? Variable { get; }
 
     /// <summary>The dotted property path read from the root (e.g. <c>Customer.Tier</c>); empty for the whole state or
     /// context.</summary>
@@ -56,24 +61,23 @@ public sealed class RulePath : IEquatable<RulePath>
     public IReadOnlyList<string> Segments => _segments ??= Property.Length == 0 ? [] : Array.AsReadOnly(Property.Split('.'));
 
     /// <summary>
-    /// The same property in the current or previous state, e.g. to compare both (<c>changed</c>).
+    /// The same property in the current state, e.g. to compare both states (<c>changed</c>): this path when it already
+    /// reads the current state.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="state"/> isn't <see cref="PathRoot.Current"/> or
-    /// <see cref="PathRoot.Previous"/>.</exception>
-    /// <exception cref="InvalidOperationException">This is a context or envelope path: they have no state.</exception>
-    public RulePath InState(PathRoot state)
-    {
-        if (state is not (PathRoot.Current or PathRoot.Previous))
-            throw new ArgumentException("A state is PathRoot.Current or PathRoot.Previous.", nameof(state));
+    /// <returns><c>null</c> when the path has no state (<c>$event</c>, contexts).</returns>
+    public RulePath? InCurrentState() => InState(Variable?.CurrentState);
 
-        if (Root == PathRoot.Context)
-            throw new InvalidOperationException($"Context '@{Context}' has no current or previous state.");
+    /// <summary>
+    /// The same property in the previous state, e.g. to compare both states (<c>changed</c>): this path when it already
+    /// reads the previous state.
+    /// </summary>
+    /// <returns><c>null</c> when the path has no state (<c>$event</c>, contexts).</returns>
+    public RulePath? InPreviousState() => InState(Variable?.PreviousState);
 
-        if (Root == PathRoot.Event)
-            throw new InvalidOperationException("The event's envelope ($event) has no current or previous state.");
-
-        return Root == state ? this : _otherState ??= new RulePath(state, null, Property);
-    }
+    private RulePath? InState(RuleVariable? state) =>
+        state is null ? null
+        : state == Variable ? this
+        : _otherState ??= new RulePath(state, Property);
 
     /// <summary>Parses <paramref name="path"/>.</summary>
     /// <exception cref="FormatException">The path isn't valid; the message says why.</exception>
@@ -107,26 +111,22 @@ public sealed class RulePath : IEquatable<RulePath>
         return result is not null;
     }
 
-    /// <summary>Paths are equal when they read the same property from the same root.</summary>
+    /// <summary>Paths are equal when they read the same property from the same variable or context.</summary>
     public bool Equals(RulePath? other) =>
-        other is not null && (Root, Context, Property) == (other.Root, other.Context, other.Property);
+        other is not null && (Kind, Name, Property) == (other.Kind, other.Name, other.Property);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => Equals(obj as RulePath);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Root, Context, Property);
+    public override int GetHashCode() => HashCode.Combine(Kind, Name, Property);
 
     /// <summary>The path in its canonical form, e.g. <c>Price</c>, <c>$previous.Price</c> or <c>@customer.Tier</c>.</summary>
     public override string ToString()
     {
-        var root = Root switch
-        {
-            PathRoot.Context => $"@{Context}",
-            PathRoot.Previous => "$previous",
-            PathRoot.Event => "$event",
-            _ => Property.Length == 0 ? "$current" : null
-        };
+        var root = Kind == PathKind.Context ? $"@{Name}"
+            : Variable == CurrentVariable.Instance && Property.Length > 0 ? null
+            : $"${Name}";
 
         return root is null ? Property : Property.Length == 0 ? root : $"{root}.{Property}";
     }
@@ -139,33 +139,32 @@ public sealed class RulePath : IEquatable<RulePath>
         if (first.StartsWith('#'))
             return (null, $"Paths starting with '#' are reserved for functions: '{path}'.");
 
+        if (path.AsSpan().IndexOfAny('[', ']') >= 0)
+            return (null, $"'[' and ']' are reserved in paths (for list syntax): '{path}'.");
+
         if (first.StartsWith('@'))
         {
             return first.Length == 1
                 ? (null, $"A context path needs a name after '@', e.g. '@customer.Tier': '{path}'.")
-                : (new RulePath(PathRoot.Context, first[1..], rest), null);
+                : (new RulePath(first[1..], rest), null);
         }
 
         if (!first.StartsWith('$'))
-            return (new RulePath(PathRoot.Current, null, path), null);
+            return (new RulePath(CurrentVariable.Instance, path), null);
 
-        PathRoot? root = first.Equals("$current", StringComparison.OrdinalIgnoreCase) ? PathRoot.Current
-            : first.Equals("$previous", StringComparison.OrdinalIgnoreCase) ? PathRoot.Previous
-            : first.Equals("$event", StringComparison.OrdinalIgnoreCase) ? PathRoot.Event
-            : null;
+        if (!RuleVariable.TryFind(first[1..], out var variable))
+            return (null, $"Unknown variable '{first}' in path '{path}'. Use {KnownVariables}.");
 
-        if (root is null)
-            return (null, $"Unknown variable '{first}' in path '{path}'. Use $current, $previous or $event.");
+        if (variable.PreviousState is null)
+            return (new RulePath(variable, rest), null);
 
-        if (root == PathRoot.Event)
-            return (new RulePath(PathRoot.Event, null, rest), null);
-
+        // A state is read through its own properties: contexts and stateless variables don't belong to it.
         if (rest.StartsWith('@'))
             return (null, $"Contexts have no current or previous state; use '{rest}' instead of '{path}'.");
 
         var next = rest.Split('.')[0];
-        return next.Equals("$event", StringComparison.OrdinalIgnoreCase)
-            ? (null, $"The event's envelope has no current or previous state; use '{rest}' instead of '{path}'.")
-            : (new RulePath(root.Value, null, rest), null);
+        return next.StartsWith('$') && RuleVariable.TryFind(next[1..], out var inner) && inner.PreviousState is null
+            ? (null, $"${inner.Name} has no current or previous state; use '{rest}' instead of '{path}'.")
+            : (new RulePath(variable, rest), null);
     }
 }

@@ -60,8 +60,12 @@ A calendar day without a time of day (`2026-05-01`). It's never a moment in time
 _Avoid_: Midnight date
 
 **Path**:
-Where a rule reads a value: the event's current or previous state, or a context (`Total`, `$previous.Status`, `@customer.Tier`).
+Where a rule reads a value: a variable or a context, and a property on it (`Total`, `$previous.Status`, `$event.Subject`, `@customer.Tier`).
 _Avoid_: Property path, selector
+
+**Variable**:
+A value RuleLoom provides to rules, written with `$`: `$current` and `$previous` (the subject now and before the event; a path without a `$` reads `$current`) and `$event` (the envelope). The set is fixed; applications add data through contexts.
+_Avoid_: Scope (that's a service or module), root
 
 **Parameter**:
 What a rule gives an action: a value (`"subject": "Welcome"`) or a path read when the action runs (`"to": { "$path": "@customer.Email" }`). Parameters are authored in rules and described by the action.

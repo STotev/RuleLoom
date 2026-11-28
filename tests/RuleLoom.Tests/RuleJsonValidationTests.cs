@@ -66,6 +66,7 @@ public class RuleJsonValidationTests
         { """{ "id": "r", "name": "R", "eventType": "E", "condition": {{C}}, "actions": [{ "action": "log", "schedule": { "mode": "Delay", "amount": 1, "unit": "Hours", "referencePath": "$due" } }] }""", "$.actions[0].schedule.referencePath" },
         // Contexts (@name) and reserved functions (#)
         { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "#now" }, { "value": 1 }] } }""", "$.condition.operands[0].path" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "Lines[].Price" }, { "value": 1 }] } }""", "$.condition.operands[0].path" },
         { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "@" }, { "value": 1 }] } }""", "$.condition.operands[0].path" },
         { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "@.Tier" }, { "value": 1 }] } }""", "$.condition.operands[0].path" },
         { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "$current.@customer" }, { "value": 1 }] } }""", "$.condition.operands[0].path" },

@@ -134,6 +134,17 @@ public sealed class Catalog
     /// <summary>The broken links found in store-contributed entries; each fails only the rules that use it.</summary>
     public IReadOnlyList<CatalogProblem> Problems { get; }
 
+    /// <summary>The variables rule paths can start with (<c>$current</c>, <c>$previous</c>, <c>$event</c>): the same for
+    /// every catalog.</summary>
+    public IReadOnlyList<CatalogVariable> Variables { get; } = RuleVariable.All.Select(v => v.ToCatalogVariable()).ToList();
+
+    /// <summary>Finds the variable named <paramref name="name"/>, without the <c>$</c> (ignoring case).</summary>
+    public bool TryGetVariable(string name, [NotNullWhen(true)] out CatalogVariable? variable)
+    {
+        variable = Variables.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+        return variable is not null;
+    }
+
     /// <summary>Finds the schema of <paramref name="eventType"/> (ignoring case).</summary>
     public bool TryGetEvent(string eventType, [NotNullWhen(true)] out EventSchemaDefinition? schema) =>
         _events.TryGetValue(eventType, out schema);
@@ -200,7 +211,8 @@ public sealed class Catalog
             o.MaxOperands == int.MaxValue ? null : o.MaxOperands)),
         _actions.Values.Select(a => new CatalogAction(a.Name, a.Label, a.Description, a.Parameters)),
         Problems,
-        TemporalRules.TimeZone.Id);
+        TemporalRules.TimeZone.Id,
+        Variables);
 
     /// <summary>
     /// Writes the catalog as JSON (<see cref="CatalogDocument.ToJson"/>), e.g. to generate an authoring UI.
@@ -233,7 +245,7 @@ public sealed class Catalog
     // Whether a reference path names a field of the event (fields without declared nested fields can't be checked).
     private static bool IsField(EventSchemaDefinition schema, string path)
     {
-        if (!RulePath.TryParse(path, out var parsed, out _) || parsed.Root == PathRoot.Context || parsed.Segments.Count == 0)
+        if (!RulePath.TryParse(path, out var parsed, out _) || parsed.Kind == PathKind.Context || parsed.Segments.Count == 0)
             return false;
 
         var fields = schema.Fields;

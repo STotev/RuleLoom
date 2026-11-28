@@ -13,7 +13,8 @@ public class CatalogDocumentTests
             [Contexts.Account(), Contexts.Watchers()],
             [new CatalogOperator("eq", "equals", "Equal values.", 2, 2), new CatalogOperator("and", null, null, 1, null)],
             [new CatalogAction("send-email", "Send email", null)],
-            [new CatalogProblem(CatalogEntryKind.Event, "Shipped", "Broken."), new CatalogProblem(CatalogEntryKind.Context, "crm", "No provider.")]);
+            [new CatalogProblem(CatalogEntryKind.Event, "Shipped", "Broken."), new CatalogProblem(CatalogEntryKind.Context, "crm", "No provider.")],
+            variables: [new CatalogVariable("current", "Current state", "Now.", HasPreviousState: true)]);
 
         var json = document.ToJson();
         var parsed = CatalogDocument.Parse(json);
@@ -23,7 +24,22 @@ public class CatalogDocumentTests
         Assert.Equal(document.Operators, parsed.Operators);
         Assert.Equal(document.Actions, parsed.Actions);
         Assert.Equal(document.Problems, parsed.Problems);
+        Assert.Equal(document.Variables, parsed.Variables);
         Assert.Equal(json, parsed.ToJson());
+    }
+
+    [Fact]
+    public void ToJson_Parse_RoundTripsAVariablesSchema()
+    {
+        var fields = new ParametersSchema<ParametersSchemaTests.EmailParameters>();
+        var document = new CatalogDocument(variables: [new CatalogVariable("event", "Event envelope", null, HasPreviousState: false, fields.Build())]);
+
+        var json = document.ToJson();
+        var parsed = Assert.Single(CatalogDocument.Parse(json).Variables);
+
+        Assert.Equal(("event", false), (parsed.Name, parsed.HasPreviousState));
+        Assert.Equal(["to", "subject", "cc", "priority"], parsed.Schema!.Fields.Select(f => f.Name));
+        Assert.Equal(json, new CatalogDocument(variables: [parsed]).ToJson());
     }
 
     [Fact]
@@ -46,7 +62,7 @@ public class CatalogDocumentTests
     {
         var json = JsonNode.Parse(new CatalogDocument(operators: [new CatalogOperator("and", null, null, 1, null)]).ToJson())!;
 
-        Assert.Equal(["events", "contexts", "operators", "actions", "problems"], json.AsObject().Select(p => p.Key));
+        Assert.Equal(["events", "contexts", "variables", "operators", "actions", "problems"], json.AsObject().Select(p => p.Key));
         Assert.Equal("""{"name":"and","minOperands":1}""", json["operators"]![0]!.ToJsonString());
     }
 
@@ -76,6 +92,9 @@ public class CatalogDocumentTests
     [InlineData("""{ "operators": [ { "name": "eq", "minOperands": "two" } ] }""")]
     [InlineData("""{ "problems": [ { "kind": "rule", "name": "x" } ] }""")]
     [InlineData("""{ "actions": [ { "name": "notify", "parameters": "to" } ] }""")]
+    [InlineData("""{ "variables": [ { "name": "event", "schema": "envelope" } ] }""")]
+    [InlineData("""{ "variables": [ { "name": "event", "previousState": "no" } ] }""")]
+    [InlineData("""{ "variables": [ { "name": "current" }, { "name": "CURRENT" } ] }""")]
     public void Parse_InvalidDocuments_ThrowJsonException(string json)
     {
         Assert.Throws<JsonException>(() => CatalogDocument.Parse(json));

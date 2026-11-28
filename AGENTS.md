@@ -146,7 +146,9 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
 - **Names ignore case** (`OrdinalIgnoreCase`): operator names, action names, event types and property path
   segments (exact-case property match wins; ambiguous case-insensitive matches resolve to `null`). Operator, action,
   provider or event names that differ only in case fail the catalog's build. String values stay case-sensitive.
-- **Paths** are parsed once by `RulePath` (`Root` Current/Previous/Context/Event, `Context`, `Property`; cached; the only
+- **Paths** are parsed once by `RulePath` (`Kind` Variable/Context, `Name`, `Property`, `InCurrentState()`/`InPreviousState()`;
+  variable paths hold an internal `RuleVariable` (`CurrentVariable`, `PreviousVariable`, `EventVariable`: a closed set
+  that carries each variable's resolution, state links and fields, listed as `Catalog.Variables`); cached; the only
   place that knows the syntax: never split path strings elsewhere) and resolve via `PathResolver` (compiled, cached
   expressions): `"Price"` = current,
   `"$current.Price"` / `"$previous.Price"` explicit; operators pick a state the same way (`ctx.Resolve("$previous.Price")`).

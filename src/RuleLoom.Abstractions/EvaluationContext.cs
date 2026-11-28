@@ -117,17 +117,10 @@ public class EvaluationContext
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        if (path.Root == PathRoot.Event)
-            return EventPaths.Resolve(Event, path);
+        if (path.Variable is { } variable)
+            return variable.Resolve(this, path);
 
-        var root = path.Root switch
-        {
-            PathRoot.Context => GetLoadedContext(path.Context!),
-            PathRoot.Previous => Previous,
-            _ => Current
-        };
-
-        return root is null ? null : PathResolver.Shared.Resolve(root, path.Property);
+        return GetLoadedContext(path.Name) is { } context ? PathResolver.Shared.Resolve(context, path.Property) : null;
     }
 
     /// <summary>

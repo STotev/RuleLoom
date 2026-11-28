@@ -147,6 +147,8 @@ public class CatalogTests
         Assert.True(catalog.TryGetOperator("EQ", out _));
         Assert.True(catalog.TryGetAction("Send-Email", out _));
         Assert.False(catalog.TryGetAction("unknown", out _));
+        Assert.True(catalog.TryGetVariable("Previous", out _));
+        Assert.False(catalog.TryGetVariable("tenat", out _));
     }
 
     [Fact]
@@ -167,6 +169,19 @@ public class CatalogTests
         ], document.Operators);
         Assert.Equal([new CatalogAction("send-email", "Send email", "Sends a templated email.")], document.Actions);
         Assert.Empty(document.Problems);
+        Assert.Equal([("current", true, false), ("previous", true, false), ("event", false, true)],
+            document.Variables.Select(v => (v.Name, v.HasPreviousState, v.Schema is not null)));
+    }
+
+    [Fact]
+    public void Variables_EventsSchema_DescribesTheEnvelopeWithoutTheState()
+    {
+        var catalog = new Catalog([], [], [], []);
+
+        Assert.True(catalog.TryGetVariable("event", out var @event));
+        Assert.Contains(@event.Schema!.Fields, f => f.Name == "occurredAt");
+        Assert.Contains(@event.Schema!.Fields, f => f.Name == "metadata");
+        Assert.DoesNotContain(@event.Schema!.Fields, f => f.Name is "current" or "previous");
     }
 
     [Fact]
