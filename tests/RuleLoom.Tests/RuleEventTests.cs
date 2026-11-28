@@ -106,7 +106,7 @@ public class RuleEventTests
     [Fact]
     public void EveryEnvelopeProperty_IsAnEventPath_TheValidatorKnows()
     {
-        var placed = Placed with { Scope = "orders" };
+        var placed = Placed with { Scope = "orders", Tenant = "acme" };
         var context = new EvaluationContext(placed, new TestCatalog().Build(), new TestCatalog());
         var validator = new RuleValidator(new TestCatalog().Event("OrderPlaced").Build());
         var properties = typeof(RuleEvent).GetProperties()

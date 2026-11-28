@@ -31,6 +31,9 @@ public sealed record ContextRequest(string Name, string EventType, object? Curre
     /// tell them apart.</summary>
     public string? Scope { get; init; }
 
+    /// <summary>The tenant of the event being processed; <c>null</c> for none. Load that tenant's data.</summary>
+    public string? Tenant { get; init; }
+
     /// <summary>How date-times are read: the catalog's time zone (<see cref="GetReference{T}"/> converts with it).</summary>
     public TemporalRules TemporalRules { get; init; } = TemporalRules.Utc;
 

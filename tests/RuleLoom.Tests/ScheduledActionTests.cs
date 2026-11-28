@@ -20,10 +20,21 @@ public class ScheduledActionTests
         Assert.Equal(expected, ScheduledAction.CreateKey(ruleId, 0, SubjectIdentity.From(subject)));
     }
 
+    [Theory]
+    [InlineData("acme", "acme:payment-reminder:0:order-1001")]
+    [InlineData("a:b", @"a\:b:payment-reminder:0:order-1001")]
+    [InlineData(null, "payment-reminder:0:order-1001")]
+    [InlineData("", "payment-reminder:0:order-1001")]
+    public void CreateKey_WithATenant_StartsWithIt_Escaped(string? tenant, string expected)
+    {
+        Assert.Equal(expected, ScheduledAction.CreateKey("payment-reminder", 0, SubjectIdentity.From("order-1001"), tenant));
+    }
+
     [Fact]
     public void CreateKey_WithoutASubject_IsNull()
     {
         Assert.Null(ScheduledAction.CreateKey("rule", 0, null));
+        Assert.Null(ScheduledAction.CreateKey("rule", 0, null, "acme"));
         Assert.Null(SubjectIdentity.From((object?)null));
     }
 
@@ -88,6 +99,17 @@ public class ScheduledActionTests
         var scheduled = await ScheduleAsync(catalog, new RuleEvent("OrderPlaced", new { Number = "SO-1" }) { Subject = subject });
 
         Assert.Equal(key, scheduled.Key);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_EventWithATenant_KeysItsScheduledActionsWithIt()
+    {
+        var catalog = new TestCatalog().Action("log", new NoOpAction());
+
+        var acme = await ScheduleAsync(catalog, new RuleEvent("OrderPlaced", new { }) { Subject = "SO-1", Tenant = "acme" });
+        var globex = await ScheduleAsync(catalog, new RuleEvent("OrderPlaced", new { }) { Subject = "SO-1", Tenant = "globex" });
+
+        Assert.Equal(("acme:reminder:1:SO-1", "globex:reminder:1:SO-1"), (acme.Key, globex.Key));
     }
 
     private static async Task<ScheduledAction> ScheduleAsync(TestCatalog catalog, RuleEvent @event)

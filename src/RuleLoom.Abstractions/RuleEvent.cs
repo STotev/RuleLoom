@@ -25,6 +25,13 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
     /// </summary>
     public string? Scope { get; init; }
 
+    /// <summary>
+    /// The customer organisation the event belongs to; <c>null</c> for none. Opaque to RuleLoom: rules read it as
+    /// <c>$event.Tenant</c>, context providers get it, and it's part of scheduled-action keys so tenants' pending actions
+    /// never replace each other. Rules carry no tenant: which rules apply to a tenant is up to where they're stored.
+    /// </summary>
+    public string? Tenant { get; init; }
+
     /// <summary>The producer's id for the event (e.g. a message id), passed through for deduplication and tracing.</summary>
     public string? EventId { get; init; }
 
@@ -53,6 +60,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
             writer.WriteStartObject();
             writer.WriteString("eventType", EventType);
             WriteIfSet(writer, "scope", Scope);
+            WriteIfSet(writer, "tenant", Tenant);
             WriteIfSet(writer, "eventId", EventId);
             WriteIfSet(writer, "subject", Subject);
             WriteIfSet(writer, "source", Source);
@@ -122,6 +130,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
         return new RuleEvent(eventType, current, hasChanges ? PreviousState.FromChanges(current, changes) : hasPrevious ? previous : null)
         {
             Scope = Text(properties, "scope") is { Length: > 0 } scope ? scope : null,
+            Tenant = Text(properties, "tenant") is { Length: > 0 } tenant ? tenant : null,
             EventId = Text(properties, "eventId"),
             Subject = Text(properties, "subject"),
             Source = Text(properties, "source"),

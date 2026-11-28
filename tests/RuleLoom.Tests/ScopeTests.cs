@@ -139,6 +139,28 @@ public class ScopeTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ContextProviders_GetTheEventsTenant()
+    {
+        var customers = new FakeContextProvider(new { Tier = "gold" });
+        var rule = Rule("gold", "orders", Op("eq", Path("@customer.Tier"), Value("gold")));
+
+        await Catalog(customers).Engine().ExecuteAsync(new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "orders", Tenant = "acme" }, [rule],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("acme", Assert.Single(customers.Requests).Tenant);
+    }
+
+    [Fact]
+    public void RuleEvent_Tenant_RoundTripsThroughJson_AndIsAnEventPath()
+    {
+        var placed = new RuleEvent("OrderPlaced", new { Total = 1 }) { Tenant = "acme" };
+
+        Assert.Equal("acme", RuleEvent.Parse(placed.ToJson()).Tenant);
+        Assert.DoesNotContain("tenant", new RuleEvent("OrderPlaced", new { }).ToJson());
+        Assert.Equal("acme", new EvaluationContext(placed, Catalog().Build(), new TestCatalog()).Resolve("$event.Tenant"));
+    }
+
+    [Fact]
     public void RuleEvent_Scope_RoundTripsThroughJson()
     {
         var placed = new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "orders" };

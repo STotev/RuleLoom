@@ -187,6 +187,20 @@ public sealed class ObservabilityTests : IDisposable
         Assert.All(mine, m => Assert.Equal("orders", m.Tags["ruleloom.scope"]));
     }
 
+    [Fact]
+    public async Task ExecuteAsync_TagsTheTenant_OnSpansButNotOnMetrics()
+    {
+        var engine = new TestCatalog().Action("notify", new NotifyAction()).Engine();
+
+        await engine.ExecuteAsync(new RuleEvent(_eventType, new { Total = 10 }) { Tenant = "acme" }, [Rule("big", Op("eq", Value(1), Value(1)))],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("acme", Mine("ruleloom.execute").Single().GetTagItem("ruleloom.tenant"));
+        var mine = _measurements.Where(m => Equals(m.Tags.GetValueOrDefault("ruleloom.event_type"), _eventType)).ToList();
+        Assert.NotEmpty(mine);
+        Assert.All(mine, m => Assert.False(m.Tags.ContainsKey("ruleloom.tenant")));
+    }
+
     private List<Activity> Mine(string name) =>
         _activities.Where(a => a.OperationName == name && (string?)a.GetTagItem("ruleloom.event_type") == _eventType).ToList();
 
