@@ -50,6 +50,7 @@ public class ScheduledActionTests
     [InlineData("[]", "A scheduled action must be a JSON object.")]
     [InlineData("""{ "actionIndex": 0, "actionName": "log", "scheduledFor": "2026-07-01T09:00:00.0000000+00:00" }""", "A scheduled action needs a non-empty 'ruleId'.")]
     [InlineData("""{ "ruleId": "r", "actionIndex": -1, "actionName": "log", "scheduledFor": "2026-07-01T09:00:00.0000000+00:00" }""", "'actionIndex' must be a non-negative whole number.")]
+    [InlineData("""{ "ruleId": "r", "RuleId": "x", "actionIndex": 0, "actionName": "log", "scheduledFor": "2026-07-01T09:00:00.0000000+00:00" }""", "'RuleId' appears more than once (names ignore case).")]
     [InlineData("""{ "ruleId": "r", "actionIndex": 0, "actionName": "log", "scheduledFor": "tomorrow" }""", "'scheduledFor' must be a round-trip ISO 8601 date-time (as ToJson writes it): 'tomorrow'.")]
     public void Parse_NotAScheduledAction_Throws(string json, string message)
     {

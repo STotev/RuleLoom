@@ -74,6 +74,9 @@ public class RuleEventTests
     [InlineData("""{ "eventType": "E", "current": {}, "changes": 1 }""", "'changes' must be a JSON object.")]
     [InlineData("""{ "eventType": "E", "current": {}, "metadata": [] }""", "'metadata' must be a JSON object.")]
     [InlineData("""{ "eventType": "E", "current": {}, "subject": 5 }""", "'subject' must be a string.")]
+    [InlineData("""{ "eventType": "E", "EventType": "F", "current": {} }""", "'EventType' appears more than once (names ignore case).")]
+    [InlineData("""{ "eventType": "E", "current": {}, "metadata": { "tenant": "a", "Tenant": "b" } }""", "'Tenant' appears more than once (names ignore case).")]
+    [InlineData("""{ "eventType": "E", "current": {}, "metadata": { "tenant": { "id": 1, "id": 2 } } }""", "'id' appears more than once (names ignore case).")]
     [InlineData("""{ "eventType": "E", "current": {}, "occurredAt": "2026-07-01T09:00:00" }""", "'occurredAt' must be an ISO 8601 date-time with an offset, e.g. 2026-05-01T09:00:00Z: '2026-07-01T09:00:00'.")]
     public void Parse_NotAnEvent_Throws(string json, string message)
     {

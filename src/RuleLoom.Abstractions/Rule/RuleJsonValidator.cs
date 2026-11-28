@@ -18,6 +18,9 @@ internal static class RuleJsonValidator
         if (rule.ValueKind != JsonValueKind.Object)
             throw new RuleParseException("A rule must be a JSON object.", path);
 
+        // First, so the checks below (first match) and deserialization (last match) can't read different values.
+        RejectDuplicateNames(rule, path);
+
         RequireNonEmptyString(rule, "id", path);
         RequireNonEmptyString(rule, "name", path);
         RequireNonEmptyString(rule, "eventType", path);
@@ -114,6 +117,25 @@ internal static class RuleJsonValidator
                 var index = 0;
                 foreach (var item in value.EnumerateArray())
                     RejectNestedPaths(item, $"{path}[{index++}]");
+                break;
+        }
+    }
+
+    // Anywhere in the rule, values included: names ignore case, so a repeated name is ambiguous.
+    private static void RejectDuplicateNames(JsonElement element, string path)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                if (JsonProperties.FindDuplicate(element) is { } duplicate)
+                    throw new RuleParseException(JsonProperties.DuplicateMessage(duplicate), $"{path}.{duplicate}");
+                foreach (var property in element.EnumerateObject())
+                    RejectDuplicateNames(property.Value, $"{path}.{property.Name}");
+                break;
+            case JsonValueKind.Array:
+                var index = 0;
+                foreach (var item in element.EnumerateArray())
+                    RejectDuplicateNames(item, $"{path}[{index++}]");
                 break;
         }
     }

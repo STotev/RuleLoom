@@ -61,7 +61,7 @@ public sealed record ScheduledAction(string RuleId, int ActionIndex, string Acti
         if (document.RootElement.ValueKind != JsonValueKind.Object)
             throw new JsonException("A scheduled action must be a JSON object.");
 
-        var properties = document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        var properties = JsonProperties.ToDictionary(document.RootElement, value => value.Clone(), StringComparer.OrdinalIgnoreCase);
 
         var scheduledFor = Text(properties, "scheduledFor");
         if (!DateTimeOffset.TryParseExact(scheduledFor, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due))

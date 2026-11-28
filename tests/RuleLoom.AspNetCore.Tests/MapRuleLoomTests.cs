@@ -80,6 +80,22 @@ public class MapRuleLoomTests
         Assert.Equal("$.condition.operands[0].path", (string?)results[2]!["errors"]![0]!["path"]);
     }
 
+    [Fact]
+    public async Task Validate_ArrayWithARepeatedName_ReportsItOnItsRule()
+    {
+        const string repeated = """
+            { "id": "repeated", "name": "Repeated", "eventType": "OrderPlaced",
+              "condition": { "operator": "gte", "operands": [{ "path": "Total" }, { "value": 500 }] },
+              "actions": [{ "action": "notify", "parameters": { "to": "a", "to": "b" } }] }
+            """;
+
+        var results = (await ValidateAsync($"[ {Valid}, {repeated} ]")).AsArray();
+
+        Assert.Equal([true, false], results.Select(r => (bool)r!["parsed"]!));
+        AssertJson("""[{"path":"$.actions[0].parameters.to","message":"'to' appears more than once (names ignore case)."}]""",
+            results[1]!["errors"]!);
+    }
+
     [Theory]
     [InlineData("{ not json", "The body isn't valid JSON.")]
     [InlineData("42", "Expected a rule (a JSON object) or an array of rules.")]
