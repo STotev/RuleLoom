@@ -252,11 +252,4 @@ public class RuleValidatorTests
             context.Error(5, "An operand that doesn't exist.");
         }
     }
-
-    private sealed class NoOpAction : IAction
-    {
-
-        public Task<ActionResult> ExecuteAsync(ActionDefinition action, EvaluationContext context,
-            CancellationToken cancellationToken = default) => Task.FromResult(ActionResult.Success());
-    }
 }
