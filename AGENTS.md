@@ -155,7 +155,8 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   updates; `null` without a `RuleEvent`; no state, so `$previous.$event`/`changed` on it are errors; metadata keys aren't
   checked). Other `$` names are reserved (the parser rejects them); `current.`/`previous.` without `$`
   are plain property names.
-  Missing properties resolve to `null`. A cached entry compiles the longest prefix resolvable on declared types; the
+  Missing properties and paths through a `null` resolve to `null`; a throwing getter throws `InvalidOperationException`
+  naming the path (failing only what reads it). A cached entry compiles the longest prefix resolvable on declared types; the
   rest continues on the runtime value: JSON state (`JsonElement`/`JsonNode`, walked by the internal `JsonPathWalker`,
   leaves mapped to `string`/`bool`/`long`/`decimal`/`double`, objects and arrays returned as JSON) or a more specific
   CLR type (properties declared as `object`/interfaces/base types). A `PreviousState.FromChanges(current, changes)` passed

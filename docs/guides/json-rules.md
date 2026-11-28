@@ -290,6 +290,10 @@ whichever way its path is written: `Price`, `$current.Price` and `$previous.Pric
 Paths follow the **runtime** value: a property declared as `object`, an interface or a base type is read through
 whatever it holds, including JSON.
 
+A property that doesn't exist, or a path through a `null` (`"Customer.Email"` when `Customer` is `null`), reads as
+`null`. A property getter that **throws** is not a missing value: the rule (or the action whose condition or
+parameter reads it) fails, with an `InvalidOperationException` naming the path and the getter's exception inside it.
+
 Custom operators read paths with `RulePath` rather than taking the string apart:
 `RulePath.Parse(ctx.GetPath(0))` gives its `Root` (`Current`, `Previous`, `Context` or `Event`), the `Context` name and the
 `Property`; `path.InState(PathRoot.Previous)` is the same property in the previous state, and `ctx.Resolve(path)` reads
