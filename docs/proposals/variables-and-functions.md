@@ -1,7 +1,7 @@
 # Proposal: variables, contexts and functions as registered objects
 
 **Status:** proposal, reviewed in a design review (grilling) on 2026-11-28; decisions below. Next: a PRD per release
-(0.9.0, 0.10.0) with phase issues, and a spec per slice in `docs/specs/`.
+(0.9.0 for the path model, a 1.x minor for functions) with phase issues, and a spec per slice in `docs/specs/`.
 **Written:** 2026-11-28. **Replaces:** the "Path variables and functions (for consideration)" ideas in the
 [roadmap](../roadmap.md) backlog.
 **Breaking:** yes, for the public C# API (not for rule JSON). Ships before 1.0.
@@ -35,7 +35,7 @@ means. What changes is how the names behind a sigil are recognised and run: by o
 | 11 | When is `now` evaluated? | **Once per execution:** the engine reads `TimeProvider` when `ExecuteAsync` / `ExecuteScheduledAsync` starts; every `now`/`today` in it sees that instant. "When it happened" is `$event.OccurredAt`, written explicitly |
 | 12 | Names | `IValueFunction`, `FunctionOperand` (JSON key `"function"`), `OperandSlot`, `PathKind`, `RulePath.Kind`/`Name`, internal `IRuleVariable`; glossary entries **Variable** and **Function** |
 | 13 | Does the catalog document list variables? | **Yes:** a `variables` section (name, label, has a previous state, where it's allowed, fields); the envelope's fields move there from the validator |
-| 14 | How does it ship? | **0.9.0:** the variables refactor, the bracket reservation, [#165](https://github.com/STotev/RuleLoom/issues/165), the `variables` section, public API tracking in CI. **0.10.0:** functions |
+| 14 | How does it ship? | **0.9.0:** the variables refactor, the bracket reservation, [#165](https://github.com/STotev/RuleLoom/issues/165), the `variables` section, public API tracking in CI. **Functions:** originally 0.10.0; moved to a 1.x minor by the [road to 1.0](road-to-1.0.md) (0.10.0 is schema publishing) |
 
 ## Problem
 
@@ -175,7 +175,7 @@ The `Root == PathRoot.Context` checks become "is the bound variable an `ILoadedV
 (`ContextReferences`), loading before a `$path` parameter is read, and the validator's context checks. Both
 interfaces stay internal.
 
-## Functions (0.10.0, `[Experimental]`)
+## Functions (1.x, `[Experimental]`)
 
 ### Shape
 
@@ -278,7 +278,7 @@ Two new sections, both additive (readers ignore unknown sections):
 - `variables`: name, label, whether it has a previous state, where it's allowed, and its fields (a reference to the
   event schema for `$current`/`$previous`, the envelope's fields for `$event`). The envelope's fields move here from the
   validator's `EnvelopeFields`, so the validator and UIs read one description.
-- `functions` (0.10.0): name, label, description, operand slots and return type.
+- `functions` (1.x): name, label, description, operand slots and return type.
 
 ## Public API impact (0.9.0)
 
@@ -290,7 +290,7 @@ Two new sections, both additive (readers ignore unknown sections):
 | `changed` true for every field without a previous state | false ([#165](https://github.com/STotev/RuleLoom/issues/165)) |
 
 Custom operators that use `RulePath.Root`, `RulePath.Context` or `InState` need to change; the migration goes in
-`docs/guides/upgrading.md`. 0.10.0 adds `IValueFunction`, `FunctionOperand`, `OperandSlot`, `FieldType.Time` and
+`docs/guides/upgrading.md`. Functions (1.x) add `IValueFunction`, `FunctionOperand`, `OperandSlot`, `FieldType.Time` and
 `AddFunction<T>()`; it breaks nothing (adding `FieldType.Time` can affect exhaustive switches over `FieldType`).
 
 ## Guardrails for 1.0 (switched on at the end of 0.9.0)
@@ -329,7 +329,7 @@ Decision 8 keeps `[` and `]` free for this.
 
 ## Relation to the evaluation of 0.8.0
 
-- "Small operator vocabulary" and "nested nodes yield only booleans" → functions (0.10.0).
+- "Small operator vocabulary" and "nested nodes yield only booleans" → functions (1.x).
 - "Custom operators don't get schema knowledge" for paths inside their own values → partly: a function operand is a
   real path, so the validator checks it; paths hidden inside an operator's string still aren't.
 - "Safety by construction" → variables are a closed set and functions a registered set, both listed in the catalog.

@@ -7,7 +7,7 @@
 | [`specs/`](specs/) | One design spec per implemented phase, each with a **Deviations** section | Contributors |
 | [`adr/`](adr/) | Architecture decision records: short notes on hard-to-reverse decisions and why they were made | Contributors |
 | [`../GLOSSARY.md`](../GLOSSARY.md) | The project's domain language: one meaning per term | Everyone |
-| [`proposals/`](proposals/) | Designs written but not yet scheduled: [variables, contexts and functions as registered objects](proposals/variables-and-functions.md) | Contributors |
+| [`proposals/`](proposals/) | Designs decided but not yet built: [the road to 1.0](proposals/road-to-1.0.md), [variables, contexts and functions as registered objects](proposals/variables-and-functions.md) | Contributors |
 
 Specs are named `YYYY-MM-DD-<topic>-design.md`. When a spec's design changes during implementation,
 the change is recorded in its Deviations section before the PR merges.
