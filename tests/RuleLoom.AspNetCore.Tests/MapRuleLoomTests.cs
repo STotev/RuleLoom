@@ -42,6 +42,18 @@ public class MapRuleLoomTests
     }
 
     [Fact]
+    public async Task Catalog_WithAScope_ReturnsOnlyThatScopesEvents()
+    {
+        await using var app = await StartAsync();
+
+        var response = await app.GetTestClient().GetAsync("/rules/catalog?scope=shipping", TestContext.Current.CancellationToken);
+        var document = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+
+        Assert.Empty(document["events"]!.AsArray());
+        Assert.NotEmpty(document["operators"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Validate_ValidRule_ReturnsItsResult()
     {
         var result = await ValidateAsync(Valid);

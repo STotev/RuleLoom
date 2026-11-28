@@ -25,6 +25,12 @@ internal static class RuleJsonValidator
         RequireNonEmptyString(rule, "name", path);
         RequireNonEmptyString(rule, "eventType", path);
 
+        if (TryGetProperty(rule, "scope", out var scope) && scope.ValueKind != JsonValueKind.Null &&
+            (scope.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(scope.GetString())))
+        {
+            throw new RuleParseException("'scope' must be a non-empty string when given.", $"{path}.scope");
+        }
+
         if (!TryGetProperty(rule, "condition", out var condition))
             throw new RuleParseException("'condition' is required.", $"{path}.condition");
 

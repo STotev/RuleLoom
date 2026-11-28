@@ -25,6 +25,12 @@ public class RuleDefinition
     /// Only rules matching the event type will be evaluated.
     /// </summary>
     public required string EventType { get; init; }
+
+    /// <summary>
+    /// The service or module whose events the rule is for; <c>null</c> for events without a scope. A rule runs on events
+    /// with the same scope and <see cref="EventType"/> (both ignoring case).
+    /// </summary>
+    public string? Scope { get; init; }
     
     /// <summary>
     /// Execution priority. Higher priority rules execute first.

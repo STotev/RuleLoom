@@ -23,7 +23,7 @@ public sealed class CatalogDocument
         IEnumerable<CatalogVariable>? variables = null)
     {
         TimeZone = timeZone;
-        Events = Distinct(events, e => e.EventType, "Event");
+        Events = Distinct(events, e => e.Key, "Event");
         Contexts = Distinct(contexts, c => c.Name, "Context");
         Operators = Distinct(operators, o => o.Name, "Operator");
         Actions = Distinct(actions, a => a.Name, "Action");
@@ -127,6 +127,8 @@ public sealed class CatalogDocument
                 writer.WriteString("kind", problem.Kind == CatalogEntryKind.Event ? "event" : "context");
                 writer.WriteString("name", problem.Name);
                 writer.WriteString("message", problem.Message);
+                if (problem.Scope is not null)
+                    writer.WriteString("scope", problem.Scope);
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -168,7 +170,7 @@ public sealed class CatalogDocument
                             "context" => CatalogEntryKind.Context,
                             var kind => throw new JsonException($"A problem's kind must be 'event' or 'context', not '{kind}'.")
                         },
-                        Name(item, "A problem"), SchemaReader.String(item, "message") ?? "")).ToList(),
+                        Name(item, "A problem"), SchemaReader.String(item, "message") ?? "", SchemaReader.String(item, "scope"))).ToList(),
                     SchemaReader.String(document, "timeZone"),
                     Items(document, "variables").Select(item => new CatalogVariable(
                         Name(item, "A variable"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
@@ -181,11 +183,17 @@ public sealed class CatalogDocument
         });
     }
 
-    private static List<T> Distinct<T>(IEnumerable<T>? items, Func<T, string> name, string kind)
+    private static List<T> Distinct<T>(IEnumerable<T>? items, Func<T, string> name, string kind) =>
+        Distinct(items, name, kind, StringComparer.OrdinalIgnoreCase);
+
+    private static List<T> Distinct<T>(IEnumerable<T>? items, Func<T, EventKey> key, string kind) =>
+        Distinct(items, key, kind, EqualityComparer<EventKey>.Default);
+
+    private static List<T> Distinct<T, TKey>(IEnumerable<T>? items, Func<T, TKey> name, string kind, IEqualityComparer<TKey> comparer)
     {
         var list = items?.ToList() ?? [];
 
-        if (list.GroupBy(name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
+        if (list.GroupBy(name, comparer).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
             throw new InvalidOperationException($"{kind} '{duplicate.Key}' appears more than once in the catalog document.");
 
         return list;

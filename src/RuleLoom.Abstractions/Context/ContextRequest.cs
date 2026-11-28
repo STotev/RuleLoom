@@ -27,6 +27,10 @@ public sealed record ContextRequest(string Name, string EventType, object? Curre
     /// <summary>The event being processed, with its envelope (e.g. a tenant id in its metadata); <c>null</c> without one.</summary>
     public RuleEvent? Event { get; init; }
 
+    /// <summary>The scope of the event being processed; <c>null</c> for none. A provider that serves several scopes can
+    /// tell them apart.</summary>
+    public string? Scope { get; init; }
+
     /// <summary>How date-times are read: the catalog's time zone (<see cref="GetReference{T}"/> converts with it).</summary>
     public TemporalRules TemporalRules { get; init; } = TemporalRules.Utc;
 

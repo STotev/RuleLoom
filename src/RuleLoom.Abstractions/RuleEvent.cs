@@ -19,6 +19,12 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
 {
     private static readonly JsonSerializerOptions StateJsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// The service or module the event belongs to; <c>null</c> for none. Rules run on it when they have the same scope
+    /// and event type (ignoring case).
+    /// </summary>
+    public string? Scope { get; init; }
+
     /// <summary>The producer's id for the event (e.g. a message id), passed through for deduplication and tracing.</summary>
     public string? EventId { get; init; }
 
@@ -46,6 +52,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
         {
             writer.WriteStartObject();
             writer.WriteString("eventType", EventType);
+            WriteIfSet(writer, "scope", Scope);
             WriteIfSet(writer, "eventId", EventId);
             WriteIfSet(writer, "subject", Subject);
             WriteIfSet(writer, "source", Source);
@@ -114,6 +121,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
 
         return new RuleEvent(eventType, current, hasChanges ? PreviousState.FromChanges(current, changes) : hasPrevious ? previous : null)
         {
+            Scope = Text(properties, "scope") is { Length: > 0 } scope ? scope : null,
             EventId = Text(properties, "eventId"),
             Subject = Text(properties, "subject"),
             Source = Text(properties, "source"),

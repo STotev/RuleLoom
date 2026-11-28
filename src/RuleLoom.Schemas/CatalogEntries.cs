@@ -51,4 +51,5 @@ public enum CatalogEntryKind
 /// <param name="Kind">The kind of entry.</param>
 /// <param name="Name">The entry's event type or context name.</param>
 /// <param name="Message">What's wrong.</param>
-public sealed record CatalogProblem(CatalogEntryKind Kind, string Name, string Message);
+/// <param name="Scope">The event's scope, for an event in one; <c>null</c> otherwise.</param>
+public sealed record CatalogProblem(CatalogEntryKind Kind, string Name, string Message, string? Scope = null);

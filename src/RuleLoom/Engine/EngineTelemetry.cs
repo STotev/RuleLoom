@@ -101,6 +101,7 @@ internal sealed partial class EngineTelemetry(ILogger logger)
     public void RuleOutcome(Activity? activity, RuleEvent @event, string ruleId, RuleExecutionStatus status, Exception? error, string? subject)
     {
         Rules.Add(1, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType),
+            new KeyValuePair<string, object?>("ruleloom.scope", @event.Scope),
             new KeyValuePair<string, object?>("ruleloom.outcome", Outcome(status)));
 
         if (status == RuleExecutionStatus.Failed)
@@ -120,6 +121,7 @@ internal sealed partial class EngineTelemetry(ILogger logger)
     public void ActionOutcome(RuleEvent @event, string ruleId, ActionResult result, string? subject)
     {
         Actions.Add(1, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType),
+            new KeyValuePair<string, object?>("ruleloom.scope", @event.Scope),
             new KeyValuePair<string, object?>("ruleloom.action", result.ActionName),
             new KeyValuePair<string, object?>("ruleloom.status", result.Status.ToString()));
 
@@ -135,7 +137,8 @@ internal sealed partial class EngineTelemetry(ILogger logger)
     /// <summary>Ends an event's span with its counts, and records its duration.</summary>
     public static void EndExecute(Activity? activity, RuleEvent @event, RuleEngineResult result, long started)
     {
-        ExecuteDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType));
+        ExecuteDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType),
+            new KeyValuePair<string, object?>("ruleloom.scope", @event.Scope));
 
         if (activity is null)
             return;
@@ -154,7 +157,8 @@ internal sealed partial class EngineTelemetry(ILogger logger)
     public void EndScheduled(Activity? activity, RuleEvent @event, ScheduledAction scheduled, ActionResult result, long started,
         Func<string?> subject)
     {
-        ScheduledDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType));
+        ScheduledDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, new KeyValuePair<string, object?>("ruleloom.event_type", @event.EventType),
+            new KeyValuePair<string, object?>("ruleloom.scope", @event.Scope));
 
         activity?.SetTag("ruleloom.status", result.Status.ToString());
         if (result.Status == ActionExecutionStatus.Skipped)
@@ -171,6 +175,7 @@ internal sealed partial class EngineTelemetry(ILogger logger)
         if (activity is { IsAllDataRequested: true })
         {
             activity.SetTag("ruleloom.event_type", @event.EventType);
+            activity.SetTag("ruleloom.scope", @event.Scope);
             activity.SetTag("ruleloom.subject", subject());
             activity.SetTag("ruleloom.event_id", @event.EventId);
         }

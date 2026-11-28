@@ -27,7 +27,7 @@ public sealed class RuleValidator(Catalog catalog)
         ArgumentNullException.ThrowIfNull(rule);
 
         EventSchemaDefinition? schema = null;
-        var schemaPaths = !string.IsNullOrWhiteSpace(rule.EventType) && _catalog.TryGetEvent(rule.EventType, out schema)
+        var schemaPaths = !string.IsNullOrWhiteSpace(rule.EventType) && _catalog.TryGetEvent(new EventKey(rule.Scope, rule.EventType), out schema)
             ? new SchemaPaths(_catalog, schema)
             : null;
 

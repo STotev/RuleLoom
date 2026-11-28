@@ -169,6 +169,24 @@ public sealed class ObservabilityTests : IDisposable
         Assert.DoesNotContain(_logs.Entries, e => e.Message.Contains("order-1"));
     }
 
+    [Fact]
+    public async Task ExecuteAsync_TagsTheScope_OnSpansAndMetrics()
+    {
+        var engine = new TestCatalog().Action("notify", new NotifyAction()).Engine();
+        var rule = new RuleDefinition
+        {
+            Id = "big", Name = "big", EventType = _eventType, Scope = "orders", Condition = Op("eq", Value(1), Value(1)),
+            Actions = [new ActionDefinition { Action = "notify" }]
+        };
+
+        await engine.ExecuteAsync(new RuleEvent(_eventType, new { Total = 10 }) { Scope = "orders" }, [rule], TestContext.Current.CancellationToken);
+
+        Assert.Equal("orders", Mine("ruleloom.execute").Single().GetTagItem("ruleloom.scope"));
+        var mine = _measurements.Where(m => Equals(m.Tags.GetValueOrDefault("ruleloom.event_type"), _eventType)).ToList();
+        Assert.NotEmpty(mine);
+        Assert.All(mine, m => Assert.Equal("orders", m.Tags["ruleloom.scope"]));
+    }
+
     private List<Activity> Mine(string name) =>
         _activities.Where(a => a.OperationName == name && (string?)a.GetTagItem("ruleloom.event_type") == _eventType).ToList();
 

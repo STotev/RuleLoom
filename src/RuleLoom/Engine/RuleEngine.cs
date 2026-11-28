@@ -11,6 +11,7 @@ using RuleLoom.Actions;
 using RuleLoom.Contexts;
 using RuleLoom.Evaluators;
 using RuleLoom.Scheduling;
+using RuleLoom.Schemas;
 
 namespace RuleLoom.Engine;
 
@@ -72,12 +73,11 @@ public sealed class RuleEngine(
         ArgumentNullException.ThrowIfNull(@event);
         ArgumentNullException.ThrowIfNull(rules);
 
-        var eventType = @event.EventType;
         var ruleResults = new List<RuleExecutionResult>();
         var scheduledActions = new List<ScheduledAction>();
 
         var matchingRules = rules
-            .Where(r => string.Equals(r.EventType, eventType, StringComparison.OrdinalIgnoreCase))
+            .Where(r => IsFor(r, @event))
             .OrderByDescending(r => r.Priority)
             .ToList();
 
@@ -88,7 +88,7 @@ public sealed class RuleEngine(
         using var activity = EngineTelemetry.StartExecute(@event, () => subject.Value?.Text);
         var subjectText = _telemetry.Detailed ? subject.Value?.Text : null;
 
-        await PrefetchContextsAsync(eventType, context, matchingRules, cancellationToken);
+        await PrefetchContextsAsync(KeyOf(@event), context, matchingRules, cancellationToken);
 
         foreach (var rule in matchingRules)
         {
@@ -121,7 +121,7 @@ public sealed class RuleEngine(
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var action = rule.Actions[index];
-                var result = await ProcessActionAsync(action, context, rule.Id, eventType, cancellationToken)
+                var result = await ProcessActionAsync(action, context, rule.Id, @event.EventType, cancellationToken)
                     with { ActionName = action.Action, ActionIndex = index };
 
                 actionResults.Add(result);
@@ -202,8 +202,7 @@ public sealed class RuleEngine(
         IEnumerable<RuleDefinition> rules,
         CancellationToken cancellationToken)
     {
-        var rule = rules.FirstOrDefault(r => r.Id == scheduled.RuleId &&
-                                             string.Equals(r.EventType, storedEvent.EventType, StringComparison.OrdinalIgnoreCase));
+        var rule = rules.FirstOrDefault(r => r.Id == scheduled.RuleId && IsFor(r, storedEvent));
         if (rule is null)
             return ActionResult.Skipped($"Rule '{scheduled.RuleId}' is no longer active.");
 
@@ -231,7 +230,7 @@ public sealed class RuleEngine(
         if (context is null)
             return ActionResult.Skipped($"Action '{action.Action}' skipped: its subject no longer exists (its loader found none).");
 
-        await PrefetchContextsAsync(storedEvent.EventType, context, [rule], cancellationToken);
+        await PrefetchContextsAsync(KeyOf(storedEvent), context, [rule], cancellationToken);
 
         try
         {
@@ -280,7 +279,7 @@ public sealed class RuleEngine(
     {
         var stored = new EvaluationContext(storedEvent, _catalog, _contextProviders);
 
-        if (!_catalog.TryGetEvent(storedEvent.EventType, out var schema) || schema.Subject is not { Provider: { } provider } subject)
+        if (!_catalog.TryGetEvent(KeyOf(storedEvent), out var schema) || schema.Subject is not { Provider: { } provider } subject)
             return stored;
 
         if (!_catalog.TryGetContextProvider(provider, out var registration))
@@ -296,6 +295,7 @@ public sealed class RuleEngine(
 
         var request = new ContextRequest(provider, storedEvent.EventType, storedEvent.Current, storedEvent.Previous)
         {
+            Scope = storedEvent.Scope,
             Reference = reference,
             Event = storedEvent,
             TemporalRules = _catalog.TemporalRules
@@ -313,7 +313,7 @@ public sealed class RuleEngine(
     /// </summary>
     private SubjectIdentity? SubjectOf(RuleEvent @event, EvaluationContext context)
     {
-        if (!_catalog.TryGetEvent(@event.EventType, out var schema) || schema.Subject is not { Identity: var identity })
+        if (!_catalog.TryGetEvent(KeyOf(@event), out var schema) || schema.Subject is not { Identity: var identity })
             return SubjectIdentity.From(@event.Subject);
 
         try
@@ -332,13 +332,19 @@ public sealed class RuleEngine(
     /// Loads the contexts the rules use, in parallel. Failures stay cached in the context, so only the rules that
     /// resolve a failed context fail; contexts the event doesn't declare fail when a rule resolves them.
     /// </summary>
+    private static EventKey KeyOf(RuleEvent @event) => new(@event.Scope, @event.EventType);
+
+    // A rule runs on events of its scope and type (both ignoring case).
+    private static bool IsFor(RuleDefinition rule, RuleEvent @event) =>
+        !string.IsNullOrWhiteSpace(rule.EventType) && new EventKey(rule.Scope, rule.EventType).Equals(KeyOf(@event));
+
     private async Task PrefetchContextsAsync(
-        string eventType,
+        EventKey @event,
         EvaluationContext context,
         IReadOnlyList<RuleDefinition> rules,
         CancellationToken cancellationToken)
     {
-        var names = ContextReferences.Collect(rules).Where(name => _catalog.TryGetContext(eventType, name, out _, out _));
+        var names = ContextReferences.Collect(rules).Where(name => _catalog.TryGetContext(@event, name, out _, out _));
 
         await Task.WhenAll(names.Select(async name =>
         {
@@ -349,7 +355,7 @@ public sealed class RuleEngine(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // Logged here; failed in the results by the rules that use the context.
-                _telemetry.ContextFailed(eventType, name, ex);
+                _telemetry.ContextFailed(@event.ToString(), name, ex);
             }
         }));
     }
