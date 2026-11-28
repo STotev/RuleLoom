@@ -341,7 +341,7 @@ var placed = new RuleEvent("OrderPlaced", order)
 var result = await engine.ExecuteAsync(placed, rules);
 ```
 
-Rules read the envelope with `$event.` paths: `$event.EventType`, `$event.EventId`, `$event.Subject`, `$event.Source`,
+Rules read the envelope with `$event.` paths: `$event.EventType`, `$event.Scope`, `$event.Tenant`, `$event.EventId`, `$event.Subject`, `$event.Source`,
 `$event.OccurredAt` (e.g. as a schedule's `referencePath`) and `$event.Metadata.<key>` (keys ignore case). Actions and
 operators get it from `context.Event`, and context providers from `request.Event`. The envelope has no previous state,
 so `$previous.$event…` is invalid and `changed` can't be used on it. `RuleValidator` checks the envelope's fields; it

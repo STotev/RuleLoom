@@ -26,7 +26,7 @@ RuleLoom emits for one event.
 
 | Span | When | Attributes |
 |---|---|---|
-| `ruleloom.execute` | each `ExecuteAsync` | `ruleloom.event_type`, `ruleloom.scope`, `ruleloom.subject`, `ruleloom.event_id`; counts `ruleloom.rules.matched`/`not_matched`/`failed` and `ruleloom.actions.executed`/`scheduled`/`skipped`/`failed`; a `ruleloom.rule_failed` event per failed rule (its id and error) |
+| `ruleloom.execute` | each `ExecuteAsync` | `ruleloom.event_type`, `ruleloom.scope`, `ruleloom.tenant` (spans only, never metrics), `ruleloom.subject`, `ruleloom.event_id`; counts `ruleloom.rules.matched`/`not_matched`/`failed` and `ruleloom.actions.executed`/`scheduled`/`skipped`/`failed`; a `ruleloom.rule_failed` event per failed rule (its id and error) |
 | `ruleloom.execute_scheduled` | each `ExecuteScheduledAsync` | the event's attributes, `ruleloom.rule_id`, `ruleloom.action`, `ruleloom.action_index`, `ruleloom.status`, `ruleloom.reason` when skipped |
 | `ruleloom.action` | each action that runs | `ruleloom.action`, `ruleloom.rule_id`, `ruleloom.status`; an error status and exception on failure |
 | `ruleloom.context` | each context load, and a scheduled action's subject load | `ruleloom.context`, `ruleloom.provider` (`ruleloom.subject_load` for the subject) |
