@@ -43,7 +43,7 @@ the rules for them.
 |---|---|
 | **Core library** | Engine, operators, conditions, value comparison, path resolution (on .NET objects *and* JSON), JSON rule format and parsing, validation, results, scheduling *calculation*, action naming, the schema model and builder, the transport-free catalog (with its document and the catalog store contract `ICatalogStore`, with an in-memory store), contracts consumers build on |
 | **Optional packages** | DI (`RuleLoom.Extensions.DependencyInjection`, done), ASP.NET Core endpoints for the catalog and schema registration, schema publishing (HTTP first) and schema storage packages (e.g. PostgreSQL), a state snapshotter (EF Core integration later) and, later still, an operations dashboard with storage implementations |
-| **Consumer-built** | The service that runs the rules and its hosting, transport between services, **rule storage**, **multi-tenancy**, a custom schema store if the shipped ones don't fit, auth on the endpoints, dispatching scheduled actions (unless they use an integration package) |
+| **Consumer-built** | The service that runs the rules and its hosting, transport between services, rule storage unless they use RuleLoom's (1.x), deciding who a tenant is, a custom schema store if the shipped ones don't fit, auth on the endpoints, dispatching scheduled actions (unless they use an integration package) |
 | **Separate projects** | The **end-user rule-authoring UI**, built by the maintainer as its own project on top of the REST API above |
 
 A useful reference for the optional layer is Hangfire: a core package, pluggable storage, and a separate dashboard.
@@ -53,9 +53,9 @@ For schemas the reference is Swagger / Swashbuckle: schemas generated at runtime
 
 | Topic | Decision | Why |
 |---|---|---|
-| **Rule storage** | The consumer's responsibility. The engine takes the rules to run as input (`ExecuteAsync(eventType, current, previous, rules)`) | Storage needs differ per system. Example: in a multi-tenant SaaS system, rules are stored per customer organisation and every event carries a tenant ID. Not every integration has tenants, so the library shouldn't assume a storage or tenancy model |
-| **Multi-tenancy** | The consumer's responsibility (which rules apply to which tenant, and how tenant IDs travel with events) | Same reason |
-| **Rule source abstraction** | None. Rules stay an `ExecuteAsync` parameter; an interface is added only if a library feature must load rules itself | Consumers load rules fresh per event anyway (so newly added rules apply on the next trigger). An `IRuleSource` would move the same query into a class and push tenancy into ambient DI, for no gain; procedural callers keep the plain call |
+| **Rule storage** | **Revised 2026-11-29** ([road to 1.0](proposals/road-to-1.0.md)): RuleLoom will offer optional rule storage, history and tracking (1.x), as a layer above the engine. The engine stays a stateless evaluator (`ExecuteAsync(event, rules)`), so apps can still pass their own rules. *Was:* the consumer's responsibility | The operations dashboard needs execution history, several instances need shared tracking, and the catalog store already set the pattern (contract plus optional storage packages) |
+| **Multi-tenancy** | **Revised 2026-11-29:** `RuleEvent.Tenant` is a first-class, optional, opaque key; rule JSON has no tenant (a rule belongs to a tenant through its store); the tenant reaches contexts, actions, results, telemetry and scheduled-action keys. The catalog is the same for every tenant. *Was:* the consumer's responsibility | Tenants' rules mustn't leak; a convention in `Metadata` and an app-supplied key prefix leave isolation to every app |
+| **Rule source abstraction** | No change to the engine: rules stay an `ExecuteAsync` parameter. Loading the event's tenant's rules, indexing and history belong to the storage layer above it (1.x) | Keeps the engine usable on its own; storage is additive |
 | **Scheduling dispatch** | The engine computes *when* (`ScheduledFor`) and returns `ScheduledActions` with their definitions; running them later is up to the consumer's scheduler (Hangfire, Quartz, …). Integration packages would help but aren't required | Consumers already run schedulers; RuleLoom shouldn't force one |
 | **Transport** | Not part of the **core** library: no message-bus code, and no HTTP endpoints in the core packages. Optional hosting packages (dashboard, schema API) may expose HTTP endpoints that consumers map into their own app | Consumers choose their own infrastructure; opt-in endpoints keep the core host-agnostic |
 | **Rule-authoring UI** | A separate project (the maintainer's), not part of the library | Keeps the library UI-free; the UI consumes RuleLoom through an API |
@@ -185,7 +185,9 @@ Options for scope:
 3. Both: scopes for events and rules, named instances only where capabilities differ.
 
 A standard *(tenant, scope, event type)* key might also make an optional rule-store contract worthwhile, to cut the
-boilerplate of loading the right rules and schemas. **Parked (2026-10-26):** in one application there's one catalog, and
+boilerplate of loading the right rules and schemas. **Decided 2026-11-29** ([road to 1.0](proposals/road-to-1.0.md)):
+option 1. Scope is an optional field on rules, events and schemas; identity is *(scope, event type)*; one catalog per
+engine; tenancy is a separate concept. Named instances stay parked. *Previously parked (2026-10-26):* in one application there's one catalog, and
 event types are unique per catalog. To decide when several applications share an engine.
 
 ### Per-event overrides of context fields
