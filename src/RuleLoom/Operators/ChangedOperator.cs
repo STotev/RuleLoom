@@ -8,7 +8,7 @@ public class ChangedOperator : IConditionOperator
 {
     public string Name => "changed";
     public string Label => "changed";
-    public string Description => "True when the path's value differs between the previous and the current state.";
+    public string Description => "True when the path's value differs between the previous and the current state; false when the event has no previous state.";
     public int MinOperands => 1;
     public int MaxOperands => 1;
 
@@ -21,6 +21,11 @@ public class ChangedOperator : IConditionOperator
 
         if (Problem(path, text) is { } problem)
             throw new InvalidOperationException(problem);
+
+        // Without a previous state nothing can be compared, so no change is known. A producer that means "this is new"
+        // sends an empty previous state ({}), whose fields read as null.
+        if (context.EvaluationContext.Previous is null)
+            return false;
 
         // The operand may already name a state ("$current.Price"); changed always compares both.
         return !context.AreEqual(context.Resolve(path.InCurrentState()!), context.Resolve(path.InPreviousState()!));
