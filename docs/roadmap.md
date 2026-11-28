@@ -137,7 +137,7 @@ the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings
 |---|---|---|
 | **0.7: Typed actions & authoring endpoints** ([PRD #113](https://github.com/STotev/RuleLoom/issues/113)) | **Typed actions** (`IAction<TParameters>`, parameters described by their type and `ActionDescriptor<TAction, TParameters>`, in the catalog document as JSON Schema); **paths in parameters** (`{ "$path": "@customer.Email" }`, [ADR 0003](adr/0003-paths-in-parameters-are-marked.md)); parameters validated against their schema; `RuleLoom.AspNetCore` with `MapRuleLoom` (catalog, validate); rule arrays parsed rule by rule (#81); every context declaration naming its provider | One application first; no rule CRUD. Detail below |
 | **0.8: Time, scheduled actions & observability** ([PRD #134](https://github.com/STotev/RuleLoom/issues/134)) | **Time semantics** (catalog time zone, calendar dates, `TemporalRules`; [ADR 0004](adr/0004-time-zone-and-calendar-dates.md)); **event envelope** `RuleEvent` with `$event.` paths; **subjects** loaded fresh for scheduled actions; `ExecuteScheduledAsync` re-checking rules when due ([ADR 0005](adr/0005-scheduled-actions-are-rechecked-when-due.md)); keys and JSON for persistent job stores; due times in the past and overdue actions (`RuleEngineOptions`); **OpenTelemetry** and `ILogger`; "dispatching scheduled actions" guide | Designed 2026-10-28/29: [time semantics](specs/2026-10-28-time-semantics-design.md), [envelope and scheduled actions](specs/2026-10-29-rule-event-and-scheduled-actions-design.md), [observability](specs/2026-10-29-observability-design.md). Detail below |
-| **0.9: Everything breaking** | The path model ([variables proposal](proposals/variables-and-functions.md)); [#165](https://github.com/STotev/RuleLoom/issues/165); **scope** on rules, events and schemas, and scope matching; `RuleEvent.Tenant` and the tenant in scheduled-action keys; catalog document format version and per-schema `source`/`publishedAt`/hash; `ICatalogStore` scope replace; telemetry tags; a public-API review (smaller surface, sealing, consistent contracts); public API tracking and package validation in CI | Decided 2026-11-28/29 in the [road to 1.0](proposals/road-to-1.0.md) |
+| **0.9: Everything breaking** | The path model ([variables proposal](proposals/variables-and-functions.md)); [#165](https://github.com/STotev/RuleLoom/issues/165); **scope** on rules, events and schemas, and scope matching; `RuleEvent.Tenant` and the tenant in scheduled-action keys; catalog document format version and per-schema `source`/`publishedAt`/hash; `ICatalogStore` scope replace; telemetry tags; a public-API review (smaller surface, sealing, consistent contracts); public API tracking and package validation in CI | Decided 2026-11-28/29 in the [road to 1.0](proposals/road-to-1.0.md); PRD [#170](https://github.com/STotev/RuleLoom/issues/170), detail below |
 | **0.10: Service to service** | **Schema publishing** (a publish is a snapshot of one scope; change detection); a **PostgreSQL catalog store**; the **state snapshotter** (explicit API first); "Evolving event schemas" guide | Ends monolith-first: several services share one engine |
 | **1.0: Stable** | The promise in the [road to 1.0](proposals/road-to-1.0.md) (decision 14), after 0.9–0.10 run in a real service (and a small 0.11 if that use requires fixes). Release readiness: benchmarks ([#27](https://github.com/STotev/RuleLoom/issues/27)), XML docs, guides, a **documentation site** (see below) | Packages are already published from 0.5.0 |
 | **1.x** | Functions (`[Experimental]`); rule storage, history and tracking with tenancy (a layer above the engine); **first-match / exclusive groups**; **rule chaining**; operations dashboard; EF Core snapshotter; scheduler integration packages; list operations; the **fluent rule builder** (pushed back 2026-11-28, when needed) | All additive by design; order to be decided |
@@ -176,9 +176,25 @@ and 7). Follow-ups: [#155](https://github.com/STotev/RuleLoom/issues/155) (share
 ### Fixes from an external evaluation of 0.8.0 (2026-11)
 | Issue | Title | Release |
 |---|---|---|
-| [#163](https://github.com/STotev/RuleLoom/issues/163) | Duplicate JSON keys crash parsing or are silently resolved | patch |
-| [#164](https://github.com/STotev/RuleLoom/issues/164) | A throwing property getter is read as `null` instead of failing the rule | patch |
-| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` is true for every field when there is no previous state | minor (breaking) |
+| [#163](https://github.com/STotev/RuleLoom/issues/163) | Duplicate JSON keys crash parsing or are silently resolved | 0.8.1 ([#166](https://github.com/STotev/RuleLoom/pull/166)) ✅ |
+| [#164](https://github.com/STotev/RuleLoom/issues/164) | A throwing property getter is read as `null` instead of failing the rule | 0.8.1 ([#168](https://github.com/STotev/RuleLoom/pull/168)) ✅ |
+| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` is true for every field when there is no previous state | 0.9 (breaking; a slice of PRD #170) |
+
+### 0.9 — PRD [#170](https://github.com/STotev/RuleLoom/issues/170)
+
+Everything breaking before 1.0, from the [road to 1.0](proposals/road-to-1.0.md) and the
+[variables proposal](proposals/variables-and-functions.md).
+
+| Issue | Slice | Type | Blocked by | PR | Spec |
+|---|---|---|---|---|---|
+| [#171](https://github.com/STotev/RuleLoom/issues/171) | Path roots as registered variables (`PathKind`, internal built-ins, reserved brackets) | AFK | — | | |
+| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` without a previous state | AFK | #171 | | |
+| [#172](https://github.com/STotev/RuleLoom/issues/172) | Scope: one engine for several services' events | AFK | #171 | | |
+| [#173](https://github.com/STotev/RuleLoom/issues/173) | Tenant on `RuleEvent` and in scheduled-action keys | AFK | #172 | | |
+| [#174](https://github.com/STotev/RuleLoom/issues/174) | Catalog document format version and scope snapshots in the catalog store | AFK | #172 | | |
+| [#175](https://github.com/STotev/RuleLoom/issues/175) | Public-API review before 1.0 | HITL | #171, #165, #172–#174 | | |
+| [#176](https://github.com/STotev/RuleLoom/issues/176) | Public API tracking and package validation in CI | AFK | #175 | | |
+| [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | | |
 
 ---
 
