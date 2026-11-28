@@ -214,6 +214,9 @@ holds the policy (on `TimeZoneInfo`). Breaking for dates, without a compatibilit
 
 ### Path variables and functions (for consideration)
 Raised on 2026-10-06 while reviewing #38 / PR #50. Worth a design pass before more `$` names are added.
+**Proposal (2026-11-28):** [variables, contexts and functions as registered objects](proposals/variables-and-functions.md):
+lex, bind through the catalog, evaluate; functions as nodes. Breaking for the C# API, so before 1.0. The notes below
+are the original ideas.
 
 **Today** `$current` and `$previous` are the only variables, written as plain path prefixes, and the knowledge
 of what is valid lives in three places: `EvaluationContext.Resolve`, `ChangedOperator` (which strips the scope) and the
