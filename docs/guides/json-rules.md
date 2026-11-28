@@ -28,6 +28,7 @@ The `RuleJsonParser` is a performant, type-safe JSON parser for converting JSON 
   "id": "rule-id",
   "name": "Rule Name",
   "eventType": "EventName",
+  "scope": "orders",
   "priority": 1,
   "condition": { ... },
   "actions": [ ... ]
@@ -36,6 +37,11 @@ The `RuleJsonParser` is a performant, type-safe JSON parser for converting JSON 
 
 `id`, `name`, `eventType` and `condition` are required. The `id` identifies the rule in results and scheduled
 actions, so keep it stable across loads (e.g. the rule's key in your store).
+
+`scope` is optional: the service or module whose events the rule is for, when several services share one engine and
+their event types may collide. A rule runs on an event when both its `scope` and its `eventType` match the event's
+(ignoring case); a rule without a scope runs only on events without one. Events carry their scope in `RuleEvent.Scope`
+(`"scope"` in its JSON).
 
 ### Condition Types
 
