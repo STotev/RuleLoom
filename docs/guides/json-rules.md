@@ -13,7 +13,9 @@ The `RuleJsonParser` is a performant, type-safe JSON parser for converting JSON 
 - **Case-Insensitive**: JSON property names (`EventType` or `eventType`) and the names inside a rule — operator
   names (`"EQ"`), action names (`"Send-Email"`), event types and property paths (`"price"` finds `Price`) — are
   matched ignoring case. An exact-case property match wins if a type has properties differing only in case.
-  String *values* still compare case-sensitively.
+  String *values* still compare case-sensitively. Because names ignore case, a name repeated in the same object
+  (`"id"` twice, or `"id"` and `"Id"`) is ambiguous and rejected with a `RuleParseException` at the repeated name,
+  anywhere in a rule (values and parameters included); `RuleEvent.Parse` and `ScheduledAction.Parse` reject them too.
 - **Streaming Support**: Supports both string and stream-based parsing for large rule sets
 - **Batch Parsing**: Parse multiple rules from a single JSON array
 
