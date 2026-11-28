@@ -13,6 +13,14 @@ public class RuleJsonValidationTests
     {
         // Rule shape and required properties
         { "[]", "$" },
+        // Names repeated anywhere, ignoring case
+        { """{ "id": "r", "id": "r2", "name": "R", "eventType": "E", "condition": {{C}} }""", "$.id" },
+        { """{ "id": "r", "Id": "r2", "name": "R", "eventType": "E", "condition": {{C}} }""", "$.Id" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operator": "gt", "operands": [] } }""", "$.condition.operator" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": { "operator": "eq", "operands": [{ "path": "A" }, { "value": { "x": 1, "X": 2 } }] } }""", "$.condition.operands[1].value.X" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": {{C}}, "actions": [{ "action": "log", "parameters": { "p": 1, "p": 2 } }] }""", "$.actions[0].parameters.p" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": {{C}}, "actions": [{ "action": "log", "parameters": { "body": [{ "a": 1, "a": 2 }] } }] }""", "$.actions[0].parameters.body[0].a" },
+        { """{ "id": "r", "name": "R", "eventType": "E", "condition": {{C}}, "actions": [{ "action": "log", "schedule": { "mode": "Delay", "MODE": "Advance" } }] }""", "$.actions[0].schedule.MODE" },
         { """{ "name": "R", "eventType": "E", "condition": {{C}} }""", "$.id" },
         { """{ "id": null, "name": "R", "eventType": "E", "condition": {{C}} }""", "$.id" },
         { """{ "id": "", "name": "R", "eventType": "E", "condition": {{C}} }""", "$.id" },
@@ -152,6 +160,33 @@ public class RuleJsonValidationTests
         var ex = Assert.Throws<RuleParseException>(() => RuleJsonParser.ParseMany(json));
 
         Assert.Equal("$[2].condition", ex.Path);
+    }
+
+    [Fact]
+    public void Parse_RepeatedName_NamesItIgnoringCase()
+    {
+        var ex = Assert.Throws<RuleParseException>(
+            () => RuleJsonParser.Parse(Expand("""{ "id": "r", "Id": "r2", "name": "R", "eventType": "E", "condition": {{C}} }""")));
+
+        Assert.StartsWith("'Id' appears more than once (names ignore case).", ex.Message);
+    }
+
+    [Fact]
+    public void ParseEach_RepeatedName_IsReportedOnItsRule_AndTheOthersParse()
+    {
+        var json = Expand(
+            """
+            [
+              { "id": "r1", "name": "R1", "eventType": "E", "condition": {{C}} },
+              { "id": "r2", "name": "R2", "eventType": "E", "condition": {{C}}, "actions": [{ "action": "log", "parameters": { "p": 1, "p": 2 } }] },
+              { "id": "r3", "name": "R3", "eventType": "E", "condition": {{C}} }
+            ]
+            """);
+
+        var results = RuleJsonParser.ParseEach(json);
+
+        Assert.Equal(["r1", "r3"], results.Where(r => r.IsParsed).Select(r => r.Rule!.Id));
+        Assert.Equal("$[1].actions[0].parameters.p", Assert.Single(results, r => !r.IsParsed).Error!.Path);
     }
 
     [Fact]

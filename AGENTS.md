@@ -272,7 +272,8 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   publishing; `ICatalogStore` (`LoadAsync`, `SaveAsync` upserting per entry, never deleting; `InMemoryCatalogStore`).
 - **JSON**: `RuleJsonParser.Parse(json)` / `ParseMany(json)` (all or nothing) / `ParseEach(json)` (rule by rule: a
   `RuleParseResult` per element with the rule or its `RuleParseException`; malformed JSON or a non-array still throws);
-  property names are case-insensitive. The JSON shape is validated before deserialization (`RuleJsonValidator`);
+  property names are case-insensitive, so a name repeated in one object (ignoring case, anywhere in the rule) is a parse
+  error (`JsonProperties`, also used by `RuleEvent.Parse` and `ScheduledAction.Parse`). The JSON shape is validated before deserialization (`RuleJsonValidator`);
   invalid rules throw `RuleParseException` (a `JsonException`) whose `Path` is the JSONPath of the problem (values of the
   wrong type found while deserializing too). `Id`, `Name`, `EventType` and `Condition` are required, and every condition
   root (rule or action) must be an operator. A parameter `{ "$path": "..." }` (its only key; ADR 0003) is parsed into a

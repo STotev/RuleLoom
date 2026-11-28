@@ -173,6 +173,13 @@ Also [#157](https://github.com/STotev/RuleLoom/pull/157): telemetry fixes found 
 and 7). Follow-ups: [#155](https://github.com/STotev/RuleLoom/issues/155) (shared test helpers),
 [#158](https://github.com/STotev/RuleLoom/issues/158) (demo samples: console [#160](https://github.com/STotev/RuleLoom/pull/160), web shop [#161](https://github.com/STotev/RuleLoom/pull/161); [spec](specs/2026-11-17-demo-samples-design.md)).
 
+### Fixes from an external evaluation of 0.8.0 (2026-11)
+| Issue | Title | Release |
+|---|---|---|
+| [#163](https://github.com/STotev/RuleLoom/issues/163) | Duplicate JSON keys crash parsing or are silently resolved | patch |
+| [#164](https://github.com/STotev/RuleLoom/issues/164) | A throwing property getter is read as `null` instead of failing the rule | patch |
+| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` is true for every field when there is no previous state | minor (breaking) |
+
 ---
 
 ## 📋 Backlog — not yet scheduled

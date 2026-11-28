@@ -265,8 +265,7 @@ internal static class JsonClrValues
             JsonValueKind.Number when element.TryGetDouble(out var doubleVal) => doubleVal,
             JsonValueKind.String => element.GetString(),
             JsonValueKind.Array => element.EnumerateArray().Select(ToClrValue).ToList(),
-            JsonValueKind.Object => element.EnumerateObject()
-                .ToDictionary(p => p.Name, p => ToClrValue(p.Value)),
+            JsonValueKind.Object => JsonProperties.ToDictionary(element, ToClrValue),
             _ => element.GetRawText()
         };
     }
@@ -282,11 +281,11 @@ internal sealed class ParametersJsonConverter : JsonConverter<Dictionary<string,
     {
         using var document = JsonDocument.ParseValue(ref reader);
 
-        return document.RootElement.EnumerateObject().ToDictionary(
-            parameter => parameter.Name,
-            parameter => RuleJsonValidator.IsPath(parameter.Value, out var path)
+        return JsonProperties.ToDictionary<object?>(
+            document.RootElement,
+            parameter => RuleJsonValidator.IsPath(parameter, out var path)
                 ? RulePath.Parse(path.GetString()!)
-                : JsonClrValues.ToClrValue(parameter.Value));
+                : JsonClrValues.ToClrValue(parameter));
     }
 
     public override void Write(Utf8JsonWriter writer, Dictionary<string, object?> value, JsonSerializerOptions options)

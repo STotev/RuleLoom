@@ -95,7 +95,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
         if (root.ValueKind != JsonValueKind.Object)
             throw new JsonException("An event must be a JSON object.");
 
-        var properties = root.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        var properties = JsonProperties.ToDictionary(root, value => value.Clone(), StringComparer.OrdinalIgnoreCase);
 
         var eventType = Text(properties, "eventType") is { Length: > 0 } type ? type
             : throw new JsonException("An event needs a non-empty 'eventType'.");
@@ -120,7 +120,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
             OccurredAt = Text(properties, "occurredAt") is { } occurredAt ? ParseInstant(occurredAt) : null,
             Metadata = properties.TryGetValue("metadata", out var metadata) && metadata.ValueKind != JsonValueKind.Null
                 ? metadata.ValueKind == JsonValueKind.Object
-                    ? metadata.EnumerateObject().ToDictionary(p => p.Name, p => JsonClrValues.ToClrValue(p.Value))
+                    ? JsonProperties.ToDictionary(metadata, JsonClrValues.ToClrValue)
                     : throw new JsonException("'metadata' must be a JSON object.")
                 : new Dictionary<string, object?>()
         };
