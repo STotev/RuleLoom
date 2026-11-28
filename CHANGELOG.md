@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. It is generated
 [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/) — do not edit it by hand.
 
+## [0.8.1](https://github.com/STotev/RuleLoom/compare/v0.8.0...v0.8.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* a throwing property getter fails the rule instead of reading as null ([#168](https://github.com/STotev/RuleLoom/issues/168)) ([10f9d3e](https://github.com/STotev/RuleLoom/commit/10f9d3ea177b9d8f39d4115194480ba2af80ca5b))
+* reject repeated JSON property names in rules, events and scheduled actions ([#166](https://github.com/STotev/RuleLoom/issues/166)) ([49d656d](https://github.com/STotev/RuleLoom/commit/49d656d40f8b51d1284c3b6c7a5e77f075b7b845))
+
 ## [0.8.0](https://github.com/STotev/RuleLoom/compare/v0.7.0...v0.8.0) (2026-11-17)
 
 
