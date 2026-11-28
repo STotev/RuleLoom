@@ -11,6 +11,18 @@ namespace RuleLoom.Schemas;
 public sealed record CatalogOperator(string Name, string? Label, string? Description, int MinOperands, int? MaxOperands);
 
 /// <summary>
+/// A variable in a <see cref="CatalogDocument"/>: a value RuleLoom provides to rules, written with <c>$</c>
+/// (<c>$current</c>, <c>$previous</c>, <c>$event</c>).
+/// </summary>
+/// <param name="Name">The name after the <c>$</c>, e.g. <c>event</c> (matched ignoring case).</param>
+/// <param name="Label">A readable name for authoring UIs.</param>
+/// <param name="Description">An optional longer explanation.</param>
+/// <param name="HasPreviousState">Whether it has a previous state, so <c>changed</c> can be used on its paths.</param>
+/// <param name="Schema">The fields its paths can read; <c>null</c> when they're the event's own fields.</param>
+public sealed record CatalogVariable(string Name, string? Label, string? Description, bool HasPreviousState,
+    ParametersSchemaDefinition? Schema = null);
+
+/// <summary>
 /// An action in a <see cref="CatalogDocument"/>: what rules can run.
 /// </summary>
 /// <param name="Name">The name rules use (matched ignoring case).</param>

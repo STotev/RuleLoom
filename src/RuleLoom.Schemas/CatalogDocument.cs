@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace RuleLoom.Schemas;
 
 /// <summary>
-/// A catalog written as one document: its time zone, event schemas, context schemas, operators, actions and problems. It is what a
+/// A catalog written as one document: its time zone, event schemas, context schemas, variables, operators, actions and problems. It is what a
 /// catalog store keeps and what authoring UIs read. Every section is optional, so a document can hold only some of them
 /// (e.g. the event schemas a producer defines).
 /// </summary>
@@ -19,7 +19,8 @@ public sealed class CatalogDocument
         IEnumerable<CatalogOperator>? operators = null,
         IEnumerable<CatalogAction>? actions = null,
         IEnumerable<CatalogProblem>? problems = null,
-        string? timeZone = null)
+        string? timeZone = null,
+        IEnumerable<CatalogVariable>? variables = null)
     {
         TimeZone = timeZone;
         Events = Distinct(events, e => e.EventType, "Event");
@@ -27,6 +28,7 @@ public sealed class CatalogDocument
         Operators = Distinct(operators, o => o.Name, "Operator");
         Actions = Distinct(actions, a => a.Name, "Action");
         Problems = problems?.ToList() ?? [];
+        Variables = Distinct(variables, v => v.Name, "Variable");
     }
 
     /// <summary>
@@ -50,9 +52,12 @@ public sealed class CatalogDocument
     /// <summary>The broken links found in store-contributed entries when the catalog was built.</summary>
     public IReadOnlyList<CatalogProblem> Problems { get; }
 
+    /// <summary>The variables rule paths can start with (<c>$current</c>, <c>$previous</c>, <c>$event</c>).</summary>
+    public IReadOnlyList<CatalogVariable> Variables { get; }
+
     /// <summary>
     /// Writes the document as JSON: an object with <c>timeZone</c> (when known), <c>events</c> and <c>contexts</c> (JSON Schema documents),
-    /// <c>operators</c>, <c>actions</c> and <c>problems</c>.
+    /// <c>variables</c>, <c>operators</c>, <c>actions</c> and <c>problems</c>.
     /// </summary>
     public string ToJson()
     {
@@ -72,6 +77,21 @@ public sealed class CatalogDocument
             writer.WriteStartArray("contexts");
             foreach (var schema in Contexts)
                 schema.WriteTo(writer);
+            writer.WriteEndArray();
+
+            writer.WriteStartArray("variables");
+            foreach (var variable in Variables)
+            {
+                writer.WriteStartObject();
+                WriteNames(writer, variable.Name, variable.Label, variable.Description);
+                writer.WriteBoolean("previousState", variable.HasPreviousState);
+                if (variable.Schema is { } schema)
+                {
+                    writer.WritePropertyName("schema");
+                    schema.WriteTo(writer);
+                }
+                writer.WriteEndObject();
+            }
             writer.WriteEndArray();
 
             writer.WriteStartArray("operators");
@@ -140,7 +160,7 @@ public sealed class CatalogDocument
                         (int?)item["minOperands"] ?? 0, (int?)item["maxOperands"])).ToList(),
                     Items(document, "actions").Select(item => new CatalogAction(
                         Name(item, "An action"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
-                        Parameters(item))).ToList(),
+                        Schema(item, "parameters", "The parameters of action"))).ToList(),
                     Items(document, "problems").Select(item => new CatalogProblem(
                         SchemaReader.String(item, "kind") switch
                         {
@@ -149,7 +169,10 @@ public sealed class CatalogDocument
                             var kind => throw new JsonException($"A problem's kind must be 'event' or 'context', not '{kind}'.")
                         },
                         Name(item, "A problem"), SchemaReader.String(item, "message") ?? "")).ToList(),
-                    SchemaReader.String(document, "timeZone"));
+                    SchemaReader.String(document, "timeZone"),
+                    Items(document, "variables").Select(item => new CatalogVariable(
+                        Name(item, "A variable"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
+                        (bool?)item["previousState"] ?? false, Schema(item, "schema", "The schema of variable"))).ToList());
             }
             catch (InvalidOperationException ex)
             {
@@ -185,18 +208,18 @@ public sealed class CatalogDocument
         }
     }
 
-    // An action's parameters schema, detached from the document like the section items.
-    private static ParametersSchemaDefinition? Parameters(JsonObject action)
+    // An entry's schema (an action's parameters, a variable's fields), detached from the document like the section items.
+    private static ParametersSchemaDefinition? Schema(JsonObject item, string key, string what)
     {
-        switch (action["parameters"])
+        switch (item[key])
         {
             case null:
                 return null;
-            case JsonObject parameters:
-                action.Remove("parameters");
-                return new ParametersSchemaDefinition(parameters);
+            case JsonObject schema:
+                item.Remove(key);
+                return new ParametersSchemaDefinition(schema);
             default:
-                throw new JsonException($"The parameters of action '{SchemaReader.String(action, "name")}' must be a JSON object.");
+                throw new JsonException($"{what} '{SchemaReader.String(item, "name")}' must be a JSON object.");
         }
     }
 

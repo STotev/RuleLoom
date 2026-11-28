@@ -136,14 +136,14 @@ public class RuleEventTests
     {
         var path = RulePath.Parse("$Event.Metadata.region");
 
-        Assert.Equal((PathRoot.Event, "Metadata.region"), (path.Root, path.Property));
+        Assert.Equal((PathKind.Variable, "event", "Metadata.region"), (path.Kind, path.Name, path.Property));
         Assert.Equal("$event.Metadata.region", path.ToString());
-        Assert.Throws<InvalidOperationException>(() => path.InState(PathRoot.Previous));
+        Assert.Null(path.InPreviousState());
     }
 
     [Theory]
-    [InlineData("$previous.$event.Subject", "The event's envelope has no current or previous state; use '$event.Subject' instead of '$previous.$event.Subject'.")]
-    [InlineData("$current.$event", "The event's envelope has no current or previous state; use '$event' instead of '$current.$event'.")]
+    [InlineData("$previous.$event.Subject", "$event has no current or previous state; use '$event.Subject' instead of '$previous.$event.Subject'.")]
+    [InlineData("$current.$event", "$event has no current or previous state; use '$event' instead of '$current.$event'.")]
     public void RulePath_EventAfterAState_IsInvalid(string text, string message)
     {
         Assert.False(RulePath.TryParse(text, out _, out var error));
@@ -220,7 +220,7 @@ public class RuleEventTests
     [InlineData("$event.Subject", null)]
     [InlineData("$event.Metadata.anything.below", null)]
     [InlineData("$event", null)]
-    [InlineData("$event.Subjct", "'Subjct' is not a field of the event's envelope ($event).")]
+    [InlineData("$event.Subjct", "'Subjct' is not a field of $event.")]
     [InlineData("$event.Subject.Length", "'Subject' is text and has no fields ('$event.Subject.Length').")]
     public void Validate_EventPaths_AreCheckedAgainstTheEnvelope(string path, string? error)
     {
@@ -250,7 +250,7 @@ public class RuleEventTests
         var validator = new RuleValidator(new TestCatalog().Event("OrderPlaced").Build());
         var rule = new RuleDefinition { Id = "r", Name = "R", EventType = "OrderPlaced", Condition = Op("changed", Path("$event.Subject")) };
 
-        Assert.Equal("'changed' can't be used on the event's envelope ('$event.Subject'): it has no previous state.",
+        Assert.Equal("'changed' can't be used on '$event.Subject': $event has no previous state.",
             Assert.Single(validator.Validate(rule).Errors).Message);
     }
 

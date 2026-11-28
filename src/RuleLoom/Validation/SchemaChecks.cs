@@ -14,10 +14,6 @@ namespace RuleLoom.Validation;
 /// <param name="event">The schema of the rule's event.</param>
 internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
 {
-    // The envelope's fields ($event.), described from RuleEvent like any data type, so they follow its properties. The
-    // state has its own roots ($current, $previous). Metadata is a dictionary: its app-defined keys aren't checked.
-    private static readonly IReadOnlyList<FieldDefinition> EnvelopeFields = DescribeEnvelope();
-
     private readonly Dictionary<PathNode, FieldDefinition?> _resolved = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The field a path points at, or <c>null</c> when it's wrong, invalid or can't be checked.</summary>
@@ -34,11 +30,11 @@ internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
         IReadOnlyList<FieldDefinition> fields;
         string owner;
 
-        if (parsed.Root == PathRoot.Context)
+        if (parsed.Kind == PathKind.Context)
         {
-            var name = $"@{parsed.Context}";
+            var name = $"@{parsed.Name}";
 
-            if (!catalog.TryGetContext(@event.EventType, parsed.Context!, out var found, out var error))
+            if (!catalog.TryGetContext(@event.EventType, parsed.Name, out var found, out var error))
                 return Report(problems, path, error);
 
             if (found.Provider.Schema is not { } context)
@@ -55,19 +51,15 @@ internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
 
             (fields, owner) = (context.Fields, $"'{name}'");
         }
-        else if (parsed.Root == PathRoot.Event)
-        {
-            if (parsed.Property.Length == 0)
-                return null;
-
-            (fields, owner) = (EnvelopeFields, "the event's envelope ($event)");
-        }
         else
         {
             if (parsed.Property.Length == 0)
                 return null;
 
-            (fields, owner) = (@event.Fields, @event.EventType);
+            // A variable reads its own fields, or the event's (the parser only accepts the catalog's variables).
+            (fields, owner) = catalog.TryGetVariable(parsed.Name, out var variable) && variable.Schema is { } own
+                ? (own.Fields, $"${variable.Name}")
+                : (@event.Fields, @event.EventType);
         }
 
         return Walk(fields, owner, parsed, path, problems);
@@ -103,14 +95,6 @@ internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
                     return Report(problems, path, $"{prefix} is {FieldTypes.Describe(field.Type)} and has no fields ('{path.Text}').");
             }
         }
-    }
-
-    private static IReadOnlyList<FieldDefinition> DescribeEnvelope()
-    {
-        var envelope = new ParametersSchema<RuleEvent>();
-        envelope.Parameter(e => e.Current).Ignore();
-        envelope.Parameter(e => e.Previous).Ignore();
-        return envelope.Build().Fields;
     }
 
     private static FieldDefinition? Report(ValidationProblems problems, PathNode path, string message)
@@ -152,7 +136,8 @@ internal sealed class SubjectPathCheck(IReadOnlyList<FieldDefinition> subjectFie
     public override void Path(PathNode path, ValidationProblems problems)
     {
         if (!(_inActions ? _readWhenDue : _ruleSchedules) ||
-            path.Parsed is not { Root: PathRoot.Current, Property.Length: > 0 } parsed ||
+            path.Parsed is not { Property.Length: > 0 } parsed ||
+            !parsed.Equals(parsed.InCurrentState()) ||   // only paths into the current state
             eventPaths.Resolve(path, problems) is null)
         {
             return;
