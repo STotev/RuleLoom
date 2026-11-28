@@ -295,10 +295,15 @@ A property that doesn't exist, or a path through a `null` (`"Customer.Email"` wh
 parameter reads it) fails, with an `InvalidOperationException` naming the path and the getter's exception inside it.
 
 Custom operators read paths with `RulePath` rather than taking the string apart:
-`RulePath.Parse(ctx.GetPath(0))` gives its `Root` (`Current`, `Previous`, `Context` or `Event`), the `Context` name and the
-`Property`; `path.InState(PathRoot.Previous)` is the same property in the previous state, and `ctx.Resolve(path)` reads
-it. Invalid paths (`#…`, a bare `@`, unknown `$` variables, `$previous.@x`) are rejected by the parser, by
-`RuleValidator` and, in rules built in code, by the engine, which fails the rule.
+`RulePath.Parse(ctx.GetPath(0))` gives its `Kind` (`PathKind.Variable` or `PathKind.Context`), its `Name` (`current`,
+`previous`, `event`, or the context's name) and the `Property`; `path.InPreviousState()` / `path.InCurrentState()` are the
+same property in the other state (`null` for `$event` and contexts, which have none), and `ctx.Resolve(path)` reads it.
+Invalid paths (`#…`, `[` or `]` anywhere, a bare `@`, unknown `$` variables, `$previous.@x`) are rejected by the parser,
+by `RuleValidator` and, in rules built in code, by the engine, which fails the rule. `#` is reserved for functions and
+`[`/`]` for list syntax.
+
+The catalog document lists the variables (`variables`: name, label, whether `changed` can be used on them, and their
+fields when they aren't the event's own, as for `$event`), so a UI can offer them without hard-coding names.
 
 A custom operator can also check its operands when rules are validated, by implementing `ValidateOperands`. The
 validator calls it with a valid operand count and adds the locations:

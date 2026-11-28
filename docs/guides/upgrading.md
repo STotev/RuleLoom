@@ -3,6 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
+- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
 - [0.5 → 0.6](#05--06): the engine, validator and DI run on a catalog; paths starting with `@` or `#` are no longer property names
@@ -10,6 +11,34 @@ first, with what to change. Each version's GitHub release notes link the pull re
 - [0.3 → 0.4](#03--04): actions are named by registration, `IAction`, dependency injection
 - [0.2 → 0.3](#02--03): API hardening (results, operators, validation, paths, parameters)
 - [0.1 → 0.2](#01--02): action results, action factory, scheduling
+
+---
+
+## 0.8 → 0.9
+
+### `RulePath` exposes the kind and the name
+
+`PathRoot` and `RulePath.Root`, `RulePath.Context` and `RulePath.InState(PathRoot)` are gone ([#171](https://github.com/STotev/RuleLoom/issues/171)):
+
+| Before | After |
+|---|---|
+| `path.Root == PathRoot.Context`, `path.Context` | `path.Kind == PathKind.Context`, `path.Name` |
+| `path.Root == PathRoot.Current` / `Previous` / `Event` | `path.Kind == PathKind.Variable` and `path.Name` is `"current"` / `"previous"` / `"event"` |
+| `path.InState(PathRoot.Previous)` | `path.InPreviousState()` |
+| `path.InState(PathRoot.Current)` | `path.InCurrentState()` |
+| `InState` throwing for contexts and `$event` | `InPreviousState()` / `InCurrentState()` returning `null` |
+
+Paths in rules don't change.
+
+### `[` and `]` are reserved in paths
+
+A path containing `[` or `]` (`Lines[0]`, `Payload.items[]`) is now a parse error ("reserved for list syntax"). Such paths
+resolved to `null` before; rename the property in the data, or read it through a context.
+
+### Messages about `$event`
+
+Errors about the envelope name it as `$event`: `'changed' can't be used on '$event.Subject': $event has no previous
+state.`, `'Subjct' is not a field of $event.` and `$event has no current or previous state; use … instead of …`.
 
 ---
 
