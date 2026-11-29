@@ -106,7 +106,8 @@ public class RuleEventTests
     [Fact]
     public void EveryEnvelopeProperty_IsAnEventPath_TheValidatorKnows()
     {
-        var context = new EvaluationContext(Placed, new TestCatalog().Build(), new TestCatalog());
+        var placed = Placed with { Scope = "orders" };
+        var context = new EvaluationContext(placed, new TestCatalog().Build(), new TestCatalog());
         var validator = new RuleValidator(new TestCatalog().Event("OrderPlaced").Build());
         var properties = typeof(RuleEvent).GetProperties()
             .Where(p => p.Name is not (nameof(RuleEvent.Current) or nameof(RuleEvent.Previous)))
@@ -115,7 +116,7 @@ public class RuleEventTests
         Assert.NotEmpty(properties);
         foreach (var property in properties)
         {
-            var value = property.GetValue(Placed);
+            var value = property.GetValue(placed);
             var path = $"$event.{property.Name}";
             var rule = new RuleDefinition { Id = "r", Name = "R", EventType = "OrderPlaced", Condition = Op("eq", Path(path), Value(null)) };
 

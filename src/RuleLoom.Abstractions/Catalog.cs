@@ -8,8 +8,8 @@ using RuleLoom.Schemas;
 namespace RuleLoom.Abstractions;
 
 /// <summary>
-/// The vocabulary an application's rules are written in: its event types (with the contexts they declare), context
-/// providers, operators and actions. Built once (usually by <c>CatalogBuilder</c>) and fixed afterwards; the engine and
+/// The vocabulary an application's rules are written in: its events (identified by scope and type, with the contexts
+/// they declare), context providers, operators and actions. Built once (usually by <c>CatalogBuilder</c>) and fixed afterwards; the engine and
 /// the validator run on it, and <see cref="ToJson"/> describes it for authoring UIs.
 /// </summary>
 /// <remarks>
@@ -20,13 +20,13 @@ namespace RuleLoom.Abstractions;
 /// </remarks>
 public sealed class Catalog
 {
-    private readonly Dictionary<string, EventSchemaDefinition> _events = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<EventKey, EventSchemaDefinition> _events = [];
     private readonly Dictionary<string, ContextProviderRegistration> _providers;
     private readonly Dictionary<string, IConditionOperator> _operators;
     private readonly Dictionary<string, ActionRegistration> _actions;
 
-    // Contexts declared by stored events whose links are broken, by "event/context": the problem's message.
-    private readonly Dictionary<string, string> _brokenContexts = new(StringComparer.OrdinalIgnoreCase);
+    // Contexts declared by stored events whose links are broken, by event and context name (upper case): the message.
+    private readonly Dictionary<(EventKey Event, string Context), string> _brokenContexts = [];
 
     /// <summary>
     /// Creates a catalog from code-defined entries and, optionally, what a catalog store holds.
@@ -63,14 +63,19 @@ public sealed class Catalog
         _actions = Index(actions, a => a.Name, "Action", errors, usedInRules: true);
         _providers = Index(contextProviders, p => p.Name, "Context provider", errors, usedInRules: false);
 
-        foreach (var (eventType, schema) in Index(events, e => e.EventType, "Event", errors, usedInRules: false))
-            _events.Add(eventType, schema);
+        foreach (var schema in events)
+        {
+            ArgumentNullException.ThrowIfNull(schema, nameof(events));
 
-        var storedEvents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!_events.TryAdd(schema.Key, schema))
+                errors.Add($"Event '{schema.Key}' is registered more than once (names ignore case).");
+        }
+
+        var storedEvents = new HashSet<EventKey>();
         if (stored is not null)
         {
-            foreach (var schema in stored.Events.Where(e => _events.TryAdd(e.EventType, e)))
-                storedEvents.Add(schema.EventType);
+            foreach (var schema in stored.Events.Where(e => _events.TryAdd(e.Key, e)))
+                storedEvents.Add(schema.Key);
 
             foreach (var schema in stored.Contexts)
             {
@@ -85,10 +90,10 @@ public sealed class Catalog
         {
             if (schema.Subject is { } subject && FindBrokenLink(schema, subject) is { } subjectProblem)
             {
-                if (storedEvents.Contains(schema.EventType))
-                    problems.Add(new CatalogProblem(CatalogEntryKind.Event, schema.EventType, subjectProblem));
+                if (storedEvents.Contains(schema.Key))
+                    problems.Add(new CatalogProblem(CatalogEntryKind.Event, schema.EventType, subjectProblem, schema.Scope));
                 else
-                    errors.Add($"Event '{schema.EventType}': {subjectProblem}");
+                    errors.Add($"Event '{schema.Key}': {subjectProblem}");
             }
 
             foreach (var context in schema.Contexts)
@@ -96,14 +101,14 @@ public sealed class Catalog
                 if (FindBrokenLink(schema, context) is not { } message)
                     continue;
 
-                if (storedEvents.Contains(schema.EventType))
+                if (storedEvents.Contains(schema.Key))
                 {
-                    problems.Add(new CatalogProblem(CatalogEntryKind.Event, schema.EventType, message));
-                    _brokenContexts[$"{schema.EventType}/{context.Name}"] = message;
+                    problems.Add(new CatalogProblem(CatalogEntryKind.Event, schema.EventType, message, schema.Scope));
+                    _brokenContexts[(schema.Key, context.Name.ToUpperInvariant())] = message;
                 }
                 else
                 {
-                    errors.Add($"Event '{schema.EventType}': {message}");
+                    errors.Add($"Event '{schema.Key}': {message}");
                 }
             }
         }
@@ -145,9 +150,9 @@ public sealed class Catalog
         return variable is not null;
     }
 
-    /// <summary>Finds the schema of <paramref name="eventType"/> (ignoring case).</summary>
-    public bool TryGetEvent(string eventType, [NotNullWhen(true)] out EventSchemaDefinition? schema) =>
-        _events.TryGetValue(eventType, out schema);
+    /// <summary>Finds the schema of the event <paramref name="key"/> identifies (scope and type, ignoring case).</summary>
+    public bool TryGetEvent(EventKey key, [NotNullWhen(true)] out EventSchemaDefinition? schema) =>
+        _events.TryGetValue(key, out schema);
 
     /// <summary>Finds the context provider registered under <paramref name="name"/> (ignoring case).</summary>
     public bool TryGetContextProvider(string name, [NotNullWhen(true)] out ContextProviderRegistration? provider) =>
@@ -162,24 +167,23 @@ public sealed class Catalog
         _actions.TryGetValue(name, out action);
 
     /// <summary>
-    /// Finds the context <paramref name="name"/> of <paramref name="eventType"/>: the event's declaration and the
-    /// provider that loads it. Contexts are only found through their event's declaration.
+    /// Finds the context <paramref name="name"/> of the event <paramref name="key"/> identifies: the event's declaration
+    /// and the provider that loads it. Contexts are only found through their event's declaration.
     /// </summary>
-    /// <param name="eventType">The event type (ignoring case).</param>
+    /// <param name="key">The event's scope and type (ignoring case).</param>
     /// <param name="name">The context name, without <c>@</c> (ignoring case).</param>
     /// <param name="context">The declaration and its provider, when found.</param>
     /// <param name="error">Why it can't be used: the event is unknown, doesn't declare it, or its link is broken.</param>
-    public bool TryGetContext(string eventType, string name,
+    public bool TryGetContext(EventKey key, string name,
         [NotNullWhen(true)] out CatalogContext? context, [NotNullWhen(false)] out string? error)
     {
-        ArgumentNullException.ThrowIfNull(eventType);
         ArgumentNullException.ThrowIfNull(name);
 
         context = null;
 
-        if (!_events.TryGetValue(eventType, out var schema))
+        if (!_events.TryGetValue(key, out var schema))
         {
-            error = $"'@{name}' can't be loaded: event '{eventType}' isn't in the catalog, so it declares no contexts.";
+            error = $"'@{name}' can't be loaded: event '{key}' isn't in the catalog, so it declares no contexts.";
             return false;
         }
 
@@ -189,7 +193,7 @@ public sealed class Catalog
             return false;
         }
 
-        if (_brokenContexts.TryGetValue($"{schema.EventType}/{declaration.Name}", out var problem))
+        if (_brokenContexts.TryGetValue((schema.Key, declaration.Name.ToUpperInvariant()), out var problem))
         {
             error = problem;
             return false;
@@ -204,13 +208,27 @@ public sealed class Catalog
     /// <summary>
     /// Describes the catalog as a document: what a catalog store keeps and authoring UIs read.
     /// </summary>
-    public CatalogDocument ToDocument() => new(
-        _events.Values,
+    public CatalogDocument ToDocument() => Describe(Events, Problems);
+
+    /// <summary>
+    /// Describes the catalog for one scope's rule authors: only the events of <paramref name="scope"/> (ignoring case) and
+    /// their problems; contexts, variables, operators and actions are shared by every scope.
+    /// </summary>
+    public CatalogDocument ToDocument(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+
+        bool InScope(string? other) => string.Equals(other, scope, StringComparison.OrdinalIgnoreCase);
+        return Describe(Events.Where(e => InScope(e.Scope)), Problems.Where(p => p.Kind == CatalogEntryKind.Context || InScope(p.Scope)));
+    }
+
+    private CatalogDocument Describe(IEnumerable<EventSchemaDefinition> events, IEnumerable<CatalogProblem> problems) => new(
+        events,
         _providers.Values.Select(p => p.Schema).OfType<ContextSchemaDefinition>(),
         _operators.Values.Select(o => new CatalogOperator(o.Name, o.Label, o.Description, o.MinOperands,
             o.MaxOperands == int.MaxValue ? null : o.MaxOperands)),
         _actions.Values.Select(a => new CatalogAction(a.Name, a.Label, a.Description, a.Parameters)),
-        Problems,
+        problems,
         TemporalRules.TimeZone.Id,
         Variables);
 

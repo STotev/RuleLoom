@@ -31,4 +31,7 @@ public abstract class SchemaDefinition
     public string ToJson() => _document.ToJsonString(SchemaJson.WriteOptions);
 
     internal void WriteTo(Utf8JsonWriter writer) => _document.WriteTo(writer);
+
+    // A copy of the document, to derive a changed definition without changing this one.
+    private protected JsonObject CopyDocument() => (JsonObject)_document.DeepClone();
 }

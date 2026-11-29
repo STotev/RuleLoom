@@ -7,7 +7,7 @@ namespace RuleLoom.Schemas;
 public sealed class InMemoryCatalogStore : ICatalogStore
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, EventSchemaDefinition> _events = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<EventKey, EventSchemaDefinition> _events = [];
     private readonly Dictionary<string, ContextSchemaDefinition> _contexts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CatalogOperator> _operators = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CatalogAction> _actions = new(StringComparer.OrdinalIgnoreCase);
@@ -26,7 +26,7 @@ public sealed class InMemoryCatalogStore : ICatalogStore
 
         lock (_lock)
         {
-            Upsert(_events, document.Events, e => e.EventType);
+            Upsert(_events, document.Events, e => e.Key);
             Upsert(_contexts, document.Contexts, c => c.Name);
             Upsert(_operators, document.Operators, o => o.Name);
             Upsert(_actions, document.Actions, a => a.Name);
@@ -36,7 +36,7 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     }
 
     // Replacing removes the old key first, so the stored name takes the new spelling.
-    private static void Upsert<T>(Dictionary<string, T> entries, IEnumerable<T> items, Func<T, string> name)
+    private static void Upsert<TKey, T>(Dictionary<TKey, T> entries, IEnumerable<T> items, Func<T, TKey> name) where TKey : notnull
     {
         foreach (var item in items)
         {

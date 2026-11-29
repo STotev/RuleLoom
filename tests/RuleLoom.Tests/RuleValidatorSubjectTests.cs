@@ -86,10 +86,4 @@ public class RuleValidatorSubjectTests
         Parameters = { ["to"] = to ?? "ops@example.com" },
         Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = referencePath }
     };
-
-    private sealed class NoOpAction : IAction
-    {
-        public Task<ActionResult> ExecuteAsync(ActionDefinition action, EvaluationContext context, CancellationToken cancellationToken = default) =>
-            Task.FromResult(ActionResult.Success());
-    }
 }

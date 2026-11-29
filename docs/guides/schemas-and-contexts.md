@@ -167,7 +167,13 @@ builder.Services
   `AddAction<TAction, TDescriptor>()` or `AddContextProvider<TProvider, TSchema>(name)`.
 - **A broken catalog stops the app from starting**: an event declaring a context with no provider, a `ReferencedBy`
   that isn't a field, two actions with the same name. The error lists every problem.
-- Actions and providers are created per scope, with their dependencies.
+- Actions and providers are created per DI scope, with their dependencies.
+- **Event scopes:** when several services share one engine, each service's events belong to a scope (the service or
+  module, e.g. `orders`), so two `OrderPlaced` events stay apart. A producer sets it once,
+  `new SchemaCollection().UseScope("orders")`, and so can a catalog for its code-defined events,
+  `catalog.UseScope("orders")`. Schemas carry it as `x-ruleloom-scope`; the catalog finds events by
+  `EventKey(scope, eventType)`; `GET {prefix}/catalog?scope=orders` (or `catalog.ToDocument("orders")`) shows one
+  scope's events to its rule authors.
 
 Without DI, build it yourself and hand it to the engine and the validator:
 

@@ -1,0 +1,181 @@
+using System.Text.Json.Nodes;
+using RuleLoom.Abstractions;
+using RuleLoom.Abstractions.Action;
+using RuleLoom.Abstractions.Condition;
+using RuleLoom.Abstractions.Rule;
+using RuleLoom.Schemas;
+using RuleLoom.Validation;
+using static RuleLoom.Tests.Conditions;
+
+namespace RuleLoom.Tests;
+
+// Two services raise an OrderPlaced event: orders (with a Total) and billing (with an Amount).
+public class ScopeTests
+{
+    private static readonly EventSchemaDefinition OrdersPlaced = Placed("Total", "customer").WithScope("orders");
+    private static readonly EventSchemaDefinition BillingPlaced = Placed("Amount").WithScope("billing");
+
+    [Fact]
+    public void Catalog_SameEventTypeInTwoScopes_KeepsBoth()
+    {
+        var catalog = Catalog().Build();
+
+        Assert.True(catalog.TryGetEvent(new EventKey("ORDERS", "orderplaced"), out var orders));
+        Assert.True(catalog.TryGetEvent(new EventKey("billing", "OrderPlaced"), out var billing));
+        Assert.False(catalog.TryGetEvent(new EventKey(null, "OrderPlaced"), out _));
+        Assert.Equal(["Total"], orders.Fields.Select(f => f.Name));
+        Assert.Equal(["Amount"], billing.Fields.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Catalog_SameEventTwiceInOneScope_Fails()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new TestCatalog().Event(OrdersPlaced).Event(Placed("Total").WithScope("ORDERS")).Build());
+
+        Assert.Contains("Event 'ORDERS/OrderPlaced' is registered more than once", error.Message);
+    }
+
+    [Fact]
+    public void ToDocument_ForAScope_HasOnlyItsEvents()
+    {
+        var catalog = Catalog().Build();
+
+        Assert.Equal(["orders"], catalog.ToDocument("Orders").Events.Select(e => e.Scope));
+        Assert.Equal(2, catalog.ToDocument().Events.Count);
+        Assert.Empty(catalog.ToDocument("shipping").Events);
+        Assert.NotEmpty(catalog.ToDocument("orders").Operators);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RunsOnlyTheRulesOfTheEventsScope()
+    {
+        var engine = Catalog().Engine();
+        RuleDefinition[] rules = [Rule("orders-rule", "orders"), Rule("billing-rule", "billing"), Rule("unscoped-rule", null)];
+
+        var orders = await engine.ExecuteAsync(new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "Orders" }, rules, TestContext.Current.CancellationToken);
+        var unscoped = await engine.ExecuteAsync(new RuleEvent("OrderPlaced", new { Total = 1 }), rules, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["orders-rule"], orders.Rules.Select(r => r.RuleId));
+        Assert.Equal(["unscoped-rule"], unscoped.Rules.Select(r => r.RuleId));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ContextProviders_GetTheEventsScope()
+    {
+        var customers = new FakeContextProvider(new { Tier = "gold" });
+        var engine = Catalog(customers).Engine();
+        var rule = Rule("gold", "orders", Op("eq", Path("@customer.Tier"), Value("gold")));
+
+        var result = await engine.ExecuteAsync(new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "orders" }, [rule],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(RuleExecutionStatus.Matched, Assert.Single(result.Rules).Status);
+        Assert.Equal(("orders", "OrderPlaced"), (Assert.Single(customers.Requests).Scope, customers.Requests[0].EventType));
+    }
+
+    [Fact]
+    public async Task ExecuteScheduledAsync_FindsTheRuleInTheEventsScope()
+    {
+        var engine = Catalog().Engine();
+        var scheduled = new ScheduledAction("r", 0, "log", DateTimeOffset.UnixEpoch, null);
+        RuleDefinition[] rules = [Rule("r", "billing", schedule: true)];
+
+        var result = await engine.ExecuteScheduledAsync(scheduled, new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "orders" }, rules,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal((ActionExecutionStatus.Skipped, "Rule 'r' is no longer active."), (result.Status, result.Message));
+    }
+
+    [Theory]
+    [InlineData("orders", "Total", null)]
+    [InlineData("billing", "Amount", null)]
+    [InlineData("billing", "Total", "'Total' is not a field of OrderPlaced.")]
+    public void Validate_ChecksPathsAgainstTheRulesScope(string scope, string path, string? error)
+    {
+        var validator = new RuleValidator(Catalog().Build());
+
+        var result = validator.Validate(Rule("r", scope, Op("eq", Path(path), Value(1))));
+
+        Assert.Equal(error, result.Errors.SingleOrDefault()?.Message);
+    }
+
+    [Theory]
+    [InlineData("shipping", "Event type 'OrderPlaced' isn't in scope 'shipping' of the catalog.")]
+    [InlineData(null, "Event type 'OrderPlaced' isn't in the catalog.")]
+    public void Validate_EventNotInTheRulesScope_IsAnError(string? scope, string message)
+    {
+        var validator = new RuleValidator(Catalog().Build());
+
+        var error = Assert.Single(validator.Validate(Rule("r", scope)).Errors);
+
+        Assert.Equal(("$.eventType", message), (error.Path, error.Message));
+    }
+
+    [Fact]
+    public void CatalogBuilder_UseScope_PutsCodeDefinedEventsInIt()
+    {
+        var catalog = new CatalogBuilder().UseScope("orders").AddEvent<OrderPlacedSchema>().Build();
+
+        Assert.Equal(new EventKey("orders", "OrderPlaced"), Assert.Single(catalog.Events).Key);
+    }
+
+    [Fact]
+    public void ParseRule_Scope_IsRead()
+    {
+        var rule = RuleJsonParser.Parse("""{ "id": "r", "name": "R", "eventType": "OrderPlaced", "scope": "orders", "condition": { "operator": "and" } }""");
+
+        Assert.Equal("orders", rule.Scope);
+    }
+
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("\"  \"")]
+    [InlineData("5")]
+    public void ParseRule_EmptyOrNonTextScope_IsAnError(string scope)
+    {
+        var json = $$"""{ "id": "r", "name": "R", "eventType": "OrderPlaced", "scope": {{scope}}, "condition": { "operator": "and" } }""";
+
+        Assert.Equal("$.scope", Assert.Throws<RuleParseException>(() => RuleJsonParser.Parse(json)).Path);
+    }
+
+    [Fact]
+    public void RuleEvent_Scope_RoundTripsThroughJson()
+    {
+        var placed = new RuleEvent("OrderPlaced", new { Total = 1 }) { Scope = "orders" };
+
+        Assert.Equal("orders", RuleEvent.Parse(placed.ToJson()).Scope);
+        Assert.Null(RuleEvent.Parse(new RuleEvent("OrderPlaced", new { }).ToJson()).Scope);
+        Assert.DoesNotContain("scope", new RuleEvent("OrderPlaced", new { }).ToJson());
+    }
+
+    private static TestCatalog Catalog(FakeContextProvider? customers = null) => new TestCatalog()
+        .Action("log", new NoOpAction())
+        .Provider("customer", customers ?? new FakeContextProvider(new { Tier = "gold" }))
+        .Event(OrdersPlaced)
+        .Event(BillingPlaced);
+
+    private static RuleDefinition Rule(string id, string? scope, ConditionNode? condition = null, bool schedule = false) => new()
+    {
+        Id = id, Name = id, EventType = "OrderPlaced", Scope = scope, Condition = condition ?? Op("eq", Value(1), Value(1)),
+        Actions = [new ActionDefinition
+        {
+            Action = "log",
+            Schedule = schedule ? new() { Mode = Abstractions.Scheduling.ScheduleMode.Delay, Amount = 1, Unit = Abstractions.Scheduling.ScheduleUnit.Hours } : null
+        }]
+    };
+
+    private static EventSchemaDefinition Placed(string field, params string[] contexts) => EventSchemaDefinition.Parse(new JsonObject
+    {
+        ["x-ruleloom-event"] = "OrderPlaced",
+        ["type"] = "object",
+        ["properties"] = new JsonObject { [field] = new JsonObject { ["type"] = "number" } },
+        ["x-ruleloom-contexts"] = new JsonObject(contexts.Select(name => KeyValuePair.Create(name, (JsonNode?)new JsonObject())))
+    }.ToJsonString());
+
+    public sealed record Order(decimal Total);
+
+    public sealed class OrderPlacedSchema : EventSchema<Order>
+    {
+        public OrderPlacedSchema() => Event("OrderPlaced");
+    }
+}

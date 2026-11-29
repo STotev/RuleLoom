@@ -74,7 +74,7 @@ public class CatalogTests
 
         var catalog = new Catalog([schema], [Account], [], []);
 
-        Assert.Equal("account", catalog.TryGetEvent("Paid", out var found) ? found.Subject!.Provider : null);
+        Assert.Equal("account", catalog.TryGetEvent(new EventKey(null, "Paid"), out var found) ? found.Subject!.Provider : null);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class CatalogTests
             new CatalogProblem(CatalogEntryKind.Context, "crm", "No context provider is registered under 'crm'."),
             new CatalogProblem(CatalogEntryKind.Event, "Shipped", "No context provider is registered under 'carrier' (context '@carrier').")
         ], catalog.Problems);
-        Assert.False(catalog.TryGetContext("Shipped", "carrier", out _, out var error));
+        Assert.False(catalog.TryGetContext(new EventKey(null, "Shipped"), "carrier", out _, out var error));
         Assert.Equal("No context provider is registered under 'carrier' (context '@carrier').", error);
     }
 
@@ -119,9 +119,9 @@ public class CatalogTests
     {
         var catalog = new Catalog([Transfer], [Account, Calendar], [], []);
 
-        Assert.True(catalog.TryGetContext("transfermade", "TOACCOUNT", out var toAccount, out _));
+        Assert.True(catalog.TryGetContext(new EventKey(null, "transfermade"), "TOACCOUNT", out var toAccount, out _));
         Assert.Equal(("toAccount", "account"), (toAccount.Declaration.Name, toAccount.Provider.Name));
-        Assert.True(catalog.TryGetContext("TransferMade", "calendar", out var calendar, out _));
+        Assert.True(catalog.TryGetContext(new EventKey(null, "TransferMade"), "calendar", out var calendar, out _));
         Assert.Same(Calendar, calendar.Provider);
     }
 
@@ -132,7 +132,7 @@ public class CatalogTests
     {
         var catalog = new Catalog([Transfer], [Account, Calendar], [], []);
 
-        Assert.False(catalog.TryGetContext(eventType, name, out var context, out var error));
+        Assert.False(catalog.TryGetContext(new EventKey(null, eventType), name, out var context, out var error));
         Assert.Null(context);
         Assert.Equal(message, error);
     }
@@ -142,7 +142,7 @@ public class CatalogTests
     {
         var catalog = new Catalog([Transfer], [Account, Calendar], [new EqualsOperator()], [new ActionRegistration("send-email", typeof(object))]);
 
-        Assert.True(catalog.TryGetEvent("TRANSFERMADE", out _));
+        Assert.True(catalog.TryGetEvent(new EventKey(null, "TRANSFERMADE"), out _));
         Assert.True(catalog.TryGetContextProvider("Account", out _));
         Assert.True(catalog.TryGetOperator("EQ", out _));
         Assert.True(catalog.TryGetAction("Send-Email", out _));

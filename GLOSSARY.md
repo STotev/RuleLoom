@@ -20,7 +20,11 @@ A broken link in a store-contributed entry of a catalog, such as a context with 
 _Avoid_: Catalog error, warning
 
 **Event type**:
-The name of something that happened in the application (`order-placed`), which a rule reacts to.
+The name of something that happened in the application (`order-placed`), which a rule reacts to. Within a scope, event types are unique.
+
+**Scope**:
+The service or module an event belongs to (`orders`, `billing`). Together with the event type it identifies an event, so several services can share one engine even when their event types collide. Optional: without scopes, the event type alone identifies an event.
+_Avoid_: Namespace, application (when a service or module is meant), tenant (whose rules; a separate concept)
 
 **Event schema**:
 The description of an event type's fields and the contexts it declares.

@@ -17,7 +17,7 @@ public class EvaluationContext
     // Context JSON is read like paths: property names ignore case.
     private static readonly JsonSerializerOptions ContextJsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly string? _eventType;
+    private readonly EventKey _event;
     private readonly Catalog? _catalog;
     private readonly IContextProviderFactory? _contextProviders;
     private readonly ConcurrentDictionary<string, Lazy<Task<object?>>> _contexts = new(StringComparer.OrdinalIgnoreCase);
@@ -60,17 +60,21 @@ public class EvaluationContext
     /// </summary>
     /// <param name="current">The current state.</param>
     /// <param name="previous">The previous state, if any.</param>
-    /// <param name="eventType">The event being processed, whose declared contexts can be loaded.</param>
+    /// <param name="eventType">The event being processed (without a scope), whose declared contexts can be loaded.</param>
     /// <param name="catalog">The catalog with the event's schema and the context providers.</param>
     /// <param name="contextProviders">Creates the providers.</param>
     public EvaluationContext(object? current, object? previous, string eventType, Catalog catalog, IContextProviderFactory contextProviders)
+        : this(current, previous, new EventKey(null, eventType), catalog, contextProviders)
+    {
+    }
+
+    private EvaluationContext(object? current, object? previous, EventKey @event, Catalog catalog, IContextProviderFactory contextProviders)
         : this(current, previous)
     {
-        ArgumentNullException.ThrowIfNull(eventType);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(contextProviders);
 
-        _eventType = eventType;
+        _event = @event;
         _catalog = catalog;
         _contextProviders = contextProviders;
         TemporalRules = catalog.TemporalRules;
@@ -78,13 +82,13 @@ public class EvaluationContext
 
     /// <summary>
     /// Creates a new evaluation context for <paramref name="event"/>: its state, its envelope (<see cref="Event"/>,
-    /// <c>$event.</c> paths) and the contexts its event type declares in <paramref name="catalog"/>.
+    /// <c>$event.</c> paths) and the contexts its event (scope and type) declares in <paramref name="catalog"/>.
     /// </summary>
     /// <param name="event">The event being processed.</param>
     /// <param name="catalog">The catalog with the event's schema and the context providers.</param>
     /// <param name="contextProviders">Creates the providers.</param>
     public EvaluationContext(RuleEvent @event, Catalog catalog, IContextProviderFactory contextProviders)
-        : this((@event ?? throw new ArgumentNullException(nameof(@event))).Current, @event.Previous, @event.EventType, catalog, contextProviders)
+        : this((@event ?? throw new ArgumentNullException(nameof(@event))).Current, @event.Previous, new EventKey(@event.Scope, @event.EventType), catalog, contextProviders)
     {
         Event = @event;
     }
@@ -176,8 +180,9 @@ public class EvaluationContext
             try
             {
                 var provider = _contextProviders!.Create(context.Provider);
-                var request = new ContextRequest(name, _eventType!, Current, Previous)
+                var request = new ContextRequest(name, _event.EventType, Current, Previous)
                 {
+                    Scope = _event.Scope,
                     Reference = ResolveReference(context.Declaration),
                     Event = Event,
                     TemporalRules = TemporalRules
@@ -226,7 +231,7 @@ public class EvaluationContext
         if (_catalog is null)
             throw new InvalidOperationException($"Context '@{name}' can't be loaded: this evaluation context has no catalog.");
 
-        return _catalog.TryGetContext(_eventType!, name, out var context, out var error)
+        return _catalog.TryGetContext(_event, name, out var context, out var error)
             ? context
             : throw new InvalidOperationException(error);
     }

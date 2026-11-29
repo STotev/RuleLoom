@@ -121,10 +121,4 @@ public class ScheduledActionTests
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
-
-    private sealed class NoOpAction : IAction
-    {
-        public Task<ActionResult> ExecuteAsync(ActionDefinition action, EvaluationContext context, CancellationToken cancellationToken = default) =>
-            Task.FromResult(ActionResult.Success());
-    }
 }

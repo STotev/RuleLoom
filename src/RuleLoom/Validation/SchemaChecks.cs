@@ -34,7 +34,7 @@ internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
         {
             var name = $"@{parsed.Name}";
 
-            if (!catalog.TryGetContext(@event.EventType, parsed.Name, out var found, out var error))
+            if (!catalog.TryGetContext(@event.Key, parsed.Name, out var found, out var error))
                 return Report(problems, path, error);
 
             if (found.Provider.Schema is not { } context)

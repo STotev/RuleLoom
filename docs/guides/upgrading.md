@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state
+- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; optionally, scopes
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
 - [0.5 → 0.6](#05--06): the engine, validator and DI run on a catalog; paths starting with `@` or `#` are no longer property names
@@ -42,6 +42,14 @@ previous state fired every `changed` rule on every event ([#165](https://github.
 now false. If a rule should fire when something is created, have the producer send an empty previous state
 (`previous: {}` in `RuleEvent` JSON, or an empty object as `previous`): fields that are set now count as changed.
 `$previous.X` still reads `null` without a previous state.
+
+### Catalog lookups take an `EventKey`
+
+Events are identified by scope and type ([#172](https://github.com/STotev/RuleLoom/issues/172)), so
+`catalog.TryGetEvent(eventType, out schema)` is `catalog.TryGetEvent(new EventKey(scope, eventType), out schema)` and
+`catalog.TryGetContext(eventType, name, …)` is `catalog.TryGetContext(new EventKey(scope, eventType), name, …)`. Without
+scopes, pass `null` as the scope. Rules, events and schemas without a scope behave as before; a rule with a scope runs
+only on events of that scope.
 
 ### Messages about `$event`
 

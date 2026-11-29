@@ -12,6 +12,18 @@ namespace RuleLoom.Schemas;
 public sealed class SchemaCollection(JsonSerializerOptions? options = null)
 {
     private readonly List<IEventSchema> _events = [];
+    private string? _scope;
+
+    /// <summary>
+    /// Puts every event in <paramref name="scope"/>: the service or module that raises them, so another service's
+    /// events with the same names stay apart.
+    /// </summary>
+    public SchemaCollection UseScope(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        _scope = scope;
+        return this;
+    }
 
     /// <summary>Adds an event schema class.</summary>
     public SchemaCollection Add<TSchema>() where TSchema : IEventSchema, new() => Add(new TSchema());
@@ -57,7 +69,7 @@ public sealed class SchemaCollection(JsonSerializerOptions? options = null)
         // One read-only copy for every schema, so they share the serializer's metadata.
         var shared = options is null ? null : SchemaGenerator.Freeze(options);
 
-        return new CatalogDocument(_events.Select(s => s.Build(shared)));
+        return new CatalogDocument(_events.Select(s => _scope is null ? s.Build(shared) : s.Build(shared).WithScope(_scope)));
     }
 
     /// <summary>

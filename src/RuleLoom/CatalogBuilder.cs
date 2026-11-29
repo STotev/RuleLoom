@@ -28,6 +28,7 @@ public sealed class CatalogBuilder
     private readonly List<Assembly> _assemblies = [];
     private JsonSerializerOptions? _options;
     private string? _timeZone;
+    private string? _scope;
 
     /// <summary>
     /// Creates a builder with the built-in operators.
@@ -54,6 +55,17 @@ public sealed class CatalogBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
         _timeZone = timeZoneId;
+        return this;
+    }
+
+    /// <summary>
+    /// Puts the event schemas defined in code in <paramref name="scope"/>: the service or module that raises them.
+    /// Schemas from a catalog store keep their own scope.
+    /// </summary>
+    public CatalogBuilder UseScope(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        _scope = scope;
         return this;
     }
 
@@ -182,6 +194,8 @@ public sealed class CatalogBuilder
     private Catalog Create(CatalogDocument? stored)
     {
         var events = new SchemaCollection(_options);
+        if (_scope is not null)
+            events.UseScope(_scope);
         foreach (var schema in _events)
             events.Add(schema);
 

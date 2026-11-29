@@ -132,13 +132,16 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
 ### Key concepts
 
 - **Catalog** (`Catalog`, glossary in `GLOSSARY.md`, decisions in `docs/adr/`): the immutable vocabulary rules are
-  written in: event schemas (with the contexts they declare), context provider registrations (name, type, schema),
+  written in: event schemas (keyed by `EventKey(scope, eventType)`, both ignoring case; spec
+  `2026-11-29-scope-design.md`), with the contexts they declare, context provider registrations (name, type, schema),
   operator instances and action registrations (name, type, label, description). Built by `CatalogBuilder`
   (`Build()`, or `BuildAsync(ICatalogStore)`: code plus the store's event/context schemas, code wins, saved back with
   upserts); the `Catalog` constructor enforces the invariants: broken links in code throw (duplicate names, unusable
   operator/action names, a declared context without a provider, a `ReferencedBy` path that isn't a field), the same in
-  stored entries become `Problems` that fail only the rules using them. `TryGetEvent/ContextProvider/Operator/Action`,
-  `TryGetContext(eventType, name)` (only declared contexts), `ToDocument()`/`ToJson()` for UIs and stores.
+  stored entries become `Problems` that fail only the rules using them. `TryGetEvent(EventKey)`, `TryGetContextProvider/Operator/Action/Variable`,
+  `TryGetContext(EventKey, name)` (only declared contexts), `ToDocument()`/`ToDocument(scope)`/`ToJson()` for UIs and
+  stores. A rule runs on an event when `EventKey(rule.Scope, rule.EventType)` equals the event's; scopes are set per
+  producer (`SchemaCollection.UseScope`, `CatalogBuilder.UseScope`) and carried by `RuleEvent.Scope`/`ContextRequest.Scope`.
   Registration is separate from invocation: the engine finds names in the catalog and asks an `IActionFactory` /
   `IContextProviderFactory` to `Create(registration)`; factories never resolve names.
 - **Conditions** are trees of `ConditionNode`: `OperatorCondition` (operator name + operands),

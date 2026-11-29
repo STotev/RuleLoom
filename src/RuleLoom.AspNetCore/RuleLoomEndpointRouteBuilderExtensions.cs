@@ -13,7 +13,7 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     /// <summary>
     /// Maps the endpoints a rule-authoring UI uses, under <paramref name="prefix"/>:
     /// <list type="bullet">
-    /// <item><c>GET {prefix}/catalog</c>: the catalog document.</item>
+    /// <item><c>GET {prefix}/catalog</c>: the catalog document; with <c>?scope=orders</c>, only that scope's events.</item>
     /// <item><c>POST {prefix}/validate</c>: validates one rule (a JSON object) or an array of rules, rule by rule, and
     /// returns a <see cref="RuleValidationResponse"/> per rule (one, or an array in order).</item>
     /// </list>
@@ -27,7 +27,8 @@ public static class RuleLoomEndpointRouteBuilderExtensions
 
         var group = endpoints.MapGroup(prefix);
 
-        group.MapGet("/catalog", (Catalog catalog) => Results.Text(catalog.ToJson(), "application/json"));
+        group.MapGet("/catalog", (Catalog catalog, string? scope) => Results.Text(
+            (string.IsNullOrWhiteSpace(scope) ? catalog.ToDocument() : catalog.ToDocument(scope)).ToJson(), "application/json"));
         group.MapPost("/validate", ValidateEndpoint.HandleAsync);
 
         return group;

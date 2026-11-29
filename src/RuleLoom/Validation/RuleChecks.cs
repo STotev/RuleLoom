@@ -4,6 +4,7 @@ using RuleLoom.Abstractions.Condition;
 using RuleLoom.Abstractions.Rule;
 using RuleLoom.Abstractions.Scheduling;
 using RuleLoom.Abstractions.Values;
+using RuleLoom.Schemas;
 
 namespace RuleLoom.Validation;
 
@@ -28,8 +29,12 @@ internal sealed class EventTypeCheck(Catalog catalog) : RuleCheck
 {
     public override void Rule(RuleDefinition rule, ValidationProblems problems)
     {
-        if (!string.IsNullOrWhiteSpace(rule.EventType) && !catalog.TryGetEvent(rule.EventType, out _))
-            problems.Error("$.eventType", $"Event type '{rule.EventType}' isn't in the catalog.");
+        if (!string.IsNullOrWhiteSpace(rule.EventType) && !catalog.TryGetEvent(new EventKey(rule.Scope, rule.EventType), out _))
+        {
+            problems.Error("$.eventType", rule.Scope is null
+                ? $"Event type '{rule.EventType}' isn't in the catalog."
+                : $"Event type '{rule.EventType}' isn't in scope '{rule.Scope}' of the catalog.");
+        }
     }
 }
 
