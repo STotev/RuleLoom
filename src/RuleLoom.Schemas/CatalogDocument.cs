@@ -11,6 +11,12 @@ namespace RuleLoom.Schemas;
 /// </summary>
 public sealed class CatalogDocument
 {
+    /// <summary>
+    /// The version of the document's format this RuleLoom writes and reads (<c>formatVersion</c>). It changes only when
+    /// the format changes in a way older readers can't ignore; stores can migrate documents by it.
+    /// </summary>
+    public const int FormatVersion = 1;
+
     /// <summary>Creates a document from its entries.</summary>
     /// <exception cref="InvalidOperationException">Two entries of one kind have the same name (ignoring case).</exception>
     public CatalogDocument(
@@ -56,7 +62,7 @@ public sealed class CatalogDocument
     public IReadOnlyList<CatalogVariable> Variables { get; }
 
     /// <summary>
-    /// Writes the document as JSON: an object with <c>timeZone</c> (when known), <c>events</c> and <c>contexts</c> (JSON Schema documents),
+    /// Writes the document as JSON: an object with <c>formatVersion</c>, <c>timeZone</c> (when known), <c>events</c> and <c>contexts</c> (JSON Schema documents),
     /// <c>variables</c>, <c>operators</c>, <c>actions</c> and <c>problems</c>.
     /// </summary>
     public string ToJson()
@@ -65,6 +71,7 @@ public sealed class CatalogDocument
         using (var writer = new Utf8JsonWriter(buffer, SchemaJson.WriterOptions))
         {
             writer.WriteStartObject();
+            writer.WriteNumber("formatVersion", FormatVersion);
 
             if (TimeZone is not null)
                 writer.WriteString("timeZone", TimeZone);
@@ -151,6 +158,10 @@ public sealed class CatalogDocument
         return SchemaJson.Read(() =>
         {
             var document = SchemaJson.ParseObject(json, "A catalog document");
+
+            // Documents written before the format was versioned have no version: they're version 1.
+            if ((int?)document["formatVersion"] is > FormatVersion and var version)
+                throw new JsonException($"The catalog document has format version {version}; this RuleLoom reads up to {FormatVersion}.");
 
             try
             {

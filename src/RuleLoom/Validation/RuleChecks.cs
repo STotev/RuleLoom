@@ -29,12 +29,18 @@ internal sealed class EventTypeCheck(Catalog catalog) : RuleCheck
 {
     public override void Rule(RuleDefinition rule, ValidationProblems problems)
     {
-        if (!string.IsNullOrWhiteSpace(rule.EventType) && !catalog.TryGetEvent(new EventKey(rule.Scope, rule.EventType), out _))
-        {
-            problems.Error("$.eventType", rule.Scope is null
-                ? $"Event type '{rule.EventType}' isn't in the catalog."
-                : $"Event type '{rule.EventType}' isn't in scope '{rule.Scope}' of the catalog.");
-        }
+        if (string.IsNullOrWhiteSpace(rule.EventType))
+            return;
+
+        var key = new EventKey(rule.Scope, rule.EventType);
+        if (catalog.TryGetEvent(key, out _))
+            return;
+
+        // A removed event is a catalog problem, which says why it's gone.
+        var problem = catalog.Problems.FirstOrDefault(p => p.Kind == CatalogEntryKind.Event && new EventKey(p.Scope, p.Name).Equals(key));
+        problems.Error("$.eventType", problem?.Message ?? (rule.Scope is null
+            ? $"Event type '{rule.EventType}' isn't in the catalog."
+            : $"Event type '{rule.EventType}' isn't in scope '{rule.Scope}' of the catalog."));
     }
 }
 

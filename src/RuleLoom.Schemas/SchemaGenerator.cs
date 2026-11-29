@@ -18,6 +18,9 @@ internal static class SchemaGenerator
     public const string SchemaUri = "https://json-schema.org/draft/2020-12/schema";
     public const string EventKeyword = "x-ruleloom-event";
     public const string ScopeKeyword = "x-ruleloom-scope";
+    public const string SourceKeyword = "x-ruleloom-source";
+    public const string PublishedAtKeyword = "x-ruleloom-published-at";
+    public const string RemovedAtKeyword = "x-ruleloom-removed-at";
     public const string ContextsKeyword = "x-ruleloom-contexts";
     public const string ReferencedByKeyword = "x-ruleloom-referenced-by";
     public const string ProviderKeyword = "x-ruleloom-provider";

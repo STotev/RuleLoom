@@ -112,6 +112,19 @@ public class ScopeTests
     }
 
     [Fact]
+    public void Catalog_EventRemovedFromItsScope_IsAProblem_AndRulesOnItSayWhy()
+    {
+        var stored = new CatalogDocument([BillingPlaced.Published("billing-service", DateTimeOffset.UnixEpoch).Removed(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero))]);
+        var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(stored).Build();
+
+        Assert.False(catalog.TryGetEvent(new EventKey("billing", "OrderPlaced"), out _));
+        var problem = Assert.Single(catalog.Problems);
+        Assert.Equal((CatalogEntryKind.Event, "billing", "Event 'billing/OrderPlaced' was removed by 'billing-service' on 2026-11-30."),
+            (problem.Kind, problem.Scope, problem.Message));
+        Assert.Equal(problem.Message, Assert.Single(new RuleValidator(catalog).Validate(Rule("r", "billing")).Errors).Message);
+    }
+
+    [Fact]
     public void CatalogBuilder_UseScope_PutsCodeDefinedEventsInIt()
     {
         var catalog = new CatalogBuilder().UseScope("orders").AddEvent<OrderPlacedSchema>().Build();

@@ -62,7 +62,7 @@ public class CatalogDocumentTests
     {
         var json = JsonNode.Parse(new CatalogDocument(operators: [new CatalogOperator("and", null, null, 1, null)]).ToJson())!;
 
-        Assert.Equal(["events", "contexts", "variables", "operators", "actions", "problems"], json.AsObject().Select(p => p.Key));
+        Assert.Equal(["formatVersion", "events", "contexts", "variables", "operators", "actions", "problems"], json.AsObject().Select(p => p.Key));
         Assert.Equal("""{"name":"and","minOperands":1}""", json["operators"]![0]!.ToJsonString());
     }
 

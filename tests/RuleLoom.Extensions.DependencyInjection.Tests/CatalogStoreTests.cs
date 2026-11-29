@@ -145,5 +145,8 @@ public class CatalogStoreTests
             saved.Documents.Add(document);
             return ValueTask.CompletedTask;
         }
+
+        public ValueTask<ScopeReplacement> ReplaceScopeAsync(CatalogScopeSnapshot snapshot, bool reassignOwner = false,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }
