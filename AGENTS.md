@@ -275,7 +275,8 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   `AddContextProvider<T, TSchema>`). `SchemaCollection` gathers event schema classes (assembly scan) into a
   `CatalogDocument` holding only events, without the engine (producers). `CatalogDocument` (`Events`, `Contexts`,
   `Operators`, `Actions`, `Problems`; every section optional; `ToJson`/`Parse`) is the format of stores, UIs and later
-  publishing; `ICatalogStore` (`LoadAsync`, `SaveAsync` upserting per entry, never deleting; `InMemoryCatalogStore`).
+  publishing; `ICatalogStore` (`LoadAsync`, `SaveAsync` upserting per entry, never deleting, `ReplaceScopeAsync` for a producer's
+  scope snapshot; `InMemoryCatalogStore`); the document has `FormatVersion` (1).
 - **JSON**: `RuleJsonParser.Parse(json)` / `ParseMany(json)` (all or nothing) / `ParseEach(json)` (rule by rule: a
   `RuleParseResult` per element with the rule or its `RuleParseException`; malformed JSON or a non-array still throws);
   property names are case-insensitive, so a name repeated in one object (ignoring case, anywhere in the rule) is a parse
@@ -319,7 +320,9 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
 - **Factories**: implement `IActionFactory` / `IContextProviderFactory` (`Create(registration)`) to create instances
   another way (e.g. another container).
 - **Catalog store**: implement `ICatalogStore` (in `RuleLoom.Schemas`); `SaveAsync` must upsert per entry and never
-  delete.
+  delete; `ReplaceScopeAsync` applies `CatalogScopeSnapshot.ApplyTo(stored, reassignOwner)` atomically (the snapshot
+  holds the semantics: added/changed by `ContentHash`, missing → `RemovedAt`, one owning `Source` per scope,
+  `ScopeOwnershipException`). Removed events become catalog problems, not catalog events.
 
 ## Code Style
 

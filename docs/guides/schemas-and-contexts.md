@@ -324,3 +324,20 @@ You need one when something other than the running app reads the catalog, such a
 or when schemas come from outside your code. An app that serves its own UI, like the sample, doesn't. Stored entries
 that don't fit (a context without a provider) don't stop the app; they're listed as `problems` and fail only the rules
 that use them.
+
+**Publishing a scope.** A service that only raises events publishes all of its scope's events at once:
+
+```csharp
+var events = new SchemaCollection().UseScope("orders").AddFromAssemblyOf<OrderPlacedSchema>().Build().Events;
+var replacement = await store.ReplaceScopeAsync(new CatalogScopeSnapshot("orders", "orders-service", DateTimeOffset.UtcNow, events));
+// replacement.Added / Changed / Removed: what this publish changed
+```
+
+The snapshot replaces the scope's events: new and changed ones are stored (each schema records its `Source`,
+`PublishedAt` and a `ContentHash`), unchanged ones are kept, and events no longer in it are **marked removed**, not
+deleted. A removed event isn't in the catalog any more; it's a catalog problem, and the validator gives that as the reason
+for rules on it. A scope belongs to the source that published it: another source gets a `ScopeOwnershipException` unless
+it passes `reassignOwner: true`, and so does publishing into a scope whose events were defined in code. Stores implement
+this with `snapshot.ApplyTo(storedEvents)`, so they only have to apply the result atomically.
+
+The catalog document carries `formatVersion` (currently 1), so stores can migrate documents if the format ever changes.
