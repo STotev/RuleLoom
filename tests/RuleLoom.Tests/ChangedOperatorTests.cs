@@ -60,11 +60,40 @@ public class ChangedOperatorTests
     }
 
     [Fact]
-    public void Evaluate_NoPreviousState_TreatsPreviousValueAsNull()
+    public void Evaluate_NoPreviousState_ReturnsFalse()
     {
         var context = new EvaluationContext(new Order { Status = "Active" });
 
-        Assert.True(Evaluator().Evaluate(context, Op("changed", Path("Status"))));
+        Assert.False(Evaluator().Evaluate(context, Op("changed", Path("Status"))));
+        Assert.False(Evaluator().Evaluate(context, Op("changed", Path("$previous.Status"))));
+    }
+
+    [Fact]
+    public void Evaluate_NoPreviousStateOnJsonState_ReturnsFalse()
+    {
+        var context = new EvaluationContext(JsonDocument.Parse("""{ "Status": "Active" }""").RootElement);
+
+        Assert.False(Evaluator().Evaluate(context, Op("changed", Path("Status"))));
+    }
+
+    [Theory]
+    [InlineData("Status", true)]    // set on creation
+    [InlineData("Missing", false)]  // null before and now
+    public void Evaluate_EmptyPreviousState_ComparesWithNull(string path, bool expected)
+    {
+        var context = new EvaluationContext(
+            JsonDocument.Parse("""{ "Status": "Active" }""").RootElement, JsonDocument.Parse("{}").RootElement);
+
+        Assert.Equal(expected, Evaluator().Evaluate(context, Op("changed", Path(path))));
+    }
+
+    [Fact]
+    public void Evaluate_NoChanges_ReturnsFalse()
+    {
+        var current = JsonDocument.Parse("""{ "Status": "Active" }""").RootElement;
+        var context = new EvaluationContext(current, PreviousState.FromChanges(current, JsonDocument.Parse("{}").RootElement));
+
+        Assert.False(Evaluator().Evaluate(context, Op("changed", Path("Status"))));
     }
 
     [Theory]
