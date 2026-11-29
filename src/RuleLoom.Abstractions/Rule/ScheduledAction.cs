@@ -14,21 +14,27 @@ namespace RuleLoom.Abstractions.Rule;
 /// <param name="ActionName">The action's name, to notice when the rule was edited meanwhile.</param>
 /// <param name="ScheduledFor">When the action is due (UTC).</param>
 /// <param name="Key">
-/// Identifies the pending action, <c>{ruleId}:{actionIndex}:{subject}</c>, so the same event delivered again replaces
-/// its job instead of adding one; <c>null</c> when the event has no subject. Use it as the job's id (with your own
-/// prefix, e.g. a tenant, when rule ids repeat across tenants).
+/// Identifies the pending action, <c>{ruleId}:{actionIndex}:{subject}</c>, or <c>{tenant}:{ruleId}:{actionIndex}:{subject}</c>
+/// when the event has a <see cref="RuleEvent.Tenant"/>, so the same event delivered again replaces its job instead of
+/// adding one and tenants' actions never collide; <c>null</c> when the event has no subject. Use it as the job's id.
 /// </param>
 public sealed record ScheduledAction(string RuleId, int ActionIndex, string ActionName, DateTimeOffset ScheduledFor, string? Key)
 {
     /// <summary>
     /// The key of action <paramref name="actionIndex"/> of rule <paramref name="ruleId"/> for <paramref name="subject"/>:
-    /// <c>{ruleId}:{actionIndex}:{subject}</c>, with <c>\</c>, <c>:</c>, <c>;</c> and <c>=</c> escaped by a <c>\</c>.
+    /// <c>{ruleId}:{actionIndex}:{subject}</c>, prefixed with <c>{tenant}:</c> when there's a tenant, with <c>\</c>,
+    /// <c>:</c>, <c>;</c> and <c>=</c> escaped by a <c>\</c>.
     /// </summary>
     /// <returns><c>null</c> without a subject.</returns>
-    public static string? CreateKey(string ruleId, int actionIndex, SubjectIdentity? subject)
+    public static string? CreateKey(string ruleId, int actionIndex, SubjectIdentity? subject, string? tenant = null)
     {
         ArgumentNullException.ThrowIfNull(ruleId);
-        return subject is null ? null : $"{Escape(ruleId)}:{actionIndex.ToString(CultureInfo.InvariantCulture)}:{subject.Text}";
+
+        if (subject is null)
+            return null;
+
+        var key = $"{Escape(ruleId)}:{actionIndex.ToString(CultureInfo.InvariantCulture)}:{subject.Text}";
+        return string.IsNullOrEmpty(tenant) ? key : $"{Escape(tenant)}:{key}";
     }
 
     /// <summary>Writes the scheduled action as JSON (<c>ruleId</c>, <c>actionIndex</c>, <c>actionName</c>,

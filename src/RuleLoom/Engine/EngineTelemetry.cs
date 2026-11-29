@@ -176,6 +176,7 @@ internal sealed partial class EngineTelemetry(ILogger logger)
         {
             activity.SetTag("ruleloom.event_type", @event.EventType);
             activity.SetTag("ruleloom.scope", @event.Scope);
+            activity.SetTag("ruleloom.tenant", @event.Tenant);   // spans only: too many values for metrics
             activity.SetTag("ruleloom.subject", subject());
             activity.SetTag("ruleloom.event_id", @event.EventId);
         }
