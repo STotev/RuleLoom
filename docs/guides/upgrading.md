@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; optionally, scopes and tenants
+- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `ICatalogStore` has `ReplaceScopeAsync`; optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
 - [0.5 → 0.6](#05--06): the engine, validator and DI run on a catalog; paths starting with `@` or `#` are no longer property names
@@ -58,6 +58,14 @@ it's set, `ScheduledAction.Key` starts with it: `acme-shop:payment-reminder:0:SO
 `Metadata` and prefixed keys yourself (`$"{tenantId}/{scheduled.Key}"`), set `Tenant` instead and drop the prefix.
 Jobs already scheduled under the old keys keep running; only new keys change. Rules read the tenant as `$event.Tenant`
 and context providers as `ContextRequest.Tenant`.
+
+### `ICatalogStore` has `ReplaceScopeAsync`
+
+Catalog stores gain `ReplaceScopeAsync(snapshot, reassignOwner)` ([#174](https://github.com/STotev/RuleLoom/issues/174)),
+which replaces one scope's events with a producer's snapshot. A custom store implements it by applying
+`snapshot.ApplyTo(storedEvents, reassignOwner)` atomically: upsert `replacement.Events` (removed events are kept, marked
+`RemovedAt`), and return the replacement. The catalog document now starts with `"formatVersion": 1`; documents without
+it still read.
 
 ### Messages about `$event`
 

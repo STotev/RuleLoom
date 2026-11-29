@@ -35,6 +35,20 @@ public sealed class InMemoryCatalogStore : ICatalogStore
         return ValueTask.CompletedTask;
     }
 
+    /// <inheritdoc />
+    public ValueTask<ScopeReplacement> ReplaceScopeAsync(CatalogScopeSnapshot snapshot, bool reassignOwner = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        lock (_lock)
+        {
+            var replacement = snapshot.ApplyTo(_events.Values, reassignOwner);
+            Upsert(_events, replacement.Events, e => e.Key);
+            return ValueTask.FromResult(replacement);
+        }
+    }
+
     // Replacing removes the old key first, so the stored name takes the new spelling.
     private static void Upsert<TKey, T>(Dictionary<TKey, T> entries, IEnumerable<T> items, Func<T, TKey> name) where TKey : notnull
     {

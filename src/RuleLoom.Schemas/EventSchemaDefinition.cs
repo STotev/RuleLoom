@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -15,6 +18,12 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         Scope = document.ContainsKey(SchemaGenerator.ScopeKeyword)
             ? SchemaReader.ReadName(document, SchemaGenerator.ScopeKeyword, "An event schema's scope")
             : null;
+        Source = document.ContainsKey(SchemaGenerator.SourceKeyword)
+            ? SchemaReader.ReadName(document, SchemaGenerator.SourceKeyword, "An event schema's source")
+            : null;
+        PublishedAt = ReadInstant(document, SchemaGenerator.PublishedAtKeyword);
+        RemovedAt = ReadInstant(document, SchemaGenerator.RemovedAtKeyword);
+        ContentHash = HashContent(document);
         Fields = SchemaReader.ReadFields(document, document);
         Contexts = SchemaReader.ReadContexts(document);
         Subject = SchemaReader.ReadSubject(document);
@@ -28,6 +37,25 @@ public sealed class EventSchemaDefinition : SchemaDefinition
 
     /// <summary>The event's identity: its scope and type.</summary>
     public EventKey Key => new(Scope, EventType);
+
+    /// <summary>Who published the schema (e.g. the producer service), <c>x-ruleloom-source</c>; <c>null</c> for a schema
+    /// defined in code where the catalog is built.</summary>
+    public string? Source { get; }
+
+    /// <summary>When this version of the schema was published (<c>x-ruleloom-published-at</c>); <c>null</c> when it wasn't.</summary>
+    public DateTimeOffset? PublishedAt { get; }
+
+    /// <summary>
+    /// When the event disappeared from its producer's published scope (<c>x-ruleloom-removed-at</c>); <c>null</c> while
+    /// it's published. A removed event is kept, so rules on it can be reported as broken instead of silently never firing.
+    /// </summary>
+    public DateTimeOffset? RemovedAt { get; }
+
+    /// <summary>
+    /// A hash of the schema's content (everything but its source, publish time and removal), so a store can tell a
+    /// changed schema from the same one published again.
+    /// </summary>
+    public string ContentHash { get; }
 
     /// <summary>The contexts the event's rules can use with <c>@name</c> paths.</summary>
     public IReadOnlyList<ContextDefinition> Contexts { get; }
@@ -46,6 +74,46 @@ public sealed class EventSchemaDefinition : SchemaDefinition
             document[SchemaGenerator.ScopeKeyword] = scope;
 
         return new EventSchemaDefinition(document);
+    }
+
+    /// <summary>The same schema as published by <paramref name="source"/> at <paramref name="publishedAt"/>, and no longer
+    /// removed.</summary>
+    public EventSchemaDefinition Published(string source, DateTimeOffset publishedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+
+        var document = CopyDocument();
+        document[SchemaGenerator.SourceKeyword] = source;
+        document[SchemaGenerator.PublishedAtKeyword] = WriteInstant(publishedAt);
+        document.Remove(SchemaGenerator.RemovedAtKeyword);
+        return new EventSchemaDefinition(document);
+    }
+
+    /// <summary>The same schema marked removed from its producer's scope at <paramref name="removedAt"/>.</summary>
+    public EventSchemaDefinition Removed(DateTimeOffset removedAt)
+    {
+        var document = CopyDocument();
+        document[SchemaGenerator.RemovedAtKeyword] = WriteInstant(removedAt);
+        return new EventSchemaDefinition(document);
+    }
+
+    private static string WriteInstant(DateTimeOffset instant) =>
+        instant.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    private static DateTimeOffset? ReadInstant(JsonObject document, string keyword) =>
+        !document.ContainsKey(keyword) ? null
+        : SchemaReader.String(document, keyword) is { } text &&
+          DateTimeOffset.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant)
+            ? instant
+            : throw new JsonException($"'{keyword}' must be a round-trip ISO 8601 date-time.");
+
+    private static string HashContent(JsonObject document)
+    {
+        var content = (JsonObject)document.DeepClone();
+        content.Remove(SchemaGenerator.SourceKeyword);
+        content.Remove(SchemaGenerator.PublishedAtKeyword);
+        content.Remove(SchemaGenerator.RemovedAtKeyword);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content.ToJsonString())));
     }
 
     /// <summary>

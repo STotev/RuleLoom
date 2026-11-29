@@ -74,7 +74,15 @@ public sealed class Catalog
         var storedEvents = new HashSet<EventKey>();
         if (stored is not null)
         {
-            foreach (var schema in stored.Events.Where(e => _events.TryAdd(e.Key, e)))
+            // An event its producer no longer publishes isn't in the catalog: rules on it get the problem as the reason.
+            foreach (var schema in stored.Events.Where(e => e.RemovedAt is not null && !_events.ContainsKey(e.Key)))
+            {
+                problems.Add(new CatalogProblem(CatalogEntryKind.Event, schema.EventType,
+                    $"Event '{schema.Key}' was removed by {(schema.Source is null ? "its producer" : $"'{schema.Source}'")} on {schema.RemovedAt:yyyy-MM-dd}.",
+                    schema.Scope));
+            }
+
+            foreach (var schema in stored.Events.Where(e => e.RemovedAt is null && _events.TryAdd(e.Key, e)))
                 storedEvents.Add(schema.Key);
 
             foreach (var schema in stored.Contexts)
