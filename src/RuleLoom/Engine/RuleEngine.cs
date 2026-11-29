@@ -130,7 +130,7 @@ public sealed class RuleEngine(
                 if (result.Status == ActionExecutionStatus.Scheduled)
                 {
                     scheduledActions.Add(new ScheduledAction(rule.Id, index, action.Action, result.ScheduledFor!.Value,
-                        ScheduledAction.CreateKey(rule.Id, index, subject.Value)));
+                        ScheduledAction.CreateKey(rule.Id, index, subject.Value, @event.Tenant)));
                 }
             }
 
@@ -296,6 +296,7 @@ public sealed class RuleEngine(
         var request = new ContextRequest(provider, storedEvent.EventType, storedEvent.Current, storedEvent.Previous)
         {
             Scope = storedEvent.Scope,
+            Tenant = storedEvent.Tenant,
             Reference = reference,
             Event = storedEvent,
             TemporalRules = _catalog.TemporalRules

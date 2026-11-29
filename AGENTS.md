@@ -168,8 +168,9 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   as the previous state is an overlay: paths are looked up in the JSON `changes` (old values of changed fields) first,
   then in `current`. `#` paths are reserved for functions.
 - **Event envelope** (`RuleEvent` in `RuleLoom.Abstractions`; spec `2026-10-29-rule-event-and-scheduled-actions-design.md`):
-  `EventType`, `Current`, `Previous`, plus `EventId`, `Subject`, `Source`, `OccurredAt`, `Metadata` (app-defined, e.g. a
-  tenant id). `RuleEngine.ExecuteAsync(RuleEvent, rules)`; `EvaluationContext.Event` (from
+  `EventType`, `Current`, `Previous`, plus `Scope`, `Tenant` (opaque; part of scheduled-action keys and
+  `ContextRequest.Tenant`; spans only in telemetry; never in rule JSON), `EventId`, `Subject`, `Source`, `OccurredAt`,
+  `Metadata` (app-defined). `RuleEngine.ExecuteAsync(RuleEvent, rules)`; `EvaluationContext.Event` (from
   `new EvaluationContext(ruleEvent, catalog, providers)`) and `ContextRequest.Event`. `ToJson()`/`Parse(json)`: camelCase,
   state as JSON (`JsonElement` after parsing), previous state as `previous` or `changes` (`PreviousState.FromChanges`),
   `occurredAt` must state its offset. Deduplication by `EventId` is the app's.
@@ -225,7 +226,7 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   strings); an impossible wall-clock time fails the action, naming the reference path.
   RuleLoom computes `ScheduledFor`; dispatching scheduled work is the consumer's responsibility.
   `ScheduledAction(RuleId, ActionIndex, ActionName, ScheduledFor, Key)` is a reference (the rule's current action runs
-  when due), with `ToJson`/`Parse`; `Key` = `{ruleId}:{actionIndex}:{subject}` (`CreateKey`; `\`, `:`, `;`, `=`
+  when due), with `ToJson`/`Parse`; `Key` = `{ruleId}:{actionIndex}:{subject}`, prefixed `{tenant}:` when the event has one (`CreateKey`; `\`, `:`, `;`, `=`
   escaped), `null` without a subject. The subject (`SubjectIdentity`) is the identity the event's schema declares
   (resolved on the current state; composite `a=1;b=2` in declared order, invariant values, `null` if a part is), else
   `RuleEvent.Subject`; computed only when an action is scheduled. Statuses: `Executed`, `Scheduled`, `Skipped`, `Failed`.

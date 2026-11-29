@@ -22,6 +22,10 @@ _Avoid_: Catalog error, warning
 **Event type**:
 The name of something that happened in the application (`order-placed`), which a rule reacts to. Within a scope, event types are unique.
 
+**Tenant**:
+A customer organisation whose rules, pending actions and history must never mix with another's. An event carries it (`RuleEvent.Tenant`); a rule belongs to a tenant through where it's stored, never through its own content. Optional and opaque: RuleLoom doesn't know what a tenant is.
+_Avoid_: Customer, account, scope (which service an event belongs to; a separate concept)
+
 **Scope**:
 The service or module an event belongs to (`orders`, `billing`). Together with the event type it identifies an event, so several services can share one engine even when their event types collide. Optional: without scopes, the event type alone identifies an event.
 _Avoid_: Namespace, application (when a service or module is meant), tenant (whose rules; a separate concept)

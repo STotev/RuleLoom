@@ -29,12 +29,15 @@ var result = await engine.ExecuteScheduledAsync(ScheduledAction.Parse(scheduledJ
 
 ## Keys: one pending job per action and subject
 
-`ScheduledAction.Key` is `{ruleId}:{actionIndex}:{subject}`, e.g. `payment-reminder:0:SO-1001`. Use it as the job's id
-so the same event delivered twice replaces its job instead of adding a second one.
+`ScheduledAction.Key` is `{ruleId}:{actionIndex}:{subject}`, e.g. `payment-reminder:0:SO-1001`, or
+`{tenant}:{ruleId}:{actionIndex}:{subject}` when the event has a tenant (`RuleEvent.Tenant`), e.g.
+`acme-shop:payment-reminder:0:SO-1001`. Use it as the job's id so the same event delivered twice replaces its job
+instead of adding a second one, and two tenants' actions never replace each other.
 
 - **The subject** is the identity the event's schema declares (`Subject(o => o.Number)`), or else the event's
   `RuleEvent.Subject`. Without either, `Key` is `null`: the action can still be scheduled, but not replaced by key.
-- **Prefix your tenant** (or anything else that separates rule sets) when rule ids repeat: `acme-shop/payment-reminder:0:SO-1001`.
+- **Set the event's tenant** rather than prefixing keys yourself: the key then includes it. Prefix only what else
+  separates rule sets in your app, if rule ids repeat across them.
 - **Quartz: key the trigger too.** Replacing a job (`ScheduleJobOptions.Replacing`) keeps old triggers that have other
   keys, so the action would run twice. Give the trigger the job's key:
 

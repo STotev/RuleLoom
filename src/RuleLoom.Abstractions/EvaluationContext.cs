@@ -183,6 +183,7 @@ public class EvaluationContext
                 var request = new ContextRequest(name, _event.EventType, Current, Previous)
                 {
                     Scope = _event.Scope,
+                    Tenant = Event?.Tenant,
                     Reference = ResolveReference(context.Declaration),
                     Event = Event,
                     TemporalRules = TemporalRules
