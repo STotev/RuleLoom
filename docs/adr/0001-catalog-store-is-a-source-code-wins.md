@@ -14,3 +14,15 @@ A catalog store is treated as an ordinary store, whatever the deployment shape. 
 - Saving upserts entries by kind and name and never deletes them. Concurrent writers (scaled-out instances, publishing producers) therefore only conflict on the same entry, and the last write wins. Each process still runs on its own in-memory catalog.
 - Broken links in code-defined entries fail the build, because they are this application's mistake. Broken links in store-contributed entries become catalog problems instead, which degrade only the rules that touch them, so an outside publish can never stop the application from starting.
 - In DI, a catalog is resolved per scope from an internal holder that is set once at startup. Reloading later only swaps the holder's catalog.
+
+## Addendum (2026-11-29): published scopes
+
+Producers will publish their events into the store ([#174](https://github.com/STotev/RuleLoom/issues/174), publishing in
+0.10). A publish is a **snapshot of one scope** (`ICatalogStore.ReplaceScopeAsync`): events missing from it are marked
+removed rather than deleted, so rules on them are reported as broken instead of silently never firing. A scope has one
+owner, the source that published it; another source is rejected unless ownership is re-assigned explicitly.
+
+Schemas defined in code and published scopes don't mix: a scope whose stored events came from code (no source) can't be
+published into without re-assigning it. "Code wins" still holds where the catalog is built: a code-defined event with the
+same scope and type as a published one replaces it there. `SaveAsync` keeps upserting and never deletes or marks
+anything removed.
