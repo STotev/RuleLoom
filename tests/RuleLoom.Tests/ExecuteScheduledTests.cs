@@ -59,6 +59,18 @@ public class ExecuteScheduledTests
     }
 
     [Fact]
+    public async Task ExecuteScheduledAsync_ChangedOnAnEventWithoutPreviousState_IsSkipped()
+    {
+        var orders = new FakeContextProvider(new Order("SO-1", "Paid", "ada@example.com"));
+        var placed = new RuleEvent("OrderPlaced", new Order("SO-1", "AwaitingPayment", "ada@example.com"));
+
+        var result = await Engine(orders).ExecuteScheduledAsync(Reminder, placed, [Rule(Op("changed", Path("Status")))],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ActionExecutionStatus.Skipped, result.Status);
+    }
+
+    [Fact]
     public async Task ExecuteScheduledAsync_ActionConditionNoLongerHolds_IsSkipped()
     {
         var orders = new FakeContextProvider(new Order("SO-1", "AwaitingPayment", "unknown"));

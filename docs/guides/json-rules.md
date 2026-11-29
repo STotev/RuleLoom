@@ -291,7 +291,9 @@ A `path` names a property, with `.` for nested properties (`"Address.City"`). Na
 
 Other names starting with `$` are reserved and rejected, and so are paths starting with `#` (reserved for functions). Without the `$`, `current` and `previous` are ordinary
 property names, so a property called `Previous` is simply `"Previous.X"`. `changed` compares current with previous
-whichever way its path is written: `Price`, `$current.Price` and `$previous.Price` are equivalent.
+whichever way its path is written: `Price`, `$current.Price` and `$previous.Price` are equivalent. Without a previous
+state `changed` is false: nothing can be compared. To say "this is new", so that a creation counts as a change, send an
+empty previous state (`previous: {}`): its fields read as `null`, so every field that is set now has changed.
 
 Paths follow the **runtime** value: a property declared as `object`, an interface or a base type is read through
 whatever it holds, including JSON.
