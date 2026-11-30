@@ -123,7 +123,7 @@ public class ScheduledActionTests
                 new ActionDefinition
                 {
                     Action = "log",
-                    Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours }
+                    Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours }
                 }
             ]
         };

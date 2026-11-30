@@ -105,7 +105,7 @@ internal static class SchemaReader
     {
         // The schema `true` (any value): what the exporter writes for object, JsonElement and JsonNode.
         if (node is JsonValue any && any.TryGetValue<bool>(out var accepted) && accepted)
-            return new FieldDefinition(name, FieldType.Any, true, isRequired, null, null, [], [], null);
+            return new FieldDefinition { Name = name, Type = FieldType.Any, IsNullable = true, IsRequired = isRequired };
 
         if (node is not JsonObject field)
             throw new JsonException($"'{name}' must be a JSON object or true.");
@@ -119,16 +119,18 @@ internal static class SchemaReader
         var type = enumValues.Count > 0 ? FieldType.Enum : ReadType(types, String(described, "format"), name);
         var isNullable = type == FieldType.Any || types.Contains("null") || described["enum"] is JsonArray all && all.Any(v => v is null);
 
-        return new FieldDefinition(
-            name,
-            type,
-            isNullable,
-            isRequired,
-            String(field, "title"),
-            String(field, "description"),
-            enumValues,
-            type == FieldType.Object && !isCycle ? ReadFields(described, root) : [],
-            type == FieldType.Array && !isCycle ? ReadField(string.Empty, described["items"] ?? JsonValue.Create(true), false, root) : null);
+        return new FieldDefinition
+        {
+            Name = name,
+            Type = type,
+            IsNullable = isNullable,
+            IsRequired = isRequired,
+            Label = String(field, "title"),
+            Description = String(field, "description"),
+            EnumValues = enumValues,
+            Fields = type == FieldType.Object && !isCycle ? ReadFields(described, root) : [],
+            Items = type == FieldType.Array && !isCycle ? ReadField(string.Empty, described["items"] ?? JsonValue.Create(true), false, root) : null
+        };
     }
 
     private static JsonObject Target(JsonObject field, JsonObject root, string name) =>

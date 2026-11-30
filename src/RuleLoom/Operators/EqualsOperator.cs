@@ -2,7 +2,7 @@ using RuleLoom.Abstractions.Condition;
 
 namespace RuleLoom.Operators;
 
-public class EqualsOperator : IConditionOperator
+internal sealed class EqualsOperator : IConditionOperator
 {
     public string Name => "eq";
     public string Label => "equals";

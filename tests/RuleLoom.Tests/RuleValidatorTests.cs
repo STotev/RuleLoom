@@ -34,7 +34,7 @@ public class RuleValidatorTests
     {
         var rule = Rule(Op("and", Valid, Op("not", Op("changed", Path("Status")))),
             Action("log", condition: Valid),
-            Action("send-email", schedule: new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours }));
+            Action("send-email", schedule: new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours }));
 
         var result = Validator.Validate(rule);
 
@@ -101,7 +101,7 @@ public class RuleValidatorTests
     [Fact]
     public void Validate_IncompleteSchedule_ReportsMissingAmountAndUnit()
     {
-        var result = Validator.Validate(Rule(Valid, Action("log", schedule: new ScheduleMetadata { Mode = ScheduleMode.Advance })));
+        var result = Validator.Validate(Rule(Valid, Action("log", schedule: new ActionSchedule { Mode = ScheduleMode.Advance })));
 
         Assert.Equal(
             [
@@ -149,7 +149,7 @@ public class RuleValidatorTests
     {
         AssertSingleError(Validator.Validate(Rule(Op("eq", Path(path), Value(1)))), "$.condition.operands[0].path", message);
         AssertSingleError(
-            Validator.Validate(Rule(Valid, Action("log", schedule: new ScheduleMetadata
+            Validator.Validate(Rule(Valid, Action("log", schedule: new ActionSchedule
                 { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = path }))),
             "$.actions[0].schedule.referencePath", message);
     }
@@ -220,7 +220,7 @@ public class RuleValidatorTests
     private static RuleDefinition Rule(ConditionNode condition, params ActionDefinition[] actions) =>
         new() { Id = "rule", Name = "Rule", EventType = "Event", Condition = condition, Actions = [.. actions] };
 
-    private static ActionDefinition Action(string type, ConditionNode? condition = null, ScheduleMetadata? schedule = null) =>
+    private static ActionDefinition Action(string type, ConditionNode? condition = null, ActionSchedule? schedule = null) =>
         new() { Action = type, Condition = condition, Schedule = schedule };
 
     private sealed class BetweenOperator : IConditionOperator

@@ -43,7 +43,7 @@ var rule = new RuleDefinition
         Operator = "lt",
         Operands = [new PathOperand { Path = "$current.Price" }, new PathOperand { Path = "$previous.Price" }]
     },
-    Actions = [new ActionDefinition { Action = "console-log", Parameters = { ["message"] = "Price dropped!" } }]
+    Actions = [new ActionDefinition { Action = "console-log", Parameters = new Dictionary<string, object?> { ["message"] = "Price dropped!" } }]
 };
 
 // The catalog: what rules can use. It starts with the operators eq, changed, and, or, not, gt, gte, lt, lte.
@@ -273,7 +273,7 @@ public sealed class AccountSchema : ContextSchema<AccountDto>
 ```
 
 For a collection, derive from `CollectionContextProvider<TItem>`. To keep the catalog in a database, implement
-`ICatalogStore` and add `.UseStore<MyStore>()`: the catalog is built from your code plus what the store holds (code
+`ICatalogStore` and add `.UseCatalogStore<MyStore>()`: the catalog is built from your code plus what the store holds (code
 wins), and saved back, at startup. `catalog.ToJson()` writes everything as one document for an authoring UI.
 
 ## Validating rules before saving them

@@ -16,7 +16,7 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     public ValueTask<CatalogDocument> LoadAsync(CancellationToken cancellationToken = default)
     {
         lock (_lock)
-            return ValueTask.FromResult(new CatalogDocument(_events.Values, _contexts.Values, _operators.Values, _actions.Values));
+            return ValueTask.FromResult(new CatalogDocument { Events = [.. _events.Values], Contexts = [.. _contexts.Values], Operators = [.. _operators.Values], Actions = [.. _actions.Values] });
     }
 
     /// <inheritdoc />

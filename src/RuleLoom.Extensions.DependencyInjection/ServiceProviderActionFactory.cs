@@ -8,7 +8,7 @@ namespace RuleLoom.Extensions.DependencyInjection;
 /// instance with its dependencies from the scope. Instances that aren't registered aren't disposed with the scope, so
 /// register disposable actions yourself.
 /// </summary>
-public sealed class ServiceProviderActionFactory : IActionFactory
+internal sealed class ServiceProviderActionFactory : IActionFactory
 {
     private readonly IServiceProvider _services;
 

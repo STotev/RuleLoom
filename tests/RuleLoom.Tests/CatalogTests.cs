@@ -58,7 +58,7 @@ public class CatalogTests
             """);
 
         var error = Assert.Throws<InvalidOperationException>(() => new Catalog([schema], [Account], [], []));
-        var stored = new Catalog([], [Account], [], [], new CatalogDocument([schema]));
+        var stored = new Catalog([], [Account], [], [], new CatalogDocument { Events = [schema] });
 
         Assert.EndsWith($"- Event 'Paid': {message}", error.Message);
         Assert.Equal(new CatalogProblem(CatalogEntryKind.Event, "Paid", message), Assert.Single(stored.Problems));
@@ -80,9 +80,7 @@ public class CatalogTests
     [Fact]
     public void Constructor_BrokenStoredEntries_BecomeProblems()
     {
-        var stored = new CatalogDocument(
-            [EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "Shipped", "type": "object", "x-ruleloom-contexts": { "carrier": {} } }""")],
-            [ContextSchemaDefinition.Parse("""{ "x-ruleloom-context": "crm", "type": "object" }""")]);
+        var stored = new CatalogDocument { Events = [EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "Shipped", "type": "object", "x-ruleloom-contexts": { "carrier": {} } }""")], Contexts = [ContextSchemaDefinition.Parse("""{ "x-ruleloom-context": "crm", "type": "object" }""")] };
 
         var catalog = new Catalog([Transfer], [Account, Calendar], [], [], stored);
 
@@ -104,9 +102,7 @@ public class CatalogTests
         var calendarSchema = ContextSchemaDefinition.Parse("""{ "x-ruleloom-context": "calendar", "title": "Stored calendar", "type": "object" }""");
         var codeAccount = Account with { Schema = ContextSchemaDefinition.Parse("""{ "x-ruleloom-context": "account", "title": "Account", "type": "object" }""") };
 
-        var catalog = new Catalog([Transfer], [codeAccount, Calendar], [], [], new CatalogDocument(
-            [storedTransfer, storedShipped], [accountSchema, calendarSchema],
-            [new CatalogOperator("between", null, null, 3, 3)], [new CatalogAction("send-sms", null, null)]));
+        var catalog = new Catalog([Transfer], [codeAccount, Calendar], [], [], new CatalogDocument { Events = [storedTransfer, storedShipped], Contexts = [accountSchema, calendarSchema], Operators = [new CatalogOperator("between", null, null, 3, 3)], Actions = [new CatalogAction("send-sms", null, null)] });
 
         Assert.Equal([Transfer, storedShipped], catalog.Events);
         Assert.Equal(["Account", "Stored calendar"], catalog.ContextProviders.Select(p => p.Schema!.Label));

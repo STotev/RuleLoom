@@ -12,7 +12,7 @@ namespace RuleLoom.Abstractions;
 /// Provides the evaluation context for rule execution, containing current and previous state, and the contexts
 /// (related data) used by the event's rules.
 /// </summary>
-public class EvaluationContext
+public sealed class EvaluationContext
 {
     // Context JSON is read like paths: property names ignore case.
     private static readonly JsonSerializerOptions ContextJsonOptions = new(JsonSerializerDefaults.Web);

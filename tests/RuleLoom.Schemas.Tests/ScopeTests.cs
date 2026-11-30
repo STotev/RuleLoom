@@ -61,14 +61,14 @@ public class ScopeTests
         var orders = new OrderPlacedSchema().Build().WithScope("orders");
         var billing = new OrderPlacedSchema().Build().WithScope("billing");
 
-        Assert.Equal(2, new CatalogDocument([orders, billing]).Events.Count);
-        Assert.Throws<InvalidOperationException>(() => new CatalogDocument([orders, new OrderPlacedSchema().Build().WithScope("Orders")]));
+        Assert.Equal(2, new CatalogDocument { Events = [orders, billing] }.Events.Count);
+        Assert.Throws<InvalidOperationException>(() => new CatalogDocument { Events = [orders, new OrderPlacedSchema().Build().WithScope("Orders")] });
     }
 
     [Fact]
     public void CatalogDocument_ProblemScope_RoundTrips()
     {
-        var document = new CatalogDocument(problems: [new CatalogProblem(CatalogEntryKind.Event, "OrderPlaced", "Broken.", "orders")]);
+        var document = new CatalogDocument { Problems = [new CatalogProblem(CatalogEntryKind.Event, "OrderPlaced", "Broken.", "orders")] };
 
         Assert.Equal(document.Problems, CatalogDocument.Parse(document.ToJson()).Problems);
     }
@@ -80,8 +80,8 @@ public class ScopeTests
         var orders = new OrderPlacedSchema().Build().WithScope("orders");
         var billing = new OrderPlacedSchema().Build().WithScope("billing");
 
-        await store.SaveAsync(new CatalogDocument([orders]), TestContext.Current.CancellationToken);
-        await store.SaveAsync(new CatalogDocument([billing]), TestContext.Current.CancellationToken);
+        await store.SaveAsync(new CatalogDocument { Events = [orders] }, TestContext.Current.CancellationToken);
+        await store.SaveAsync(new CatalogDocument { Events = [billing] }, TestContext.Current.CancellationToken);
 
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["orders", "billing"], loaded.Events.Select(e => e.Scope));

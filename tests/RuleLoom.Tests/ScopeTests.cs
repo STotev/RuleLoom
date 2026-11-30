@@ -114,7 +114,7 @@ public class ScopeTests
     [Fact]
     public void Catalog_EventRemovedFromItsScope_IsAProblem_AndRulesOnItSayWhy()
     {
-        var stored = new CatalogDocument([BillingPlaced.Published("billing-service", DateTimeOffset.UnixEpoch).Removed(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero))]);
+        var stored = new CatalogDocument { Events = [BillingPlaced.Published("billing-service", DateTimeOffset.UnixEpoch).Removed(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero))] };
         var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(stored).Build();
 
         Assert.False(catalog.TryGetEvent(new EventKey("billing", "OrderPlaced"), out _));

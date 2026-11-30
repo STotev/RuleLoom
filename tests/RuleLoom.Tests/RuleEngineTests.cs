@@ -115,8 +115,8 @@ public class RuleEngineTests
             Condition = RuleCondition,
             Actions =
             [
-                new ActionDefinition { Action = "typed", Parameters = { ["count"] = 2 } },
-                new ActionDefinition { Action = "typed", Parameters = { ["count"] = "two" } },
+                new ActionDefinition { Action = "typed", Parameters = new Dictionary<string, object?> { ["count"] = 2 } },
+                new ActionDefinition { Action = "typed", Parameters = new Dictionary<string, object?> { ["count"] = "two" } },
                 new ActionDefinition { Action = "ok" }
             ]
         };
@@ -252,7 +252,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 2,
@@ -296,7 +296,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Advance,
                         Amount = 2,
@@ -338,7 +338,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "ok",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Immediate,
                         Amount = 3,
@@ -378,7 +378,7 @@ public class RuleEngineTests
                 {
                     Action = "scheduled",
                     Condition = ActionCondition,
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 1,
@@ -418,7 +418,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 1,
@@ -489,7 +489,7 @@ public class RuleEngineTests
             Actions =
             [
                 new ActionDefinition { Action = "ok", Condition = Conditions.Op("gte", Conditions.Path("Total"), Conditions.Value(500)) },
-                new ActionDefinition { Action = "read-total", Parameters = { ["total"] = RulePath.Parse("Total") } },
+                new ActionDefinition { Action = "read-total", Parameters = new Dictionary<string, object?> { ["total"] = RulePath.Parse("Total") } },
                 new ActionDefinition { Action = "ok" }
             ]
         };

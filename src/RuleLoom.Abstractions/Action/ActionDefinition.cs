@@ -10,13 +10,13 @@ namespace RuleLoom.Abstractions.Action;
 /// <summary>
 /// Represents an action to execute when a rule condition is met.
 /// </summary>
-public class ActionDefinition
+public sealed class ActionDefinition
 {
     /// <summary>
     /// The name of the action to execute (e.g., "console-log", "send-email"), as registered with the action factory.
     /// In rule JSON: <c>"action": "send-email"</c>.
     /// </summary>
-    public string Action { get; init; } = null!;
+    public required string Action { get; init; }
     
     /// <summary>
     /// Optional condition that must be met for this action to execute.
@@ -32,13 +32,13 @@ public class ActionDefinition
     /// Read them with <see cref="GetParametersAsync{T}"/> (all at once), <see cref="GetParameterAsync{T}"/>, or, for
     /// values only, <see cref="GetParameter{T}"/> and <see cref="TryGetParameter{T}"/>.
     /// </summary>
-    public Dictionary<string, object?> Parameters { get; init; } = new();
+    public IReadOnlyDictionary<string, object?> Parameters { get; init; } = new Dictionary<string, object?>();
 
     /// <summary>
     /// Optional scheduling metadata for this action.
     /// If null, the action executes immediately.
     /// </summary>
-    public ScheduleMetadata? Schedule { get; init; }
+    public ActionSchedule? Schedule { get; init; }
 
     /// <summary>
     /// Gets a parameter converted to <typeparamref name="T"/> with the shared conversion rules

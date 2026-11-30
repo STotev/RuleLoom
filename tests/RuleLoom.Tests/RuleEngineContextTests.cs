@@ -59,7 +59,7 @@ public class RuleEngineContextTests
         var action = new RecordingAction((context, _) => Task.FromResult((string?)context.Resolve("@customer.Email")));
         var engine = Engine(action, ("customer", customer));
         var rule = Rule("welcome", Op("gt", Path("Total"), Value(0)),
-            new ActionDefinition { Action = "record", Parameters = { ["to"] = RulePath.Parse("@customer.Email") } });
+            new ActionDefinition { Action = "record", Parameters = new Dictionary<string, object?> { ["to"] = RulePath.Parse("@customer.Email") } });
 
         var result = await engine.ExecuteAsync("OrderPlaced", Order, [rule], TestContext.Current.CancellationToken);
 
@@ -78,7 +78,7 @@ public class RuleEngineContextTests
             new ActionDefinition
             {
                 Action = "record",
-                Schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "@customer.RenewsAt" }
+                Schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "@customer.RenewsAt" }
             });
 
         var result = await engine.ExecuteAsync("OrderPlaced", Order, [rule], TestContext.Current.CancellationToken);

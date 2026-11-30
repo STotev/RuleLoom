@@ -17,7 +17,7 @@ namespace RuleLoom.Abstractions;
 /// resolved through its changes first, then its current state.
 /// Accessors are cached per (type, path), including paths that don't exist. Instances are thread-safe.
 /// </summary>
-public class PathResolver
+internal sealed class PathResolver
 {
     /// <summary>
     /// The resolver shared by all <see cref="EvaluationContext"/> instances, so accessors are compiled once per process.

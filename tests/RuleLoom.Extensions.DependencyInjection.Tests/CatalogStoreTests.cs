@@ -15,11 +15,11 @@ public class CatalogStoreTests
     public async Task UseStore_Instance_BuildsFromCodeAndTheStore_AndSavesTheResult()
     {
         var store = new InMemoryCatalogStore();
-        await store.SaveAsync(new CatalogDocument([EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "AccountClosed", "type": "object" }""")]),
+        await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "AccountClosed", "type": "object" }""")] },
             TestContext.Current.CancellationToken);
         var services = new ServiceCollection()
             .AddSingleton<Accounts>()
-            .AddRuleLoom(r => r.AddCatalog(c => c.AddEvent<TransferMadeSchema>().AddContextProvider<AccountProvider>("account")).UseStore(store));
+            .AddRuleLoom(r => r.AddCatalog(c => c.AddEvent<TransferMadeSchema>().AddContextProvider<AccountProvider>("account")).UseCatalogStore(store));
 
         await using var provider = await StartAsync(services);
         using var scope = provider.CreateScope();
@@ -35,7 +35,7 @@ public class CatalogStoreTests
     {
         var services = new ServiceCollection()
             .AddSingleton<SavedDocuments>()
-            .AddRuleLoom(r => r.AddCatalog(c => c.AddAction<AuditAction>()).UseStore<RecordingStore>());
+            .AddRuleLoom(r => r.AddCatalog(c => c.AddAction<AuditAction>()).UseCatalogStore<RecordingStore>());
 
         Assert.Equal(ServiceLifetime.Scoped, Assert.Single(services, d => d.ServiceType == typeof(ICatalogStore)).Lifetime);
 

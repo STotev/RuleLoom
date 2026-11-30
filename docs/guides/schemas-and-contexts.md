@@ -316,7 +316,7 @@ are read as naming the context's own name.
 
 ## 10. Keeping the catalog in a store
 
-A catalog store keeps the catalog document outside the app, in a database for example: `UseStore<MyStore>()`
+A catalog store keeps the catalog document outside the app, in a database for example: `UseCatalogStore<MyStore>()`
 (implement `ICatalogStore`). At startup the catalog is built from your code plus the event and context schemas the
 store holds (code wins), and the result is saved back. Saves add or update entries and never delete.
 

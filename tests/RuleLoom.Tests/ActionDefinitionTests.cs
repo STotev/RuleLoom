@@ -8,7 +8,7 @@ public class ActionDefinitionTests
     private static readonly ActionDefinition Action = new()
     {
         Action = "send-email",
-        Parameters =
+        Parameters = new Dictionary<string, object?>
         {
             ["to"] = "ada@example.com",
             ["amount"] = 100,
@@ -63,7 +63,7 @@ public class ActionDefinitionTests
     [Fact]
     public void GetParameter_NamesDifferingOnlyInCase_ExactWinsAndAmbiguousIsMissing()
     {
-        var action = new ActionDefinition { Action = "t", Parameters = { ["To"] = "upper", ["to"] = "lower" } };
+        var action = new ActionDefinition { Action = "t", Parameters = new Dictionary<string, object?> { ["To"] = "upper", ["to"] = "lower" } };
 
         Assert.Equal("upper", action.GetParameter<string>("To"));
         Assert.Equal("lower", action.GetParameter<string>("to"));
@@ -108,7 +108,7 @@ public class ActionDefinitionTests
         var action = new ActionDefinition
         {
             Action = "send-email",
-            Parameters = { ["TO"] = "ada@example.com", ["amount"] = 100, ["status"] = "active", ["recipients"] = Action.Parameters["recipients"], ["extra"] = 1 }
+            Parameters = new Dictionary<string, object?> { ["TO"] = "ada@example.com", ["amount"] = 100, ["status"] = "active", ["recipients"] = Action.Parameters["recipients"], ["extra"] = 1 }
         };
 
         var parameters = await action.GetParametersAsync<EmailParameters>(Context, TestContext.Current.CancellationToken);
@@ -120,7 +120,7 @@ public class ActionDefinitionTests
     [Fact]
     public async Task GetParametersAsync_MissingRequired_ThrowsNamingIt()
     {
-        var action = new ActionDefinition { Action = "send-email", Parameters = { ["amount"] = 1 } };
+        var action = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["amount"] = 1 } };
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             action.GetParametersAsync<EmailParameters>(Context, TestContext.Current.CancellationToken).AsTask());
@@ -135,7 +135,7 @@ public class ActionDefinitionTests
     [InlineData("status", "Archived")]
     public async Task GetParametersAsync_WrongValue_ThrowsNamingTheParameter(string name, object? value)
     {
-        var action = new ActionDefinition { Action = "send-email", Parameters = { ["to"] = "ada@example.com", ["amount"] = 1, [name] = value } };
+        var action = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["to"] = "ada@example.com", ["amount"] = 1, [name] = value } };
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             action.GetParametersAsync<EmailParameters>(Context, TestContext.Current.CancellationToken).AsTask());
@@ -152,7 +152,7 @@ public class ActionDefinitionTests
         var action = new ActionDefinition
         {
             Action = "send-email",
-            Parameters =
+            Parameters = new Dictionary<string, object?>
             {
                 ["to"] = RulePath.Parse("@customer.Email"),
                 ["amount"] = RulePath.Parse("Total"),
@@ -169,7 +169,7 @@ public class ActionDefinitionTests
     [Fact]
     public async Task GetParametersAsync_PathToAContextTheEventDoesNotDeclare_ThrowsNamingTheParameter()
     {
-        var action = new ActionDefinition { Action = "send-email", Parameters = { ["to"] = RulePath.Parse("@customer.Email"), ["amount"] = 1 } };
+        var action = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["to"] = RulePath.Parse("@customer.Email"), ["amount"] = 1 } };
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             action.GetParametersAsync<EmailParameters>(Context, TestContext.Current.CancellationToken).AsTask());
@@ -180,7 +180,7 @@ public class ActionDefinitionTests
     [Fact]
     public async Task GetParameterAsync_ResolvesAPathOrReadsAValue()
     {
-        var action = new ActionDefinition { Action = "send-email", Parameters = { ["amount"] = RulePath.Parse("Total"), ["to"] = "ada@example.com" } };
+        var action = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["amount"] = RulePath.Parse("Total"), ["to"] = "ada@example.com" } };
         var context = new EvaluationContext(new { Total = 640.5m });
 
         Assert.Equal(640.5m, await action.GetParameterAsync<decimal>("AMOUNT", context, TestContext.Current.CancellationToken));
@@ -190,7 +190,7 @@ public class ActionDefinitionTests
     [Fact]
     public void GetParameter_Path_ThrowsPointingAtTheAsyncRead()
     {
-        var action = new ActionDefinition { Action = "send-email", Parameters = { ["to"] = RulePath.Parse("Customer.Email") } };
+        var action = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["to"] = RulePath.Parse("Customer.Email") } };
 
         var ex = Assert.Throws<InvalidOperationException>(() => action.GetParameter<string>("to"));
 
@@ -202,7 +202,7 @@ public class ActionDefinitionTests
     public async Task TypedAction_RunAsAnAction_ReceivesItsParameters()
     {
         IAction action = new EmailAction();
-        var definition = new ActionDefinition { Action = "send-email", Parameters = { ["to"] = "ada@example.com", ["amount"] = 5 } };
+        var definition = new ActionDefinition { Action = "send-email", Parameters = new Dictionary<string, object?> { ["to"] = "ada@example.com", ["amount"] = 5 } };
 
         var result = await action.ExecuteAsync(definition, Context, TestContext.Current.CancellationToken);
 

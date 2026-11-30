@@ -213,7 +213,7 @@ public class CatalogBuilderTests
     {
         var store = new InMemoryCatalogStore();
         var ct = TestContext.Current.CancellationToken;
-        await store.SaveAsync(new CatalogDocument([TestCatalog.Schema("Shipped")]), ct);
+        await store.SaveAsync(new CatalogDocument { Events = [TestCatalog.Schema("Shipped")] }, ct);
 
         var catalog = await new CatalogBuilder().AddEvent<OrderPlacedSchema>().AddContextProvider<CustomerProvider>("customer")
             .AddAction<SendEmailAction>().BuildAsync(store, ct);
