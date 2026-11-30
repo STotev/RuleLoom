@@ -212,7 +212,7 @@ public sealed class ObservabilityTests : IDisposable
     private RuleDefinition Rule(string id, Abstractions.Condition.ConditionNode condition) => new()
     {
         Id = id, Name = id, EventType = _eventType, Condition = condition,
-        Actions = [new ActionDefinition { Action = "notify", Parameters = { ["to"] = RulePath.Parse("Email") } }]
+        Actions = [new ActionDefinition { Action = "notify", Parameters = new Dictionary<string, object?> { ["to"] = RulePath.Parse("Email") } }]
     };
 
     private sealed class NotifyAction : IAction

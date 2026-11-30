@@ -47,5 +47,5 @@ public sealed class RuleDefinition
     /// Actions to execute when the condition is met.
     /// Each action can have its own optional condition.
     /// </summary>
-    public List<ActionDefinition> Actions { get; init; } = [];
+    public IReadOnlyList<ActionDefinition> Actions { get; init; } = [];
 }

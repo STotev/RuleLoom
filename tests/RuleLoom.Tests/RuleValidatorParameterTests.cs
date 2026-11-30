@@ -119,7 +119,7 @@ public class RuleValidatorParameterTests
     [Fact]
     public void Validate_UntypedAction_ParametersArentChecked_ButTheirPathsAre()
     {
-        var log = new ActionDefinition { Action = "log", Parameters = { ["anything"] = 1, ["message"] = RulePath.Parse("Weigth") } };
+        var log = new ActionDefinition { Action = "log", Parameters = new Dictionary<string, object?> { ["anything"] = 1, ["message"] = RulePath.Parse("Weigth") } };
 
         var result = Validator.Validate(Rule(log));
 
@@ -133,10 +133,10 @@ public class RuleValidatorParameterTests
     // Later parameters replace earlier ones of the same name.
     private static ActionDefinition Notify(params (string Name, object? Value)[] parameters)
     {
-        var action = new ActionDefinition { Action = "notify" };
+        var values = new Dictionary<string, object?>();
         foreach (var (name, value) in parameters)
-            action.Parameters[name] = value;
-        return action;
+            values[name] = value;
+        return new ActionDefinition { Action = "notify", Parameters = values };
     }
 
     public enum Channel

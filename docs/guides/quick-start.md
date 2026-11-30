@@ -43,7 +43,7 @@ var rule = new RuleDefinition
         Operator = "lt",
         Operands = [new PathOperand { Path = "$current.Price" }, new PathOperand { Path = "$previous.Price" }]
     },
-    Actions = [new ActionDefinition { Action = "console-log", Parameters = { ["message"] = "Price dropped!" } }]
+    Actions = [new ActionDefinition { Action = "console-log", Parameters = new Dictionary<string, object?> { ["message"] = "Price dropped!" } }]
 };
 
 // The catalog: what rules can use. It starts with the operators eq, changed, and, or, not, gt, gte, lt, lte.

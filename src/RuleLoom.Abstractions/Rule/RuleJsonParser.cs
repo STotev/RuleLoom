@@ -275,9 +275,9 @@ internal static class JsonClrValues
 /// Reads action parameters: a <c>{ "$path": ... }</c> object (checked by <see cref="RuleJsonValidator"/>) as a
 /// <see cref="RulePath"/>, anything else as a plain CLR value; writes paths back as <c>{ "$path": ... }</c>.
 /// </summary>
-internal sealed class ParametersJsonConverter : JsonConverter<Dictionary<string, object?>>
+internal sealed class ParametersJsonConverter : JsonConverter<IReadOnlyDictionary<string, object?>>
 {
-    public override Dictionary<string, object?> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override IReadOnlyDictionary<string, object?> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);
 
@@ -288,7 +288,7 @@ internal sealed class ParametersJsonConverter : JsonConverter<Dictionary<string,
                 : JsonClrValues.ToClrValue(parameter));
     }
 
-    public override void Write(Utf8JsonWriter writer, Dictionary<string, object?> value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, IReadOnlyDictionary<string, object?> value, JsonSerializerOptions options)
     {
         writer.WriteStartObject();
 

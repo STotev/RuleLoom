@@ -77,13 +77,13 @@ public class RuleValidatorSubjectTests
         new() { Id = "r", Name = "R", EventType = "OrderUpdated", Condition = condition, Actions = [.. actions] };
 
     private static ActionDefinition Immediate(object? to = null) =>
-        new() { Action = "notify", Parameters = { ["to"] = to ?? "ops@example.com" } };
+        new() { Action = "notify", Parameters = new Dictionary<string, object?> { ["to"] = to ?? "ops@example.com" } };
 
     private static ActionDefinition Scheduled(object? to = null, ConditionNode? condition = null, string? referencePath = null) => new()
     {
         Action = "notify",
         Condition = condition,
-        Parameters = { ["to"] = to ?? "ops@example.com" },
+        Parameters = new Dictionary<string, object?> { ["to"] = to ?? "ops@example.com" },
         Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = referencePath }
     };
 }

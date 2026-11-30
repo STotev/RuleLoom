@@ -15,5 +15,5 @@ public sealed class OperatorCondition : ConditionNode
     /// <summary>
     /// The operands for this operator. Can contain path operands, value operands, or nested operators.
     /// </summary>
-    public List<ConditionNode> Operands { get; init; } = [];
+    public IReadOnlyList<ConditionNode> Operands { get; init; } = [];
 }

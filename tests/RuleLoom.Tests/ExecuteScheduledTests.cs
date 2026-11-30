@@ -182,7 +182,7 @@ public class ExecuteScheduledTests
     {
         Action = "notify",
         Condition = condition,
-        Parameters = { ["to"] = to, ["subject"] = subject },
+        Parameters = new Dictionary<string, object?> { ["to"] = to, ["subject"] = subject },
         Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours }
     };
 

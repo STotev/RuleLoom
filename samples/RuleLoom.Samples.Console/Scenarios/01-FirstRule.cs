@@ -53,7 +53,7 @@ public static class FirstRule
                 Operator = "gte",
                 Operands = [new PathOperand { Path = "Total" }, new ValueOperand { Value = 500 }]
             },
-            Actions = [new ActionDefinition { Action = "console-log", Parameters = { ["message"] = "Big order: offer free shipping" } }]
+            Actions = [new ActionDefinition { Action = "console-log", Parameters = new Dictionary<string, object?> { ["message"] = "Big order: offer free shipping" } }]
         };
         var bobsOrder = new Order("SO-1002", OrderStatus.AwaitingPayment, 75.00m, Customers.Bob);
         Show.Result(await engine.ExecuteAsync("OrderPlaced", bobsOrder, [sameRuleInCode]));

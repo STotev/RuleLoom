@@ -108,7 +108,7 @@ public class CalendarDateTests
     public void Validate_DateTimeParameterTheClocksSkip_IsAnError()
     {
         var validator = new RuleValidator(Catalog().Build());
-        var rule = Rule(Op("eq", Value(1), Value(1)), new ActionDefinition { Action = "remind", Parameters = { ["sendAt"] = "2026-03-29T03:30" } });
+        var rule = Rule(Op("eq", Value(1), Value(1)), new ActionDefinition { Action = "remind", Parameters = new Dictionary<string, object?> { ["sendAt"] = "2026-03-29T03:30" } });
 
         var error = Assert.Single(validator.Validate(rule).Errors);
 
