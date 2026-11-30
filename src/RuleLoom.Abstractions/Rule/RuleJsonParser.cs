@@ -27,9 +27,9 @@ public static class RuleJsonParser
     /// </summary>
     /// <exception cref="JsonException">The JSON is malformed.</exception>
     /// <exception cref="RuleParseException">The JSON doesn't describe a valid rule.</exception>
-    public static async Task<RuleDefinition> ParseAsync(Stream jsonStream)
+    public static async Task<RuleDefinition> ParseAsync(Stream jsonStream, CancellationToken cancellationToken = default)
     {
-        return ToRule(await JsonSerializer.DeserializeAsync<JsonElement>(jsonStream, DefaultOptions), "$");
+        return ToRule(await JsonSerializer.DeserializeAsync<JsonElement>(jsonStream, DefaultOptions, cancellationToken), "$");
     }
 
     /// <summary>
