@@ -320,6 +320,13 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   collection, or `null` (not found). Actions read contexts with `GetContextAsync<T>(name)`.
 - **Factories**: implement `IActionFactory` / `IContextProviderFactory` (`Create(registration)`) to create instances
   another way (e.g. another container).
+- **Async contracts** (spec `2026-11-30-public-api-review-design.md`): work returns `Task` (actions, engine execution,
+  `BuildAsync`, `ParseAsync`); lookups return `ValueTask` (context providers, catalog stores, `GetContextAsync`,
+  `GetParameter(s)Async`), because they often complete synchronously. New members follow the same rule.
+- **Public surface**: rule definitions are read-only (`IReadOnlyList`/`IReadOnlyDictionary`); classes not designed for
+  inheritance are sealed; `ConditionNode` can only be derived inside RuleLoom; types that will grow after 1.0 take init
+  properties rather than positional constructors (`CatalogDocument`, `FieldDefinition`). Built-in operator classes,
+  `PathResolver` and the DI factories are internal.
 - **Catalog store**: implement `ICatalogStore` (in `RuleLoom.Schemas`); `SaveAsync` must upsert per entry and never
   delete; `ReplaceScopeAsync` applies `CatalogScopeSnapshot.ApplyTo(stored, reassignOwner)` atomically (the snapshot
   holds the semantics: added/changed by `ContentHash`, missing → `RemovedAt`, one owning `Source` per scope,
