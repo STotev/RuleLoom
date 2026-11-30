@@ -136,7 +136,7 @@ public class ScopeSnapshotTests
     public async Task InMemoryStore_ReplaceScope_KeepsRemovedEvents_AndOtherScopes()
     {
         var store = new InMemoryCatalogStore();
-        await store.SaveAsync(new CatalogDocument([Event("OrderPlaced").WithScope("billing")]), TestContext.Current.CancellationToken);
+        await store.SaveAsync(new CatalogDocument { Events = [Event("OrderPlaced").WithScope("billing")] }, TestContext.Current.CancellationToken);
         await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved")),
             cancellationToken: TestContext.Current.CancellationToken);
 

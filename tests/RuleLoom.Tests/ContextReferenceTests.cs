@@ -13,7 +13,7 @@ public class ContextReferenceTests
 {
     // The event's schema declares how it refers to each context (as written by EventSchema<T> classes). It comes from a
     // catalog store, so contexts without a registered provider fail only the rules that use them.
-    private static readonly CatalogDocument Stored = new([EventSchemaDefinition.Parse("""
+    private static readonly CatalogDocument Stored = new() { Events = [EventSchemaDefinition.Parse("""
         { "x-ruleloom-event": "TransferMade", "type": "object",
           "properties": {
             "fromAccountId": { "type": "string" }, "toAccountId": { "type": "string" },
@@ -26,7 +26,7 @@ public class ContextReferenceTests
             "payer": { "x-ruleloom-provider": "account", "x-ruleloom-referenced-by": "fromAccountId" },
             "payee": { "x-ruleloom-provider": "account", "x-ruleloom-referenced-by": "toAccountId" },
             "auditor": { "x-ruleloom-provider": "audit" } } }
-        """)]);
+        """)] };
 
     public static TheoryData<string> StateKinds() => ["object", "json"];
 

@@ -199,7 +199,7 @@ public class RuleValidatorSchemaTests
         .Provider("account", new FakeContextProvider((object?)null), new AccountSchema().Build("account"))
         .Provider("watchers", new FakeContextProvider((object?)null), new CustomerSchema().Build("watchers", isMany: true))
         .Provider("legacy", new FakeContextProvider((object?)null))   // registered, but without a schema
-        .Stored(new CatalogDocument([new OrderPlacedSchema().Build()]));
+        .Stored(new CatalogDocument { Events = [new OrderPlacedSchema().Build()] });
 
     private static RuleDefinition Rule(ConditionNode condition, params ActionDefinition[] actions) =>
         new() { Id = "rule", Name = "Rule", EventType = "OrderPlaced", Condition = condition, Actions = [.. actions] };

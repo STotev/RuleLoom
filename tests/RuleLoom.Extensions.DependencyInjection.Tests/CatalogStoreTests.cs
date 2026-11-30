@@ -15,7 +15,7 @@ public class CatalogStoreTests
     public async Task UseStore_Instance_BuildsFromCodeAndTheStore_AndSavesTheResult()
     {
         var store = new InMemoryCatalogStore();
-        await store.SaveAsync(new CatalogDocument([EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "AccountClosed", "type": "object" }""")]),
+        await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "AccountClosed", "type": "object" }""")] },
             TestContext.Current.CancellationToken);
         var services = new ServiceCollection()
             .AddSingleton<Accounts>()

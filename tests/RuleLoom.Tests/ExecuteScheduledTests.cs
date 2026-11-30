@@ -153,7 +153,7 @@ public class ExecuteScheduledTests
     public async Task ExecuteScheduledAsync_LoaderNotRegistered_FailsTheAction()
     {
         // Possible only for an event schema from a catalog store: in code, the catalog's build fails.
-        var engine = new TestCatalog().Action("notify", _notify).Stored(new CatalogDocument([OrderPlaced])).Engine();
+        var engine = new TestCatalog().Action("notify", _notify).Stored(new CatalogDocument { Events = [OrderPlaced] }).Engine();
 
         var result = await engine.ExecuteScheduledAsync(Reminder, Placed, [Rule()], TestContext.Current.CancellationToken);
 
