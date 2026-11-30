@@ -52,7 +52,7 @@ public sealed class RuleLoomBuilder
     /// Keeps the catalog in <typeparamref name="TStore"/> (Scoped, e.g. over a <c>DbContext</c>): it is built from code
     /// plus what the store holds, and saved back, at startup.
     /// </summary>
-    public RuleLoomBuilder UseStore<TStore>() where TStore : class, ICatalogStore
+    public RuleLoomBuilder UseCatalogStore<TStore>() where TStore : class, ICatalogStore
     {
         Services.Replace(ServiceDescriptor.Scoped<ICatalogStore, TStore>());
         return this;
@@ -62,7 +62,7 @@ public sealed class RuleLoomBuilder
     /// Keeps the catalog in <paramref name="store"/> (e.g. an <see cref="InMemoryCatalogStore"/>, which must be one
     /// instance to keep its contents).
     /// </summary>
-    public RuleLoomBuilder UseStore(ICatalogStore store)
+    public RuleLoomBuilder UseCatalogStore(ICatalogStore store)
     {
         ArgumentNullException.ThrowIfNull(store);
         Services.Replace(ServiceDescriptor.Singleton(store));

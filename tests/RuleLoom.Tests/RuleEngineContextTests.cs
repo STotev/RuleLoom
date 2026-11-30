@@ -78,7 +78,7 @@ public class RuleEngineContextTests
             new ActionDefinition
             {
                 Action = "record",
-                Schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "@customer.RenewsAt" }
+                Schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "@customer.RenewsAt" }
             });
 
         var result = await engine.ExecuteAsync("OrderPlaced", Order, [rule], TestContext.Current.CancellationToken);

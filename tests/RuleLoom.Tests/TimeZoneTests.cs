@@ -80,7 +80,7 @@ public class TimeZoneTests
         var action = new ActionDefinition
         {
             Action = "log",
-            Schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
+            Schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
         };
 
         var result = await engine.ExecuteAsync("Event", new { DueAt = "2026-07-01T09:00" }, [Rule(Op("eq", Value(1), Value(1)), action)],
@@ -96,7 +96,7 @@ public class TimeZoneTests
         var action = new ActionDefinition
         {
             Action = "log",
-            Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
+            Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
         };
 
         var result = await engine.ExecuteAsync("Event", new { DueAt = "2026-03-29T03:30" }, [Rule(Op("eq", Value(1), Value(1)), action)],

@@ -19,7 +19,7 @@ public class CalendarDayScheduleTests
     public async Task Schedule_DaysAreCalendarDaysInTheTimeZone_OtherUnitsElapsedTime(
         string reference, ScheduleMode mode, int amount, ScheduleUnit unit, string expected)
     {
-        var schedule = new ScheduleMetadata { Mode = mode, Amount = amount, Unit = unit, ReferencePath = "DueAt" };
+        var schedule = new ActionSchedule { Mode = mode, Amount = amount, Unit = unit, ReferencePath = "DueAt" };
 
         Assert.Equal(DateTimeOffset.Parse(expected), await ScheduleAsync(schedule, new { DueAt = reference }));
     }
@@ -27,7 +27,7 @@ public class CalendarDayScheduleTests
     [Fact]
     public async Task Schedule_FromADateOnly_StartsAtItsMidnightInTheTimeZone()
     {
-        var schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "DueOn" };
+        var schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "DueOn" };
 
         Assert.Equal(new DateTimeOffset(2026, 3, 27, 22, 0, 0, TimeSpan.Zero), await ScheduleAsync(schedule, new { DueOn = new DateOnly(2026, 3, 29) }));
     }
@@ -35,7 +35,7 @@ public class CalendarDayScheduleTests
     [Fact]
     public async Task Schedule_FromNow_InCalendarDays()
     {
-        var schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Days };
+        var schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Days };
 
         // Now is 09:00 on 24 October (+03:00); a day later is 09:00 on 25 October (+02:00).
         Assert.Equal(new DateTimeOffset(2026, 10, 25, 7, 0, 0, TimeSpan.Zero),
@@ -45,14 +45,14 @@ public class CalendarDayScheduleTests
     [Fact]
     public async Task Schedule_UtcCatalog_DaysAre24Hours()
     {
-        var schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Days, ReferencePath = "DueAt" };
+        var schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Days, ReferencePath = "DueAt" };
 
         Assert.Equal(new DateTimeOffset(2026, 3, 30, 9, 0, 0, TimeSpan.Zero),
             await ScheduleAsync(schedule, new { DueAt = "2026-03-28T09:00" }, timeZone: null));
     }
 
     // Now is before every due time here, so the actions are scheduled rather than run.
-    private static async Task<DateTimeOffset> ScheduleAsync(ScheduleMetadata schedule, object state, string? timeZone = "Europe/Sofia",
+    private static async Task<DateTimeOffset> ScheduleAsync(ActionSchedule schedule, object state, string? timeZone = "Europe/Sofia",
         DateTimeOffset? now = null)
     {
         var catalog = new TestCatalog().Action("remind", new NoOpAction());

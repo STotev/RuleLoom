@@ -135,8 +135,8 @@ public class RuleEngineResultTests
     [Fact]
     public async Task ExecuteAsync_ScheduledActions_ListsEveryScheduledActionAsAReference()
     {
-        var delayed = Action("ok", schedule: new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours });
-        var advanced = Action("ok", schedule: new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Days });
+        var delayed = Action("ok", schedule: new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours });
+        var advanced = Action("ok", schedule: new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Days });
         RuleDefinition[] rules =
         [
             Rule("First", Always, priority: 2, id: "r1", actions: [Action("ok"), delayed]),
@@ -257,7 +257,7 @@ public class RuleEngineResultTests
             Actions = [.. actions ?? [Action("ok")]]
         };
 
-    private static ActionDefinition Action(string type, ConditionNode? condition = null, ScheduleMetadata? schedule = null) =>
+    private static ActionDefinition Action(string type, ConditionNode? condition = null, ActionSchedule? schedule = null) =>
         new() { Action = type, Condition = condition, Schedule = schedule };
 
     /// <summary>Counts executions and returns <paramref name="result"/> (default: success), or null when <paramref name="returnsNull"/>.</summary>

@@ -19,7 +19,7 @@ public class CatalogStoreTests
             TestContext.Current.CancellationToken);
         var services = new ServiceCollection()
             .AddSingleton<Accounts>()
-            .AddRuleLoom(r => r.AddCatalog(c => c.AddEvent<TransferMadeSchema>().AddContextProvider<AccountProvider>("account")).UseStore(store));
+            .AddRuleLoom(r => r.AddCatalog(c => c.AddEvent<TransferMadeSchema>().AddContextProvider<AccountProvider>("account")).UseCatalogStore(store));
 
         await using var provider = await StartAsync(services);
         using var scope = provider.CreateScope();
@@ -35,7 +35,7 @@ public class CatalogStoreTests
     {
         var services = new ServiceCollection()
             .AddSingleton<SavedDocuments>()
-            .AddRuleLoom(r => r.AddCatalog(c => c.AddAction<AuditAction>()).UseStore<RecordingStore>());
+            .AddRuleLoom(r => r.AddCatalog(c => c.AddAction<AuditAction>()).UseCatalogStore<RecordingStore>());
 
         Assert.Equal(ServiceLifetime.Scoped, Assert.Single(services, d => d.ServiceType == typeof(ICatalogStore)).Lifetime);
 

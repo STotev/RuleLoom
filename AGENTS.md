@@ -78,7 +78,7 @@ Evolve the existing code rather than rewriting it; don't refactor unrelated code
 | `RuleLoom.Abstractions` | `src/RuleLoom.Abstractions` | Contracts and models: what the engine runs (operators, actions, context providers), the `Catalog` and its registrations, action descriptors, the factory contracts. **No dependencies outside `RuleLoom.Schemas` and .NET** |
 | `RuleLoom` | `src/RuleLoom` | Default implementation: `CatalogBuilder`, engine, evaluator, operators, actions, direct factories, scheduling, validation, telemetry and logging (depends on `Microsoft.Extensions.Logging.Abstractions`) |
 | `RuleLoom.Schemas` | `src/RuleLoom.Schemas` | Descriptions: event schemas (`EventSchema<T>` classes), context schemas (`ContextSchema<T>`) and action parameters (`ParametersSchema<T>`), generated with System.Text.Json's `JsonSchemaExporter`, written/read as JSON Schema 2020-12 (`x-ruleloom-*`); the catalog document and store (`CatalogDocument`, `ICatalogStore` + `InMemoryCatalogStore`). **No dependencies at all** (not even Abstractions); producers and store packages use it without the engine; `RuleLoom.Abstractions` and `RuleLoom` reference it |
-| `RuleLoom.Extensions.DependencyInjection` | `src/RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(r => r.AddCatalog(...).UseStore<T>())`: the catalog (built at startup), engine, validator and factories |
+| `RuleLoom.Extensions.DependencyInjection` | `src/RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(r => r.AddCatalog(...).UseCatalogStore<T>())`: the catalog (built at startup), engine, validator and factories |
 | `RuleLoom.AspNetCore` | `src/RuleLoom.AspNetCore` | `app.MapRuleLoom(prefix)`: `GET {prefix}/catalog` and `POST {prefix}/validate` for authoring UIs; returns the route group; no storage |
 | `RuleLoom.Tests` | `tests/RuleLoom.Tests` | xUnit unit tests |
 | `RuleLoom.Tests.Integration` | `tests/RuleLoom.Tests.Integration` | xUnit end-to-end tests |
@@ -188,7 +188,7 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   name minus an `Action` suffix in kebab-case; `AddAction<T>(name)` overrides it. Built-in action: `console-log`
   (`ConsoleLogAction`, for development; not added by default).
 - **DI** (`AddRuleLoom`): one shared `CatalogBuilder` per service collection (`AddCatalog(c => ...)`, callable
-  repeatedly); `UseStore<T>()` (Scoped) / `UseStore(instance)`. The catalog is built at startup by a hosted service (or
+  repeatedly); `UseCatalogStore<T>()` (Scoped) / `UseCatalogStore(instance)`. The catalog is built at startup by a hosted service (or
   `serviceProvider.StartRuleLoomAsync()` without a host) into an internal holder; `Catalog`, `IActionFactory` /
   `IContextProviderFactory` (`ActivatorUtilities.GetServiceOrCreateInstance`: registered services as registered, others
   created with scope dependencies and not disposed by the scope), `RuleEngine` and `RuleValidator` are Scoped;
@@ -218,7 +218,7 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   checked. When the event's subject has a loader with a schema, current-state paths read when a scheduled action is due
   (the rule's condition if it schedules anything, the scheduled action's condition and parameters; not reference
   paths) must be fields of the loaded subject too (`SubjectPathCheck`; reported only when the event has the field). Every problem comes with a JSONPath location.
-- **Scheduling** (`ScheduleMetadata`): `Immediate` (default) / `Delay` (+offset) / `Advance` (−offset),
+- **Scheduling** (`ActionSchedule`): `Immediate` (default) / `Delay` (+offset) / `Advance` (−offset),
   in Seconds/Minutes/Hours (elapsed time) or Days (calendar days in the catalog's time zone, keeping the wall-clock
   time; `TemporalRules.AddDays`, lenient: skipped → forward, repeated → earlier), from `ReferencePath` (a date: the start
   of its day in the zone) or the injected `TimeProvider`'s UTC now; `ScheduledFor` is UTC.

@@ -131,7 +131,7 @@ internal sealed class SubjectPathCheck(IReadOnlyList<FieldDefinition> subjectFie
         (_inActions, _readWhenDue) = (true, IsScheduled(action));
 
     // The schedule's reference path, visited after this, is read when the action is scheduled.
-    public override void Schedule(ScheduleMetadata schedule, string location, ValidationProblems problems) => _readWhenDue = false;
+    public override void Schedule(ActionSchedule schedule, string location, ValidationProblems problems) => _readWhenDue = false;
 
     public override void Path(PathNode path, ValidationProblems problems)
     {

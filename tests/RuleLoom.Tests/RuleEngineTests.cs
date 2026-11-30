@@ -252,7 +252,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 2,
@@ -296,7 +296,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Advance,
                         Amount = 2,
@@ -338,7 +338,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "ok",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Immediate,
                         Amount = 3,
@@ -378,7 +378,7 @@ public class RuleEngineTests
                 {
                     Action = "scheduled",
                     Condition = ActionCondition,
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 1,
@@ -418,7 +418,7 @@ public class RuleEngineTests
                 new ActionDefinition
                 {
                     Action = "scheduled",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 1,

@@ -131,7 +131,7 @@ internal sealed class ActionCheck(Catalog catalog) : RuleCheck
             problems.Error($"{location}.action", $"No action is registered under the name '{action.Action}'.");
     }
 
-    public override void Schedule(ScheduleMetadata schedule, string location, ValidationProblems problems)
+    public override void Schedule(ActionSchedule schedule, string location, ValidationProblems problems)
     {
         if (schedule.Mode == ScheduleMode.Immediate)
             return;

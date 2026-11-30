@@ -3,7 +3,7 @@ namespace RuleLoom.Abstractions.Scheduling;
 /// <summary>
 /// Defines scheduling metadata for an action.
 /// </summary>
-public sealed record ScheduleMetadata
+public sealed record ActionSchedule
 {
     /// <summary>
     /// Scheduling mode. Defaults to immediate execution.

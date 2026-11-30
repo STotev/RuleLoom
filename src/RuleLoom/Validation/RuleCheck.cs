@@ -51,7 +51,7 @@ internal abstract class RuleCheck
     }
 
     /// <summary>An action's schedule; <c>location</c> is the action's, the schedule is at <c>{location}.schedule</c>.</summary>
-    public virtual void Schedule(ScheduleMetadata schedule, string location, ValidationProblems problems)
+    public virtual void Schedule(ActionSchedule schedule, string location, ValidationProblems problems)
     {
     }
 }

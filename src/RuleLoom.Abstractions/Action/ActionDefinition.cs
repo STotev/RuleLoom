@@ -38,7 +38,7 @@ public class ActionDefinition
     /// Optional scheduling metadata for this action.
     /// If null, the action executes immediately.
     /// </summary>
-    public ScheduleMetadata? Schedule { get; init; }
+    public ActionSchedule? Schedule { get; init; }
 
     /// <summary>
     /// Gets a parameter converted to <typeparamref name="T"/> with the shared conversion rules
