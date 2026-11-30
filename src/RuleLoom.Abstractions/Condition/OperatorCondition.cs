@@ -4,7 +4,7 @@ namespace RuleLoom.Abstractions.Condition;
 /// Represents a condition that uses an operator to evaluate one or more operands.
 /// Operators can be nested to create complex condition trees.
 /// </summary>
-public class OperatorCondition : ConditionNode
+public sealed class OperatorCondition : ConditionNode
 {
     /// <summary>
     /// The name of the operator to use (e.g., "eq", "and", "changed").

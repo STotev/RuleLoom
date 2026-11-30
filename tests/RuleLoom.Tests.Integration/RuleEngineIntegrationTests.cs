@@ -595,7 +595,8 @@ public class RuleEngineIntegrationTests
         """;
 
         var reminder = new ReminderAction();
-        var catalog = new CatalogBuilder().RemoveBuiltInOperators().AddOperator<EqualsOperator>().AddAction<ReminderAction>().Build();
+        var catalog = new CatalogBuilder().RemoveBuiltInOperators().AddOperator(BuiltInOperators.Create().Single(o => o.Name == "eq"))
+            .AddAction<ReminderAction>().Build();
         var engine = new RuleEngine(catalog, new DirectActionFactory([reminder]));
 
         // Act

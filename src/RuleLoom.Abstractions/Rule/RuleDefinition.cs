@@ -7,7 +7,7 @@ namespace RuleLoom.Abstractions.Rule;
 /// Represents a business rule that can be evaluated and executed.
 /// Rules are triggered by events and execute actions when their conditions are met.
 /// </summary>
-public class RuleDefinition
+public sealed class RuleDefinition
 {
     /// <summary>
     /// Identifier of this rule, stable across loads (e.g. its key in your rule store). Used to identify the rule in

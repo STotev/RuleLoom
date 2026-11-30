@@ -10,7 +10,7 @@ namespace RuleLoom.Abstractions.Action;
 /// <summary>
 /// Represents an action to execute when a rule condition is met.
 /// </summary>
-public class ActionDefinition
+public sealed class ActionDefinition
 {
     /// <summary>
     /// The name of the action to execute (e.g., "console-log", "send-email"), as registered with the action factory.

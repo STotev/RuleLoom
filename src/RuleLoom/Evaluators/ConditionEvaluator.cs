@@ -6,7 +6,7 @@ namespace RuleLoom.Evaluators;
 /// <summary>
 /// Evaluates conditions with the operators of a <see cref="Catalog"/>.
 /// </summary>
-public class ConditionEvaluator(Catalog catalog) : IConditionEvaluator
+public sealed class ConditionEvaluator(Catalog catalog) : IConditionEvaluator
 {
     private readonly Catalog _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
 
