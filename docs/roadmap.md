@@ -309,6 +309,13 @@ Fluent rule builder API (scheduled for **0.6**; post-1.0 typed rule consumers bu
 (`contains` `startsWith` `endsWith` `matches`), collection (`any` `all` `count`), date. DI moved to #5.
 Detail: old roadmap Phase 2.
 
+With those operators, consider **typed operands**: a base class for "value op argument" operators that declares
+operand types, e.g. `ValueOperator<string, string>`, so that conversion (`ValueConverter` with the catalog's `TemporalRules`; `false` on null or a failed conversion), `ValidateOperands`
+(field types that can't convert) and operand types in `CatalogOperator` (UIs filter operators by field type) are derived
+from the signature. `IConditionOperator` stays the low-level contract (`and` `or` `not` `changed`, and the comparisons,
+whose cross-type `ValueComparer` semantics don't fit one signature). Only worth it with several users; decide in that
+batch's spec.
+
 A **test-helpers package** for consumers (builders for `OperatorContext`, rules and fake actions) — raised when
 reviewing #34; reconsider once plugin authors exist. Source: [OperatorContext spec](specs/2026-10-05-operator-context-design.md) Q3.
 
