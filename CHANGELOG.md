@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file. It is generated
 [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/) — do not edit it by hand.
 
+## [0.9.0](https://github.com/STotev/RuleLoom/compare/v0.8.1...v0.9.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* catalog document format version and scope snapshots in the catalog store ([#184](https://github.com/STotev/RuleLoom/issues/184))
+* tenant on RuleEvent and in scheduled-action keys ([#183](https://github.com/STotev/RuleLoom/issues/183))
+* scope, so several services' events can share one engine ([#182](https://github.com/STotev/RuleLoom/issues/182))
+* changed is false when an event has no previous state ([#181](https://github.com/STotev/RuleLoom/issues/181))
+* path roots as registered variables; [ and ] reserved in paths ([#179](https://github.com/STotev/RuleLoom/issues/179))
+
+### Features
+
+* catalog document format version and scope snapshots in the catalog store ([#184](https://github.com/STotev/RuleLoom/issues/184)) ([14e52b6](https://github.com/STotev/RuleLoom/commit/14e52b6bf02488835c75862d904d888c13c542fe))
+* path roots as registered variables; [ and ] reserved in paths ([#179](https://github.com/STotev/RuleLoom/issues/179)) ([6033cf9](https://github.com/STotev/RuleLoom/commit/6033cf9f4219f306c0b608c929d2c503efaea24b))
+* scope, so several services' events can share one engine ([#182](https://github.com/STotev/RuleLoom/issues/182)) ([8378c98](https://github.com/STotev/RuleLoom/commit/8378c9805ba2068fc03de55bafe2a97a179a17cc))
+* tenant on RuleEvent and in scheduled-action keys ([#183](https://github.com/STotev/RuleLoom/issues/183)) ([86a6e4d](https://github.com/STotev/RuleLoom/commit/86a6e4dd2011fd726f2740cabc6366ead33c16cf))
+
+
+### Bug Fixes
+
+* changed is false when an event has no previous state ([#181](https://github.com/STotev/RuleLoom/issues/181)) ([fa183e5](https://github.com/STotev/RuleLoom/commit/fa183e5fb96c3227aba0ba68cf338ffa23e77eb8))
+
 ## [0.8.1](https://github.com/STotev/RuleLoom/compare/v0.8.0...v0.8.1) (2026-11-28)
 
 
