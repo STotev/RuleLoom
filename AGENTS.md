@@ -51,13 +51,32 @@ pass project paths with `--project`, and use xunit's `--filter-class` / `--filte
 `Directory.Packages.props` (central package management); shared test settings in `tests/Directory.Build.props`.
 Pass `TestContext.Current.CancellationToken` to methods that accept a token (analyzer xUnit1051).
 
-CI (`.github/workflows/ci.yml`) runs restore, a Release build and tests (with TRX reports and Cobertura coverage
-uploaded as artifacts) on every PR to `main`.
+CI (`.github/workflows/ci.yml`) runs restore, a Release build, tests (with TRX reports and Cobertura coverage
+uploaded as artifacts) and a pack with package validation on every PR to `main`.
+
+### Public API
+
+Two guards keep the public API from changing unnoticed (spec `2026-12-22-public-api-guardrails-design.md`):
+
+- **`PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`** in each `src/` project list its public API
+  (`Microsoft.CodeAnalysis.PublicApiAnalyzers`): *Shipped* is the last release's, *Unshipped* what changed since. The
+  build fails on public API that isn't listed (RS0016) and listed API that's gone (RS0017). Add new members to
+  *Unshipped* (the IDE's code fix, or copy the symbol from the error); to remove a shipped member, add its line to
+  *Unshipped* prefixed with `*REMOVED*`. Only list what should be public: otherwise make it `internal`.
+- **Package validation** compares each package with the released `PackageValidationBaselineVersion`
+  (`src/Directory.Build.props`) on `dotnet pack`. An intended break goes in the project's
+  `CompatibilitySuppressions.xml`, under a comment with its issue and reason, and in `docs/guides/upgrading.md`.
+  `dotnet pack -p:ApiCompatGenerateSuppressionFile=true` writes the entries; add the comment by hand and check that
+  it kept the existing ones.
+
+After a release is on NuGet, a `chore:` PR moves *Unshipped* into *Shipped*, sets the baseline to that version and
+deletes the `CompatibilitySuppressions.xml` files.
 
 ### Before finishing a change
 
 - Solution builds with no new warnings and all tests pass.
 - Behavior changes have tests.
+- Public API changes are declared (see *Public API*).
 - No dead code, unused abstractions, or speculative extension points.
 - Naming and structure match the surrounding code.
 

@@ -50,7 +50,8 @@ dotnet test --coverage --coverage-output-format cobertura --results-directory ./
 2. **Fork and create a branch** — `feat/my-feature`, `fix/my-bug`, `docs/update-readme`
 3. **Make your changes** — keep them focused; one logical change per PR
 4. **Write or update tests** for any behavior change
-5. **Open a pull request** targeting `main`, fill in the template, and link the related issue
+5. **Declare public API changes** — the build fails on public API missing from `PublicAPI.Unshipped.txt`; see *Public API* in [AGENTS.md](AGENTS.md#public-api)
+6. **Open a pull request** targeting `main`, fill in the template, and link the related issue
 
 ### Commit messages
 
