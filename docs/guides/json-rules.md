@@ -328,23 +328,27 @@ public void ValidateOperands(OperandValidationContext context)
 
 ## The Event Envelope
 
-Besides its state, an event can carry what the app knows about it: an id, its subject, its source, when it happened
-and app-defined metadata (e.g. a tenant id). Run rules on a `RuleEvent` to pass them:
+Besides its state, an event can carry what the app knows about it: the service it belongs to
+(its scope), the customer organisation it belongs to (its tenant), an id, its subject, its source, when it happened and
+app-defined metadata. Run rules on a `RuleEvent` to pass them:
 
 ```csharp
 var placed = new RuleEvent("OrderPlaced", order)
 {
+    Scope = "orders",
+    Tenant = "acme-shop",
     EventId = message.Id,
     Subject = "order-1001",
     OccurredAt = message.Timestamp,
-    Metadata = new Dictionary<string, object?> { ["tenantId"] = "acme-shop", ["region"] = "EU" }
+    Metadata = new Dictionary<string, object?> { ["region"] = "EU" }
 };
 
 var result = await engine.ExecuteAsync(placed, rules);
 ```
 
 Rules read the envelope with `$event.` paths: `$event.EventType`, `$event.Scope`, `$event.Tenant`, `$event.EventId`, `$event.Subject`, `$event.Source`,
-`$event.OccurredAt` (e.g. as a schedule's `referencePath`) and `$event.Metadata.<key>` (keys ignore case). Actions and
+`$event.OccurredAt` (e.g. as a schedule's `referencePath`) and `$event.Metadata.<key>` (keys ignore case). A rule never says which
+tenant it's for: load the event's tenant's rules and pass those. Actions and
 operators get it from `context.Event`, and context providers from `request.Event`. The envelope has no previous state,
 so `$previous.$event…` is invalid and `changed` can't be used on it. `RuleValidator` checks the envelope's fields; it
 can't check metadata keys, which the app defines.
@@ -573,8 +577,8 @@ unambiguous.
 An action with a `schedule` isn't run by the engine: it comes back with status `Scheduled` and a `ScheduledFor` time
 (UTC; a `referencePath` without an offset is read in the catalog's [time zone](#time-zones)), and `result.ScheduledActions` lists it so your scheduler can dispatch it: a `ScheduledAction` is a reference, not a copy
 (`RuleId`, `ActionIndex`, `ActionName`, `ScheduledFor`), so the rule's current version runs when it's due. Its `Key`,
-`{ruleId}:{actionIndex}:{subject}`, identifies the pending action: use it as the job's id so the same event delivered
-again replaces the job instead of adding one (prefix it, e.g. with a tenant, when rule ids repeat). The subject is the
+`{ruleId}:{actionIndex}:{subject}` (starting with `{tenant}:` when the event has one), identifies the pending action: use it as the job's id so the same event delivered
+again replaces the job instead of adding one. The subject is the
 identity the event's schema declares (`Subject(o => o.Number)`), or else the event's `RuleEvent.Subject`; without one
 the key is `null`. `ToJson()` and `ScheduledAction.Parse(json)` store it, e.g. in a persistent job store.
 

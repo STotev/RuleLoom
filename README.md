@@ -121,18 +121,20 @@ Add your own by implementing `IConditionOperator`; see the [quick start](docs/gu
 - [JSON rule format](docs/guides/json-rules.md): the format, paths, rules on JSON state, comparison rules, scheduling
 - [Schemas and contexts](docs/guides/schemas-and-contexts.md): describing events, contexts and actions in a catalog,
   validating rules against it, and the catalog document for authoring UIs
+- [Dispatching scheduled actions](docs/guides/dispatching-scheduled-actions.md): running them later with Quartz.NET or Hangfire
+- [Observability](docs/guides/observability.md): OpenTelemetry traces and metrics, and logs
 - [Upgrading](docs/guides/upgrading.md): breaking changes by version, with before/after examples
 - Samples: a [console sample](samples/RuleLoom.Samples.Console/) and a
-  [ASP.NET Core sample](samples/RuleLoom.Samples.AspNetCore/) (a web shop with a demo page: rules as JSON files, scheduled emails on Quartz.NET)
+  [ASP.NET Core sample](samples/RuleLoom.Samples.AspNetCore/) (two web shops with a demo page: rules as JSON files per shop, scheduled emails on Quartz.NET)
 - [Vision](docs/vision.md) and [roadmap](docs/roadmap.md): where RuleLoom is going and why
 - [Changelog](CHANGELOG.md)
 
 ## Status
 
 RuleLoom is **pre-1.0**: the API is settling, and minor versions can contain breaking changes, each listed in the
-[upgrading guide](docs/guides/upgrading.md). 0.6 adds event schemas, contexts and the catalog. Next on the
-[roadmap](docs/roadmap.md): action parameters, hosting packages and an event envelope (0.7), and support for running
-scheduled actions later (0.8).
+[upgrading guide](docs/guides/upgrading.md). 0.9 makes the breaking changes planned before 1.0, and
+adds scopes (several services' events on one engine) and tenants. Next on the [roadmap](docs/roadmap.md): publishing event
+schemas between services, a PostgreSQL catalog store and a state snapshotter (0.10).
 
 ## Contributing
 

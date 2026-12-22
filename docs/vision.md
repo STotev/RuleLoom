@@ -71,7 +71,7 @@ For schemas the reference is Swagger / Swashbuckle: schemas generated at runtime
 | **Catalog and REST API** | Core gets a transport-free **catalog** (event schemas, operators with operand counts, actions with parameters, validate a rule) and DTOs. An optional ASP.NET Core package maps it: `app.MapRuleLoom("/ruleloom")` → `GET schemas`, `GET operators`, `GET actions`, `POST rules/validate`, `POST schemas` (registration), returning the route group so the consumer adds auth and versioning. **No rule CRUD** | The authoring UI needs discovery and validation; rule storage is the consumer's, so the UI saves through the consumer's API, which calls RuleLoom to validate |
 | **State snapshotter** | Starts as a small **explicit API** that captures previous and current state (as JSON, optionally through the schema DTO mapping). EF Core change-tracking integration is a later optional package if there's demand | Explicit capture works anywhere; JSON snapshots need no classes on the receiving side |
 | **Execution history** | Near term (0.8): **OpenTelemetry** traces and metrics plus `ILogger` logging ([spec](specs/2026-10-29-observability-design.md)); an observer hook to record results is deferred to the **operations dashboard** and an execution store with optional implementations, Hangfire-style | Consumers already get `RuleEngineResult` to record history; only RuleLoom can measure actions and context loads. Decided 2026-10-29, replacing the earlier "observer hook or OpenTelemetry" |
-| **Event envelope** | A `RuleEvent` contract in Abstractions: `EventType`, `Current`, `Previous`, plus optional `EventId`, `Subject`, `Source`, `OccurredAt` and consumer-defined `Metadata` (e.g. a tenant ID). `ExecuteAsync(RuleEvent, rules)` is added beside the existing overloads; actions read it from `EvaluationContext.Event`, and rules reach it with `$event.` paths (`$event.Metadata.region`, `$event.OccurredAt`). The library defines the contract and its JSON shape, never the transport; deduplication by `EventId` stays with the consumer or transport. Planned for 0.8, beside scheduling (moved from 0.7 on 2026-10-26: in one application, actions reach tenant data through DI, and `EventId`/`Subject` mainly serve deduplication and scheduled-action keys) | Decided after the ASP.NET Core spike (#70, findings in its [spec](specs/2026-10-14-aspnetcore-sample-design.md#findings)): tenant and entity ID had no place in the library, actions couldn't see them, and duplicate events re-ran actions without an ID to deduplicate on. `Subject` also gives scheduled-action keys their entity part |
+| **Event envelope** | A `RuleEvent` contract in Abstractions: `EventType`, `Current`, `Previous`, plus optional `EventId`, `Subject`, `Source`, `OccurredAt` and consumer-defined `Metadata` (0.9 added `Scope` and `Tenant`). `ExecuteAsync(RuleEvent, rules)` is added beside the existing overloads; actions read it from `EvaluationContext.Event`, and rules reach it with `$event.` paths (`$event.Metadata.region`, `$event.OccurredAt`). The library defines the contract and its JSON shape, never the transport; deduplication by `EventId` stays with the consumer or transport. Planned for 0.8, beside scheduling (moved from 0.7 on 2026-10-26: in one application, actions reach tenant data through DI, and `EventId`/`Subject` mainly serve deduplication and scheduled-action keys) | Decided after the ASP.NET Core spike (#70, findings in its [spec](specs/2026-10-14-aspnetcore-sample-design.md#findings)): tenant and entity ID had no place in the library, actions couldn't see them, and duplicate events re-ran actions without an ID to deduplicate on. `Subject` also gives scheduled-action keys their entity part |
 
 ## Under consideration
 
@@ -110,8 +110,8 @@ Raised 2026-10-08, after Quartz.NET's
 `AddQuartz(name, …)` builds a fully separate scheduler per name, resolved as keyed services. Not sure yet whether
 it's useful; kept here to evaluate.
 
-The RuleLoom equivalent would be **named configurations**, with tenancy still the consumer's (the library doesn't
-know what a tenant is; a name could equally be a region or a product line):
+The RuleLoom equivalent would be **named configurations**, separate from `RuleEvent.Tenant` (0.9; an opaque key that
+shares one catalog; a name here could equally be a region or a product line):
 
 ```csharp
 foreach (var tenant in tenants)
@@ -124,9 +124,8 @@ var engine = provider.GetRequiredKeyedService<RuleEngine>(tenantId);
   `RuleValidator` only offer what that tenant has), action implementations or settings (e.g. each tenant's SMTP),
   the catalog store, the `TimeProvider` or a default time zone (ties into the time semantics review), and later the
   execution history.
-- **Today's alternative** (Quartz's "group per tenant"): one shared engine, with the tenant ID in the event's
-  metadata (`RuleEvent.Metadata`). The ASP.NET Core spike worked this way without friction, so it showed no need
-  for named instances yet.
+- **Today's alternative** (Quartz's "group per tenant"): one shared engine, with the tenant on the event
+  (`RuleEvent.Tenant`, 0.9). The ASP.NET Core sample works this way, so nothing has shown a need for named instances yet.
 - **Costs:** `AddRuleLoom` keeps one shared registry per service collection today, so it would need keyed
   registrations; the catalog endpoints would need to know the instance (e.g. `MapRuleLoom("/{tenant}/ruleloom")`);
   adding instances at runtime (Quartz's `ISchedulerRuntime`) is a further step.
@@ -171,9 +170,9 @@ Raised 2026-10-18. One engine could serve several applications in an organisatio
 system, a set of microservices): each registers its own events, and users author rules only for the application they
 work in, with forms built from that application's schemas. Three needs are distinct:
 
-- **Tenancy**: *whose* rules (customer organisations). Stays the consumer's.
+- **Tenancy**: *whose* rules (customer organisations). On the event since 0.9 (`RuleEvent.Tenant`).
 - **Scope**: *which application or bounded context* raised the event, and which events, operators, actions and contexts
-  belong to it. Not modelled today; consumers would prefix event types (`orders.OrderPlaced`). Scope also separates two
+  belong to it. Built in 0.9 ([spec](specs/2026-11-29-scope-design.md)); before, consumers would prefix event types (`orders.OrderPlaced`). Scope also separates two
   bounded contexts that use the same event name, so users can tell them apart.
 - **Rule groups**: organising rules into sets that are enabled, disabled or ordered together.
 
