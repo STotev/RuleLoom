@@ -197,7 +197,7 @@ Everything breaking before 1.0, from the [road to 1.0](proposals/road-to-1.0.md)
 | [#174](https://github.com/STotev/RuleLoom/issues/174) | Catalog document format version and scope snapshots in the catalog store | AFK | #172 | [#184](https://github.com/STotev/RuleLoom/pull/184) | [scope-snapshots](specs/2026-11-29-scope-snapshots-design.md) |
 | [#175](https://github.com/STotev/RuleLoom/issues/175) | Public-API review before 1.0 | HITL | #171, #165, #172–#174 | [#185](https://github.com/STotev/RuleLoom/pull/185) | [public-api-review](specs/2026-11-30-public-api-review-design.md) |
 | [#176](https://github.com/STotev/RuleLoom/issues/176) | Public API tracking and package validation in CI | AFK | #175 | [#187](https://github.com/STotev/RuleLoom/pull/187) | [public-api-guardrails](specs/2026-12-22-public-api-guardrails-design.md) |
-| [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | [#PR177](https://github.com/STotev/RuleLoom/pull/PR177) | [docs-and-samples](specs/2026-12-22-0.9-docs-and-samples-design.md) |
+| [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | [#188](https://github.com/STotev/RuleLoom/pull/188) | [docs-and-samples](specs/2026-12-22-0.9-docs-and-samples-design.md) |
 
 ---
 
