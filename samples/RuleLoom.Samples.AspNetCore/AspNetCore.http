@@ -7,47 +7,56 @@
 
 @baseUrl = http://localhost:5080
 
+### The shop the requests are for (the tenant): tea-house or book-nook.
+@shop = {{baseUrl}}/shops/tea-house
+
 ### Ada (gold) places an order of 640.50 with 5 items: "VIP order" emails her, "Payment reminder" is scheduled 30 seconds
 ### before payment is due (in 60 seconds), "Big basket" and "Loyalty check" (her earlier orders) run too.
-POST {{baseUrl}}/orders
+POST {{shop}}/orders
 Content-Type: application/json
 
 { "customerEmail": "ada@example.com", "total": 640.50, "itemCount": 5 }
 
 ### Bob (bronze) places an order of 75.00: only "Payment reminder" matches.
-POST {{baseUrl}}/orders
+POST {{shop}}/orders
 Content-Type: application/json
 
 { "customerEmail": "bob@example.com", "total": 75.00 }
 
 ### Ada pays (SO-1001): "Order paid" emails her; her pending reminder will be skipped when it's due.
-POST {{baseUrl}}/orders/SO-1001/pay
+POST {{shop}}/orders/SO-1001/pay
 
 ### Ada's order ships: "Order shipped" emails her now and asks for a review 20 seconds later.
-POST {{baseUrl}}/orders/SO-1001/ship
+POST {{shop}}/orders/SO-1001/ship
 
 ### An order that comes in late: payment is due in 15 seconds, so its reminder was due 15 seconds ago, more than the
 ### 10-second grace period: skipped at once. With 25 seconds it's 5 seconds late, and sent at once.
-POST {{baseUrl}}/orders
+POST {{shop}}/orders
 Content-Type: application/json
 
 { "customerEmail": "bob@example.com", "total": 75.00, "paymentDueInSeconds": 15 }
 
+### The other shop: Ada's order there is SO-1001 too, runs Book Nook's rules, and its reminder has its own key.
+POST {{baseUrl}}/shops/book-nook/orders
+Content-Type: application/json
+
+{ "customerEmail": "ada@example.com", "total": 42.00 }
+
 ### The orders, the emails sent, what the rules did, and the rules as loaded (with the ones left out for mistakes).
-GET {{baseUrl}}/orders
+GET {{shop}}/orders
 
 ###
-GET {{baseUrl}}/demo/emails
+GET {{shop}}/demo/emails
 
 ###
-GET {{baseUrl}}/demo/activity
+GET {{shop}}/demo/activity
 
 ###
-GET {{baseUrl}}/demo/rules
+GET {{shop}}/demo/rules
 
 ### The catalog document: events and their contexts, context schemas, operators and actions (with their parameters),
-### as a rule-authoring UI reads them. Mapped by MapRuleLoom("/rules").
-GET {{baseUrl}}/rules/catalog
+### as a rule-authoring UI reads them; "?scope=" keeps one scope's events. Mapped by MapRuleLoom("/rules").
+GET {{baseUrl}}/rules/catalog?scope=orders
 
 ### Validate a rule before saving it (MapRuleLoom). Valid: "to" is a path into the customer context.
 POST {{baseUrl}}/rules/validate
@@ -56,6 +65,7 @@ Content-Type: application/json
 {
   "id": "welcome-gold",
   "name": "Welcome gold customers",
+  "scope": "orders",
   "eventType": "OrderPlaced",
   "condition": { "operator": "eq", "operands": [{ "path": "@customer.Tier" }, { "value": "gold" }] },
   "actions": [{ "action": "send-email", "parameters": { "to": { "$path": "@customer.Email" }, "subject": "Welcome back" } }]
@@ -68,6 +78,7 @@ Content-Type: application/json
 {
   "id": "order-total",
   "name": "Order total",
+  "scope": "orders",
   "eventType": "OrderPlaced",
   "condition": { "operator": "gte", "operands": [{ "path": "Total" }, { "value": 100 }] },
   "actions": [{ "action": "send-email", "parameters": { "cc": "sales@example.com", "subject": { "$path": "Total" } } }]
@@ -79,9 +90,9 @@ POST {{baseUrl}}/rules/validate
 Content-Type: application/json
 
 [
-  { "id": "big-basket", "name": "Big basket", "eventType": "OrderPlaced",
+  { "id": "big-basket", "name": "Big basket", "scope": "orders", "eventType": "OrderPlaced",
     "condition": { "operator": "gte", "operands": [{ "path": "ItemCount" }, { "value": 5 }] } },
-  { "id": "no-condition", "name": "No condition", "eventType": "OrderPlaced" },
-  { "id": "typo", "name": "Typo", "eventType": "OrderPlaced",
+  { "id": "no-condition", "name": "No condition", "scope": "orders", "eventType": "OrderPlaced" },
+  { "id": "typo", "name": "Typo", "scope": "orders", "eventType": "OrderPlaced",
     "condition": { "operator": "gte", "operands": [{ "path": "Totl" }, { "value": 5 }] } }
 ]

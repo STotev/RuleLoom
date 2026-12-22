@@ -2,6 +2,7 @@
   {
     "id": "silver-upgrade",
     "name": "Silver upgrade",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "condition": { "operator": "eq", "operands": [{ "path": "@customer.Teir" }, { "value": "bronze" }] },
     "actions": [
@@ -11,6 +12,7 @@
   {
     "id": "shipped-sms",
     "name": "Shipped SMS",
+    "scope": "orders",
     "eventType": "OrderUpdated",
     "condition": { "operator": "eq", "operands": [{ "path": "Status" }, { "value": "Shipped" }] },
     "actions": [
@@ -20,6 +22,7 @@
   {
     "id": "review-request",
     "name": "Review request",
+    "scope": "orders",
     "eventType": "OrderUpdated",
     "condition": { "operator": "eq", "operands": [{ "path": "Status" }, { "value": "Delivered" }] },
     "actions": [
@@ -29,6 +32,7 @@
   {
     "id": "gift-wrap",
     "name": "Gift wrap",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "actions": [
       { "action": "send-email", "parameters": { "to": { "$path": "Customer.Email" }, "subject": "Gift wrapping?" } }

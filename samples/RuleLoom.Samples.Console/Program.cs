@@ -14,7 +14,8 @@ using Spectre.Console;
     (8, "Overdue actions", Overdue.RunAsync),
     (9, "Dependency injection", DependencyInjection.RunAsync),
     (10, "The catalog", TheCatalog.RunAsync),
-    (11, "Observability", Observability.RunAsync)
+    (11, "Observability", Observability.RunAsync),
+    (12, "Scopes", Scopes.RunAsync)
 ];
 
 var choice = args.FirstOrDefault();

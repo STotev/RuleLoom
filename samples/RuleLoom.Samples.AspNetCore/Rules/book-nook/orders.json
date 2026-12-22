@@ -1,0 +1,26 @@
+[
+  {
+    "id": "free-bookmark",
+    "name": "Free bookmark",
+    "scope": "orders",
+    "eventType": "OrderPlaced",
+    "condition": { "operator": "gte", "operands": [{ "path": "Total" }, { "value": 30 }] },
+    "actions": [
+      { "action": "send-email", "parameters": { "to": { "$path": "Customer.Email" }, "subject": "We added a free bookmark to your order" } }
+    ]
+  },
+  {
+    "id": "payment-reminder",
+    "name": "Payment reminder",
+    "scope": "orders",
+    "eventType": "OrderPlaced",
+    "condition": { "operator": "eq", "operands": [{ "path": "Status" }, { "value": "AwaitingPayment" }] },
+    "actions": [
+      {
+        "action": "send-email",
+        "parameters": { "to": { "$path": "Customer.Email" }, "subject": "Your books are waiting: payment is due in 20 seconds" },
+        "schedule": { "mode": "Advance", "amount": 20, "unit": "Seconds", "referencePath": "PaymentDueAt" }
+      }
+    ]
+  }
+]

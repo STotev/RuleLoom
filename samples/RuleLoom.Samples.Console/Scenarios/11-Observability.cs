@@ -153,7 +153,7 @@ public static class Observability
 
         private void Record(Instrument instrument, double value, ReadOnlySpan<KeyValuePair<string, object?>> tags)
         {
-            var key = (instrument.Name, string.Join(", ", tags.ToArray().Select(t => $"{t.Key.Replace("ruleloom.", "")}={t.Value}")));
+            var key = (instrument.Name, string.Join(", ", tags.ToArray().Where(t => t.Value is not null).Select(t => $"{t.Key.Replace("ruleloom.", "")}={t.Value}")));
             lock (_values)
             {
                 var (count, sum, _) = _values.GetValueOrDefault(key);

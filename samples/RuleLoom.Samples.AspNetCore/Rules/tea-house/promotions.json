@@ -2,6 +2,7 @@
   {
     "id": "big-basket",
     "name": "Big basket",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "condition": { "operator": "gte", "operands": [{ "path": "ItemCount" }, { "value": 5 }] },
     "actions": [
@@ -11,6 +12,7 @@
   {
     "id": "loyalty-check",
     "name": "Loyalty check",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "condition": { "operator": "gte", "operands": [{ "path": "Total" }, { "value": 100 }] },
     "actions": [

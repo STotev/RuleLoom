@@ -16,7 +16,7 @@ public sealed class SendEmailAction(Outbox outbox, ILogger<SendEmailAction> logg
     public Task<ActionResult> ExecuteAsync(SendEmailParameters parameters, ActionDefinition action, EvaluationContext context,
         CancellationToken cancellationToken = default)
     {
-        outbox.Add(parameters.To, parameters.Subject);
+        outbox.Add(context.Event!.Tenant!, parameters.To, parameters.Subject);
         logger.LogInformation("Email to {To}: {Subject}", parameters.To, parameters.Subject);
 
         return Task.FromResult(ActionResult.Success($"Email sent to {parameters.To}."));
