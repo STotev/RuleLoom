@@ -4,7 +4,7 @@ using RuleLoom.Abstractions.Values;
 
 namespace RuleLoom.Operators;
 
-public class ChangedOperator : IConditionOperator
+internal sealed class ChangedOperator : IConditionOperator
 {
     public string Name => "changed";
     public string Label => "changed";

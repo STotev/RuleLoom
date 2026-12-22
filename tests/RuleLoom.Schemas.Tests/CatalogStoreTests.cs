@@ -22,10 +22,8 @@ public class CatalogStoreTests
         var store = new InMemoryCatalogStore();
         var ct = TestContext.Current.CancellationToken;
 
-        await store.SaveAsync(new CatalogDocument([Order], [Contexts.Account()], [new CatalogOperator("eq", null, null, 2, 2)],
-            [new CatalogAction("send-email", "Send email", null)]), ct);
-        await store.SaveAsync(new CatalogDocument([Line, EventSchemaDefinition.Parse(Order.ToJson())],
-            actions: [new CatalogAction("SEND-EMAIL", "Send an email", null)]), ct);
+        await store.SaveAsync(new CatalogDocument { Events = [Order], Contexts = [Contexts.Account()], Operators = [new CatalogOperator("eq", null, null, 2, 2)], Actions = [new CatalogAction("send-email", "Send email", null)] }, ct);
+        await store.SaveAsync(new CatalogDocument { Events = [Line, EventSchemaDefinition.Parse(Order.ToJson())], Actions = [new CatalogAction("SEND-EMAIL", "Send an email", null)] }, ct);
 
         var document = await store.LoadAsync(ct);
 
@@ -42,7 +40,7 @@ public class CatalogStoreTests
         var store = new InMemoryCatalogStore();
         var ct = TestContext.Current.CancellationToken;
 
-        await store.SaveAsync(new CatalogDocument(problems: [new CatalogProblem(CatalogEntryKind.Context, "account", "No provider.")]), ct);
+        await store.SaveAsync(new CatalogDocument { Problems = [new CatalogProblem(CatalogEntryKind.Context, "account", "No provider.")] }, ct);
 
         Assert.Empty((await store.LoadAsync(ct)).Problems);
     }

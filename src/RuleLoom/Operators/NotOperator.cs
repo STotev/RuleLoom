@@ -2,7 +2,7 @@ using RuleLoom.Abstractions.Condition;
 
 namespace RuleLoom.Operators;
 
-public class NotOperator : IConditionOperator
+internal sealed class NotOperator : IConditionOperator
 {
     public string Name => "not";
     public string Label => "not";

@@ -22,7 +22,7 @@ public class ScheduleCalculatorTests
     {
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var context = new EvaluationContext(new { });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = mode,
             Amount = amount,
@@ -56,7 +56,7 @@ public class ScheduleCalculatorTests
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var dueDate = new DateTime(2026, 4, 2, 10, 0, 0, DateTimeKind.Utc);
         var context = new EvaluationContext(new OrderWithDateTime { DueDate = dueDate });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Advance,
             Amount = 2,
@@ -76,7 +76,7 @@ public class ScheduleCalculatorTests
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var dueDate = new DateTimeOffset(2026, 4, 2, 10, 0, 0, TimeSpan.Zero);
         var context = new EvaluationContext(new OrderWithDateTimeOffset { DueDate = dueDate });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 90,
@@ -96,7 +96,7 @@ public class ScheduleCalculatorTests
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var dueDate = new DateTimeOffset(2026, 4, 2, 10, 0, 0, TimeSpan.Zero);
         var context = new EvaluationContext(new { Order = new OrderWithDateTimeOffset { DueDate = dueDate } });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Advance,
             Amount = 2,
@@ -115,7 +115,7 @@ public class ScheduleCalculatorTests
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var dueDate = utcNow.AddHours(2);
         var context = new EvaluationContext(new OrderWithDateTimeOffset { DueDate = dueDate });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Advance,
             Amount = 5,
@@ -132,7 +132,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ReferencePathMissing_ThrowsInvalidOperationException()
     {
         var context = new EvaluationContext(new { });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 1,
@@ -151,7 +151,7 @@ public class ScheduleCalculatorTests
     {
         var utcNow = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);
         var context = new EvaluationContext(new { DueDate = "2026-04-02T10:00:00Z" });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 30,
@@ -168,7 +168,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ReferencePathNonIsoString_ThrowsInvalidOperationException()
     {
         var context = new EvaluationContext(new { DueDate = "not-a-date" });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 1,
@@ -191,7 +191,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ReferencePathIsoString_UsesUtcInstant(string dueDate, int expectedHour)
     {
         var context = new EvaluationContext(new { DueDate = dueDate });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 1,
@@ -212,7 +212,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ReferencePathNonIsoString_IsRejected(string dueDate)
     {
         var context = new EvaluationContext(new { DueDate = dueDate });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 1,
@@ -228,7 +228,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ReferencePathUnsupportedType_ThrowsInvalidOperationException()
     {
         var context = new EvaluationContext(new { DueDate = 20260402 });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = 1,
@@ -246,7 +246,7 @@ public class ScheduleCalculatorTests
     public void Calculate_AmountNull_ThrowsInvalidOperationException()
     {
         var context = new EvaluationContext(new { });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Delay,
             Amount = null,
@@ -263,7 +263,7 @@ public class ScheduleCalculatorTests
     public void Calculate_ImmediateMode_ThrowsArgumentException()
     {
         var context = new EvaluationContext(new { });
-        var schedule = new ScheduleMetadata
+        var schedule = new ActionSchedule
         {
             Mode = ScheduleMode.Immediate,
             Amount = 1,

@@ -196,7 +196,7 @@ public class RuleEventTests
             Actions = [new ActionDefinition
             {
                 Action = "record",
-                Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours, ReferencePath = "$event.OccurredAt" }
+                Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 2, Unit = ScheduleUnit.Hours, ReferencePath = "$event.OccurredAt" }
             }]
         };
 

@@ -6,7 +6,7 @@ namespace RuleLoom.Operators;
 /// True if the first operand is greater than the second.
 /// Values that can't be ordered (nulls, mismatched types) evaluate to <c>false</c>.
 /// </summary>
-public sealed class GreaterThanOperator : IConditionOperator
+internal sealed class GreaterThanOperator : IConditionOperator
 {
     public string Name => "gt";
     public string Label => "greater than";

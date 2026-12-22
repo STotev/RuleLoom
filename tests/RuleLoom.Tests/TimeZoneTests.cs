@@ -80,7 +80,7 @@ public class TimeZoneTests
         var action = new ActionDefinition
         {
             Action = "log",
-            Schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
+            Schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
         };
 
         var result = await engine.ExecuteAsync("Event", new { DueAt = "2026-07-01T09:00" }, [Rule(Op("eq", Value(1), Value(1)), action)],
@@ -96,7 +96,7 @@ public class TimeZoneTests
         var action = new ActionDefinition
         {
             Action = "log",
-            Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
+            Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours, ReferencePath = "DueAt" }
         };
 
         var result = await engine.ExecuteAsync("Event", new { DueAt = "2026-03-29T03:30" }, [Rule(Op("eq", Value(1), Value(1)), action)],
@@ -114,7 +114,7 @@ public class TimeZoneTests
         var action = new ActionDefinition
         {
             Action = "remind",
-            Parameters = { ["sendAt"] = "2026-07-01T10:00", ["dueAt"] = RulePath.Parse("DueAt"), ["day"] = "2026-07-01T10:00" }
+            Parameters = new Dictionary<string, object?> { ["sendAt"] = "2026-07-01T10:00", ["dueAt"] = RulePath.Parse("DueAt"), ["day"] = "2026-07-01T10:00" }
         };
 
         var parameters = await action.GetParametersAsync<ReminderParameters>(context, TestContext.Current.CancellationToken);
@@ -128,8 +128,8 @@ public class TimeZoneTests
     public async Task GetParametersAsync_ATimeTheClocksSkip_NamesTheParameterOrItsPath()
     {
         var context = new TestCatalog().TimeZone("Europe/Sofia").Context(new { DueAt = "2026-03-29T03:30" }, null, "Event");
-        var literal = new ActionDefinition { Action = "remind", Parameters = { ["sendAt"] = "2026-03-29T03:15", ["dueAt"] = "2026-07-01T10:00" } };
-        var path = new ActionDefinition { Action = "remind", Parameters = { ["sendAt"] = "2026-07-01T10:00", ["dueAt"] = RulePath.Parse("DueAt") } };
+        var literal = new ActionDefinition { Action = "remind", Parameters = new Dictionary<string, object?> { ["sendAt"] = "2026-03-29T03:15", ["dueAt"] = "2026-07-01T10:00" } };
+        var path = new ActionDefinition { Action = "remind", Parameters = new Dictionary<string, object?> { ["sendAt"] = "2026-07-01T10:00", ["dueAt"] = RulePath.Parse("DueAt") } };
 
         var fromLiteral = await Assert.ThrowsAsync<InvalidTemporalValueException>(() =>
             literal.GetParametersAsync<ReminderParameters>(context, TestContext.Current.CancellationToken).AsTask());
@@ -144,7 +144,7 @@ public class TimeZoneTests
     public async Task GetParameterAsync_ReadsWithTheTimeZone_GetParameterWithUtc()
     {
         var context = new TestCatalog().TimeZone("Europe/Sofia").Context(new { }, null, "Event");
-        var action = new ActionDefinition { Action = "remind", Parameters = { ["sendAt"] = "2026-07-01T10:00" } };
+        var action = new ActionDefinition { Action = "remind", Parameters = new Dictionary<string, object?> { ["sendAt"] = "2026-07-01T10:00" } };
 
         Assert.Equal(new DateTimeOffset(2026, 7, 1, 7, 0, 0, TimeSpan.Zero),
             await action.GetParameterAsync<DateTimeOffset>("sendAt", context, TestContext.Current.CancellationToken));

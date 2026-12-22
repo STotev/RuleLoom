@@ -220,7 +220,7 @@ public class RuleJsonValidationTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("""{ "id": "r", "name": "R", "condition": {} }"""));
 
-        var ex = await Assert.ThrowsAsync<RuleParseException>(() => RuleJsonParser.ParseAsync(stream));
+        var ex = await Assert.ThrowsAsync<RuleParseException>(() => RuleJsonParser.ParseAsync(stream, TestContext.Current.CancellationToken));
 
         Assert.Equal("$.eventType", ex.Path);
     }

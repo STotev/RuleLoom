@@ -223,7 +223,7 @@ public class RuleJsonParserTests
         var rule = RuleJsonParser.Parse(json);
 
         var action = Assert.Single(rule.Actions);
-        var schedule = Assert.IsType<ScheduleMetadata>(action.Schedule);
+        var schedule = Assert.IsType<ActionSchedule>(action.Schedule);
         Assert.Equal(ScheduleMode.Immediate, schedule.Mode);
         Assert.Null(schedule.Amount);
         Assert.Null(schedule.Unit);
@@ -257,7 +257,7 @@ public class RuleJsonParserTests
         var rule = RuleJsonParser.Parse(json);
 
         var action = Assert.Single(rule.Actions);
-        var schedule = Assert.IsType<ScheduleMetadata>(action.Schedule);
+        var schedule = Assert.IsType<ActionSchedule>(action.Schedule);
         Assert.Equal(ScheduleMode.Delay, schedule.Mode);
         Assert.Equal(24, schedule.Amount);
         Assert.Equal(ScheduleUnit.Hours, schedule.Unit);
@@ -292,7 +292,7 @@ public class RuleJsonParserTests
         var rule = RuleJsonParser.Parse(json);
 
         var action = Assert.Single(rule.Actions);
-        var schedule = Assert.IsType<ScheduleMetadata>(action.Schedule);
+        var schedule = Assert.IsType<ActionSchedule>(action.Schedule);
         Assert.Equal(ScheduleMode.Advance, schedule.Mode);
         Assert.Equal(2, schedule.Amount);
         Assert.Equal(ScheduleUnit.Hours, schedule.Unit);
@@ -326,7 +326,7 @@ public class RuleJsonParserTests
         var rule = RuleJsonParser.Parse(json);
 
         var action = Assert.Single(rule.Actions);
-        var schedule = Assert.IsType<ScheduleMetadata>(action.Schedule);
+        var schedule = Assert.IsType<ActionSchedule>(action.Schedule);
         Assert.Equal(ScheduleMode.Delay, schedule.Mode);
         Assert.Equal(30, schedule.Amount);
         Assert.Equal(ScheduleUnit.Minutes, schedule.Unit);

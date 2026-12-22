@@ -69,7 +69,7 @@ public sealed class SchemaCollection(JsonSerializerOptions? options = null)
         // One read-only copy for every schema, so they share the serializer's metadata.
         var shared = options is null ? null : SchemaGenerator.Freeze(options);
 
-        return new CatalogDocument(_events.Select(s => _scope is null ? s.Build(shared) : s.Build(shared).WithScope(_scope)));
+        return new CatalogDocument { Events = [.. _events.Select(s => _scope is null ? s.Build(shared) : s.Build(shared).WithScope(_scope))] };
     }
 
     /// <summary>

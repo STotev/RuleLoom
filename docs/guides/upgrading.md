@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `ICatalogStore` has `ReplaceScopeAsync`; optionally, scopes and tenants
+- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
 - [0.5 → 0.6](#05--06): the engine, validator and DI run on a catalog; paths starting with `@` or `#` are no longer property names
@@ -66,6 +66,26 @@ which replaces one scope's events with a producer's snapshot. A custom store imp
 `snapshot.ApplyTo(storedEvents, reassignOwner)` atomically: upsert `replacement.Events` (removed events are kept, marked
 `RemovedAt`), and return the replacement. The catalog document now starts with `"formatVersion": 1`; documents without
 it still read.
+
+### Public-API review
+
+Before 1.0 the public surface was reviewed ([#175](https://github.com/STotev/RuleLoom/issues/175)):
+
+| Before | After |
+|---|---|
+| `ScheduleMetadata` | `ActionSchedule` (the JSON is unchanged) |
+| `rules.UseStore<T>()` / `UseStore(store)` | `rules.UseCatalogStore<T>()` / `UseCatalogStore(store)` |
+| `Parameters = { ["to"] = … }` (a mutable `Dictionary`) | `Parameters = new Dictionary<string, object?> { ["to"] = … }` (an `IReadOnlyDictionary`) |
+| `rule.Actions.Add(…)`, `condition.Operands.Add(…)` | build the list first: `Actions = [a, b]` (they're `IReadOnlyList`) |
+| `new ActionDefinition { … }` without `Action` | `Action` is required |
+| `new CatalogDocument(events, contexts, …)` | `new CatalogDocument { Events = …, Contexts = … }` |
+| `new FieldDefinition(name, type, …)` | `new FieldDefinition { Name = …, Type = …, … }` |
+| `new EqualsOperator()` and the other built-in operator classes | `BuiltInOperators.Create().Single(o => o.Name == "eq")` |
+| `PathResolver` | `new EvaluationContext(value).Resolve(path)` |
+| deriving from `EvaluationContext`, `ConditionEvaluator`, `RuleDefinition`, `ActionDefinition` or the condition nodes | not possible (sealed) |
+| `ServiceProviderActionFactory`, `ServiceProviderContextProviderFactory` | registered by `AddRuleLoom`; implement `IActionFactory`/`IContextProviderFactory` for your own |
+
+`RuleJsonParser.ParseAsync(stream)` also accepts a `CancellationToken`.
 
 ### Messages about `$event`
 

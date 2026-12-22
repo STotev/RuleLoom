@@ -7,7 +7,7 @@ namespace RuleLoom.Scheduling;
 internal static class ScheduleCalculator
 {
     public static DateTimeOffset Calculate(
-        ScheduleMetadata schedule,
+        ActionSchedule schedule,
         EvaluationContext context,
         DateTimeOffset utcNow)
     {
@@ -36,7 +36,7 @@ internal static class ScheduleCalculator
     }
 
     private static DateTimeOffset ResolveReferenceTime(
-        ScheduleMetadata schedule,
+        ActionSchedule schedule,
         EvaluationContext context,
         DateTimeOffset utcNow)
     {
@@ -73,7 +73,7 @@ internal static class ScheduleCalculator
               "DateTimeOffset or ISO 8601 string is required.");
     }
 
-    private static (int Amount, ScheduleUnit Unit) Offset(ScheduleMetadata schedule)
+    private static (int Amount, ScheduleUnit Unit) Offset(ActionSchedule schedule)
     {
         var amount = schedule.Amount ?? throw new InvalidOperationException(
             $"Schedule.Amount is required for '{schedule.Mode}' mode.");

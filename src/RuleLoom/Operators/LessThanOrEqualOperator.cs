@@ -6,7 +6,7 @@ namespace RuleLoom.Operators;
 /// True if the first operand is less than or equal to the second.
 /// Values that can't be ordered (nulls, mismatched types) evaluate to <c>false</c>.
 /// </summary>
-public sealed class LessThanOrEqualOperator : IConditionOperator
+internal sealed class LessThanOrEqualOperator : IConditionOperator
 {
     public string Name => "lte";
     public string Label => "less than or equal to";

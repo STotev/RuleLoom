@@ -80,7 +80,7 @@ public class AddRuleLoomTests
                 new ActionDefinition
                 {
                     Action = "audit",
-                    Schedule = new ScheduleMetadata
+                    Schedule = new ActionSchedule
                     {
                         Mode = ScheduleMode.Delay,
                         Amount = 1,

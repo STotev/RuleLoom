@@ -118,7 +118,7 @@ public class ExecuteScheduledTests
     [InlineData("notify", ScheduleMode.Immediate)]   // no longer scheduled
     public async Task ExecuteScheduledAsync_RuleEditedSoTheActionIsGone_IsSkipped(string action, ScheduleMode mode)
     {
-        var edited = Rule(actions: [new ActionDefinition { Action = action, Schedule = new ScheduleMetadata { Mode = mode, Amount = 1, Unit = ScheduleUnit.Hours } }]);
+        var edited = Rule(actions: [new ActionDefinition { Action = action, Schedule = new ActionSchedule { Mode = mode, Amount = 1, Unit = ScheduleUnit.Hours } }]);
 
         var result = await Engine(new FakeContextProvider((object?)null))
             .ExecuteScheduledAsync(Reminder, Placed, [edited], TestContext.Current.CancellationToken);
@@ -153,7 +153,7 @@ public class ExecuteScheduledTests
     public async Task ExecuteScheduledAsync_LoaderNotRegistered_FailsTheAction()
     {
         // Possible only for an event schema from a catalog store: in code, the catalog's build fails.
-        var engine = new TestCatalog().Action("notify", _notify).Stored(new CatalogDocument([OrderPlaced])).Engine();
+        var engine = new TestCatalog().Action("notify", _notify).Stored(new CatalogDocument { Events = [OrderPlaced] }).Engine();
 
         var result = await engine.ExecuteScheduledAsync(Reminder, Placed, [Rule()], TestContext.Current.CancellationToken);
 
@@ -182,8 +182,8 @@ public class ExecuteScheduledTests
     {
         Action = "notify",
         Condition = condition,
-        Parameters = { ["to"] = to, ["subject"] = subject },
-        Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours }
+        Parameters = new Dictionary<string, object?> { ["to"] = to, ["subject"] = subject },
+        Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 1, Unit = ScheduleUnit.Hours }
     };
 
     public sealed record Order(string Number, string Status, string Email);

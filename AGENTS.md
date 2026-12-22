@@ -78,7 +78,7 @@ Evolve the existing code rather than rewriting it; don't refactor unrelated code
 | `RuleLoom.Abstractions` | `src/RuleLoom.Abstractions` | Contracts and models: what the engine runs (operators, actions, context providers), the `Catalog` and its registrations, action descriptors, the factory contracts. **No dependencies outside `RuleLoom.Schemas` and .NET** |
 | `RuleLoom` | `src/RuleLoom` | Default implementation: `CatalogBuilder`, engine, evaluator, operators, actions, direct factories, scheduling, validation, telemetry and logging (depends on `Microsoft.Extensions.Logging.Abstractions`) |
 | `RuleLoom.Schemas` | `src/RuleLoom.Schemas` | Descriptions: event schemas (`EventSchema<T>` classes), context schemas (`ContextSchema<T>`) and action parameters (`ParametersSchema<T>`), generated with System.Text.Json's `JsonSchemaExporter`, written/read as JSON Schema 2020-12 (`x-ruleloom-*`); the catalog document and store (`CatalogDocument`, `ICatalogStore` + `InMemoryCatalogStore`). **No dependencies at all** (not even Abstractions); producers and store packages use it without the engine; `RuleLoom.Abstractions` and `RuleLoom` reference it |
-| `RuleLoom.Extensions.DependencyInjection` | `src/RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(r => r.AddCatalog(...).UseStore<T>())`: the catalog (built at startup), engine, validator and factories |
+| `RuleLoom.Extensions.DependencyInjection` | `src/RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(r => r.AddCatalog(...).UseCatalogStore<T>())`: the catalog (built at startup), engine, validator and factories |
 | `RuleLoom.AspNetCore` | `src/RuleLoom.AspNetCore` | `app.MapRuleLoom(prefix)`: `GET {prefix}/catalog` and `POST {prefix}/validate` for authoring UIs; returns the route group; no storage |
 | `RuleLoom.Tests` | `tests/RuleLoom.Tests` | xUnit unit tests |
 | `RuleLoom.Tests.Integration` | `tests/RuleLoom.Tests.Integration` | xUnit end-to-end tests |
@@ -188,7 +188,7 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   name minus an `Action` suffix in kebab-case; `AddAction<T>(name)` overrides it. Built-in action: `console-log`
   (`ConsoleLogAction`, for development; not added by default).
 - **DI** (`AddRuleLoom`): one shared `CatalogBuilder` per service collection (`AddCatalog(c => ...)`, callable
-  repeatedly); `UseStore<T>()` (Scoped) / `UseStore(instance)`. The catalog is built at startup by a hosted service (or
+  repeatedly); `UseCatalogStore<T>()` (Scoped) / `UseCatalogStore(instance)`. The catalog is built at startup by a hosted service (or
   `serviceProvider.StartRuleLoomAsync()` without a host) into an internal holder; `Catalog`, `IActionFactory` /
   `IContextProviderFactory` (`ActivatorUtilities.GetServiceOrCreateInstance`: registered services as registered, others
   created with scope dependencies and not disposed by the scope), `RuleEngine` and `RuleValidator` are Scoped;
@@ -218,7 +218,7 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   checked. When the event's subject has a loader with a schema, current-state paths read when a scheduled action is due
   (the rule's condition if it schedules anything, the scheduled action's condition and parameters; not reference
   paths) must be fields of the loaded subject too (`SubjectPathCheck`; reported only when the event has the field). Every problem comes with a JSONPath location.
-- **Scheduling** (`ScheduleMetadata`): `Immediate` (default) / `Delay` (+offset) / `Advance` (−offset),
+- **Scheduling** (`ActionSchedule`): `Immediate` (default) / `Delay` (+offset) / `Advance` (−offset),
   in Seconds/Minutes/Hours (elapsed time) or Days (calendar days in the catalog's time zone, keeping the wall-clock
   time; `TemporalRules.AddDays`, lenient: skipped → forward, repeated → earlier), from `ReferencePath` (a date: the start
   of its day in the zone) or the injected `TimeProvider`'s UTC now; `ScheduledFor` is UTC.
@@ -320,6 +320,13 @@ ExecuteScheduledAsync(ScheduledAction, storedEvent, rules) → ActionResult (sta
   collection, or `null` (not found). Actions read contexts with `GetContextAsync<T>(name)`.
 - **Factories**: implement `IActionFactory` / `IContextProviderFactory` (`Create(registration)`) to create instances
   another way (e.g. another container).
+- **Async contracts** (spec `2026-11-30-public-api-review-design.md`): work returns `Task` (actions, engine execution,
+  `BuildAsync`, `ParseAsync`); lookups return `ValueTask` (context providers, catalog stores, `GetContextAsync`,
+  `GetParameter(s)Async`), because they often complete synchronously. New members follow the same rule.
+- **Public surface**: rule definitions are read-only (`IReadOnlyList`/`IReadOnlyDictionary`); classes not designed for
+  inheritance are sealed; `ConditionNode` can only be derived inside RuleLoom; types that will grow after 1.0 take init
+  properties rather than positional constructors (`CatalogDocument`, `FieldDefinition`). Built-in operator classes,
+  `PathResolver` and the DI factories are internal.
 - **Catalog store**: implement `ICatalogStore` (in `RuleLoom.Schemas`); `SaveAsync` must upsert per entry and never
   delete; `ReplaceScopeAsync` applies `CatalogScopeSnapshot.ApplyTo(stored, reassignOwner)` atomically (the snapshot
   holds the semantics: added/changed by `ContentHash`, missing → `RemovedAt`, one owning `Source` per scope,

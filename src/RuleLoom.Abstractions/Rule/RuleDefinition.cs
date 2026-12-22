@@ -7,7 +7,7 @@ namespace RuleLoom.Abstractions.Rule;
 /// Represents a business rule that can be evaluated and executed.
 /// Rules are triggered by events and execute actions when their conditions are met.
 /// </summary>
-public class RuleDefinition
+public sealed class RuleDefinition
 {
     /// <summary>
     /// Identifier of this rule, stable across loads (e.g. its key in your rule store). Used to identify the rule in
@@ -47,5 +47,5 @@ public class RuleDefinition
     /// Actions to execute when the condition is met.
     /// Each action can have its own optional condition.
     /// </summary>
-    public List<ActionDefinition> Actions { get; init; } = [];
+    public IReadOnlyList<ActionDefinition> Actions { get; init; } = [];
 }

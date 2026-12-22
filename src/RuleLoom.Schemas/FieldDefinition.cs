@@ -3,26 +3,35 @@ namespace RuleLoom.Schemas;
 /// <summary>
 /// A field of an event's subject or of a context.
 /// </summary>
-/// <param name="Name">The field's JSON name (rule paths match it ignoring case); empty for array items.</param>
-/// <param name="Type">The kind of value.</param>
-/// <param name="IsNullable">Whether the field can be <c>null</c>.</param>
-/// <param name="IsRequired">Whether the field must be present (listed in its object's <c>required</c>).</param>
-/// <param name="Label">A readable name for authoring UIs, if configured (<c>title</c>).</param>
-/// <param name="Description">An optional longer explanation.</param>
-/// <param name="EnumValues">The allowed values when <paramref name="Type"/> is <see cref="FieldType.Enum"/>.</param>
-/// <param name="Fields">Nested fields when <paramref name="Type"/> is <see cref="FieldType.Object"/>.</param>
-/// <param name="Items">The element description when <paramref name="Type"/> is <see cref="FieldType.Array"/>.</param>
-public sealed record FieldDefinition(
-    string Name,
-    FieldType Type,
-    bool IsNullable,
-    bool IsRequired,
-    string? Label,
-    string? Description,
-    IReadOnlyList<string> EnumValues,
-    IReadOnlyList<FieldDefinition> Fields,
-    FieldDefinition? Items)
+public sealed record FieldDefinition
 {
+    /// <summary>The field's JSON name (rule paths match it ignoring case); empty for array items.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The kind of value.</summary>
+    public required FieldType Type { get; init; }
+
+    /// <summary>Whether the field can be <c>null</c>.</summary>
+    public bool IsNullable { get; init; }
+
+    /// <summary>Whether the field must be present (listed in its object's <c>required</c>).</summary>
+    public bool IsRequired { get; init; }
+
+    /// <summary>A readable name for authoring UIs, if configured (<c>title</c>).</summary>
+    public string? Label { get; init; }
+
+    /// <summary>An optional longer explanation.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>The allowed values when <see cref="Type"/> is <see cref="FieldType.Enum"/>.</summary>
+    public IReadOnlyList<string> EnumValues { get; init; } = [];
+
+    /// <summary>Nested fields when <see cref="Type"/> is <see cref="FieldType.Object"/>.</summary>
+    public IReadOnlyList<FieldDefinition> Fields { get; init; } = [];
+
+    /// <summary>The element description when <see cref="Type"/> is <see cref="FieldType.Array"/>.</summary>
+    public FieldDefinition? Items { get; init; }
+
     /// <summary>Compares every member, including the contents of <see cref="EnumValues"/> and <see cref="Fields"/>.</summary>
     public bool Equals(FieldDefinition? other) =>
         other is not null &&

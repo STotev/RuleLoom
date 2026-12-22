@@ -87,8 +87,8 @@ public class OverdueTests
             Id = "r", Name = "R", EventType = "OrderPlaced", Condition = Op("eq", Value(1), Value(1)),
             Actions =
             [
-                new ActionDefinition { Action = "remind", Schedule = new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours } },
-                new ActionDefinition { Action = "remind", Schedule = new ScheduleMetadata { Mode = ScheduleMode.Delay, Amount = 0, Unit = ScheduleUnit.Hours } }
+                new ActionDefinition { Action = "remind", Schedule = new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Hours } },
+                new ActionDefinition { Action = "remind", Schedule = new ActionSchedule { Mode = ScheduleMode.Delay, Amount = 0, Unit = ScheduleUnit.Hours } }
             ]
         };
 
@@ -110,7 +110,7 @@ public class OverdueTests
             new ActionDefinition
             {
                 Action = "remind",
-                Schedule = new ScheduleMetadata
+                Schedule = new ActionSchedule
                 {
                     Mode = ScheduleMode.Advance, Amount = amount, Unit = unit, ReferencePath = "DueAt"
                 }

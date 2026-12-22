@@ -53,7 +53,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Price matches!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Price matches!" }
                 }
             ]
         };
@@ -92,7 +92,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Price changed!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Price changed!" }
                 }
             ]
         };
@@ -128,7 +128,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Price changed!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Price changed!" }
                 }
             ]
         };
@@ -183,7 +183,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Both conditions met!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Both conditions met!" }
                 }
             ]
         };
@@ -238,7 +238,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "At least one condition met!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "At least one condition met!" }
                 }
             ]
         };
@@ -284,7 +284,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Price is not 200000!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Price is not 200000!" }
                 }
             ]
         };
@@ -321,7 +321,7 @@ public class RuleEngineIntegrationTests
                     new ActionDefinition
                     {
                         Action = "test-log",
-                        Parameters = { ["message"] = "Low" }
+                        Parameters = new Dictionary<string, object?> { ["message"] = "Low" }
                     }
                 ]
             },
@@ -341,7 +341,7 @@ public class RuleEngineIntegrationTests
                     new ActionDefinition
                     {
                         Action = "test-log",
-                        Parameters = { ["message"] = "High" }
+                        Parameters = new Dictionary<string, object?> { ["message"] = "High" }
                     }
                 ]
             },
@@ -361,7 +361,7 @@ public class RuleEngineIntegrationTests
                     new ActionDefinition
                     {
                         Action = "test-log",
-                        Parameters = { ["message"] = "Medium" }
+                        Parameters = new Dictionary<string, object?> { ["message"] = "Medium" }
                     }
                 ]
             }
@@ -397,12 +397,12 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Action 1 - Always" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Action 1 - Always" }
                 },
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Action 2 - Conditional" },
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Action 2 - Conditional" },
                     Condition = new OperatorCondition
                     {
                         Operator = "eq",
@@ -416,7 +416,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Action 3 - Conditional" },
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Action 3 - Conditional" },
                     Condition = new OperatorCondition
                     {
                         Operator = "eq",
@@ -468,7 +468,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "User in New York!" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "User in New York!" }
                 }
             ]
         };
@@ -515,7 +515,7 @@ public class RuleEngineIntegrationTests
                 new ActionDefinition
                 {
                     Action = "test-log",
-                    Parameters = { ["message"] = "Should not execute" }
+                    Parameters = new Dictionary<string, object?> { ["message"] = "Should not execute" }
                 }
             ]
         };
@@ -595,7 +595,8 @@ public class RuleEngineIntegrationTests
         """;
 
         var reminder = new ReminderAction();
-        var catalog = new CatalogBuilder().RemoveBuiltInOperators().AddOperator<EqualsOperator>().AddAction<ReminderAction>().Build();
+        var catalog = new CatalogBuilder().RemoveBuiltInOperators().AddOperator(BuiltInOperators.Create().Single(o => o.Name == "eq"))
+            .AddAction<ReminderAction>().Build();
         var engine = new RuleEngine(catalog, new DirectActionFactory([reminder]));
 
         // Act

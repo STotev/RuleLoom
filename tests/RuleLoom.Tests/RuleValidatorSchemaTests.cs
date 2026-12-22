@@ -73,7 +73,7 @@ public class RuleValidatorSchemaTests
     {
         var rule = Rule(Op("eq", Path("Paid"), Value(true)),
             Action(Op("eq", Path("Nope"), Value(1))),
-            Action(schedule: new ScheduleMetadata { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "DueOnn" }));
+            Action(schedule: new ActionSchedule { Mode = ScheduleMode.Advance, Amount = 1, Unit = ScheduleUnit.Days, ReferencePath = "DueOnn" }));
 
         var result = Validate(rule);
 
@@ -199,12 +199,12 @@ public class RuleValidatorSchemaTests
         .Provider("account", new FakeContextProvider((object?)null), new AccountSchema().Build("account"))
         .Provider("watchers", new FakeContextProvider((object?)null), new CustomerSchema().Build("watchers", isMany: true))
         .Provider("legacy", new FakeContextProvider((object?)null))   // registered, but without a schema
-        .Stored(new CatalogDocument([new OrderPlacedSchema().Build()]));
+        .Stored(new CatalogDocument { Events = [new OrderPlacedSchema().Build()] });
 
     private static RuleDefinition Rule(ConditionNode condition, params ActionDefinition[] actions) =>
         new() { Id = "rule", Name = "Rule", EventType = "OrderPlaced", Condition = condition, Actions = [.. actions] };
 
-    private static ActionDefinition Action(ConditionNode? condition = null, ScheduleMetadata? schedule = null) =>
+    private static ActionDefinition Action(ConditionNode? condition = null, ActionSchedule? schedule = null) =>
         new() { Action = "log", Condition = condition, Schedule = schedule };
 
     public enum OrderStatus { Placed, Paid }

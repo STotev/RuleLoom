@@ -2,7 +2,7 @@ using RuleLoom.Abstractions.Condition;
 
 namespace RuleLoom.Operators;
 
-public class AndOperator : IConditionOperator
+internal sealed class AndOperator : IConditionOperator
 {
     public string Name => "and";
     public string Label => "all of";

@@ -230,15 +230,17 @@ public sealed class Catalog
         return Describe(Events.Where(e => InScope(e.Scope)), Problems.Where(p => p.Kind == CatalogEntryKind.Context || InScope(p.Scope)));
     }
 
-    private CatalogDocument Describe(IEnumerable<EventSchemaDefinition> events, IEnumerable<CatalogProblem> problems) => new(
-        events,
-        _providers.Values.Select(p => p.Schema).OfType<ContextSchemaDefinition>(),
-        _operators.Values.Select(o => new CatalogOperator(o.Name, o.Label, o.Description, o.MinOperands,
-            o.MaxOperands == int.MaxValue ? null : o.MaxOperands)),
-        _actions.Values.Select(a => new CatalogAction(a.Name, a.Label, a.Description, a.Parameters)),
-        problems,
-        TemporalRules.TimeZone.Id,
-        Variables);
+    private CatalogDocument Describe(IEnumerable<EventSchemaDefinition> events, IEnumerable<CatalogProblem> problems) => new()
+    {
+        Events = [.. events],
+        Contexts = [.. _providers.Values.Select(p => p.Schema).OfType<ContextSchemaDefinition>()],
+        Variables = Variables,
+        Operators = [.. _operators.Values.Select(o => new CatalogOperator(o.Name, o.Label, o.Description, o.MinOperands,
+            o.MaxOperands == int.MaxValue ? null : o.MaxOperands))],
+        Actions = [.. _actions.Values.Select(a => new CatalogAction(a.Name, a.Label, a.Description, a.Parameters))],
+        Problems = [.. problems],
+        TimeZone = TemporalRules.TimeZone.Id
+    };
 
     /// <summary>
     /// Writes the catalog as JSON (<see cref="CatalogDocument.ToJson"/>), e.g. to generate an authoring UI.

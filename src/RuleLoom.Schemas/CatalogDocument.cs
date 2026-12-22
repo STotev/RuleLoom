@@ -7,7 +7,8 @@ namespace RuleLoom.Schemas;
 /// <summary>
 /// A catalog written as one document: its time zone, event schemas, context schemas, variables, operators, actions and problems. It is what a
 /// catalog store keeps and what authoring UIs read. Every section is optional, so a document can hold only some of them
-/// (e.g. the event schemas a producer defines).
+/// (e.g. the event schemas a producer defines): <c>new CatalogDocument { Events = events }</c>. Setting a section with two
+/// entries of the same name (ignoring case) throws <see cref="InvalidOperationException"/>.
 /// </summary>
 public sealed class CatalogDocument
 {
@@ -17,49 +18,29 @@ public sealed class CatalogDocument
     /// </summary>
     public const int FormatVersion = 1;
 
-    /// <summary>Creates a document from its entries.</summary>
-    /// <exception cref="InvalidOperationException">Two entries of one kind have the same name (ignoring case).</exception>
-    public CatalogDocument(
-        IEnumerable<EventSchemaDefinition>? events = null,
-        IEnumerable<ContextSchemaDefinition>? contexts = null,
-        IEnumerable<CatalogOperator>? operators = null,
-        IEnumerable<CatalogAction>? actions = null,
-        IEnumerable<CatalogProblem>? problems = null,
-        string? timeZone = null,
-        IEnumerable<CatalogVariable>? variables = null)
-    {
-        TimeZone = timeZone;
-        Events = Distinct(events, e => e.Key, "Event");
-        Contexts = Distinct(contexts, c => c.Name, "Context");
-        Operators = Distinct(operators, o => o.Name, "Operator");
-        Actions = Distinct(actions, a => a.Name, "Action");
-        Problems = problems?.ToList() ?? [];
-        Variables = Distinct(variables, v => v.Name, "Variable");
-    }
-
     /// <summary>
     /// The id of the time zone date-times without an offset are read in (e.g. <c>Europe/Sofia</c>), so a UI shows them
     /// as the engine reads them; <c>null</c> when the document doesn't say.
     /// </summary>
-    public string? TimeZone { get; }
+    public string? TimeZone { get; init; }
 
-    /// <summary>The event schemas.</summary>
-    public IReadOnlyList<EventSchemaDefinition> Events { get; }
+    /// <summary>The event schemas, unique by scope and type.</summary>
+    public IReadOnlyList<EventSchemaDefinition> Events { get; init => field = Distinct(value, e => e.Key, "Event"); } = [];
 
     /// <summary>The context schemas, each named after the provider it describes.</summary>
-    public IReadOnlyList<ContextSchemaDefinition> Contexts { get; }
+    public IReadOnlyList<ContextSchemaDefinition> Contexts { get; init => field = Distinct(value, c => c.Name, "Context"); } = [];
 
     /// <summary>The operators rule conditions can use.</summary>
-    public IReadOnlyList<CatalogOperator> Operators { get; }
+    public IReadOnlyList<CatalogOperator> Operators { get; init => field = Distinct(value, o => o.Name, "Operator"); } = [];
 
     /// <summary>The actions rules can run.</summary>
-    public IReadOnlyList<CatalogAction> Actions { get; }
+    public IReadOnlyList<CatalogAction> Actions { get; init => field = Distinct(value, a => a.Name, "Action"); } = [];
 
     /// <summary>The broken links found in store-contributed entries when the catalog was built.</summary>
-    public IReadOnlyList<CatalogProblem> Problems { get; }
+    public IReadOnlyList<CatalogProblem> Problems { get; init => field = [.. value]; } = [];
 
     /// <summary>The variables rule paths can start with (<c>$current</c>, <c>$previous</c>, <c>$event</c>).</summary>
-    public IReadOnlyList<CatalogVariable> Variables { get; }
+    public IReadOnlyList<CatalogVariable> Variables { get; init => field = Distinct(value, v => v.Name, "Variable"); } = [];
 
     /// <summary>
     /// Writes the document as JSON: an object with <c>formatVersion</c>, <c>timeZone</c> (when known), <c>events</c> and <c>contexts</c> (JSON Schema documents),
@@ -165,16 +146,17 @@ public sealed class CatalogDocument
 
             try
             {
-                return new CatalogDocument(
-                    Items(document, "events").Select(item => new EventSchemaDefinition(item)).ToList(),
-                    Items(document, "contexts").Select(item => new ContextSchemaDefinition(item)).ToList(),
-                    Items(document, "operators").Select(item => new CatalogOperator(
+                return new CatalogDocument
+                {
+                    Events = Items(document, "events").Select(item => new EventSchemaDefinition(item)).ToList(),
+                    Contexts = Items(document, "contexts").Select(item => new ContextSchemaDefinition(item)).ToList(),
+                    Operators = Items(document, "operators").Select(item => new CatalogOperator(
                         Name(item, "An operator"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
                         (int?)item["minOperands"] ?? 0, (int?)item["maxOperands"])).ToList(),
-                    Items(document, "actions").Select(item => new CatalogAction(
+                    Actions = Items(document, "actions").Select(item => new CatalogAction(
                         Name(item, "An action"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
                         Schema(item, "parameters", "The parameters of action"))).ToList(),
-                    Items(document, "problems").Select(item => new CatalogProblem(
+                    Problems = Items(document, "problems").Select(item => new CatalogProblem(
                         SchemaReader.String(item, "kind") switch
                         {
                             "event" => CatalogEntryKind.Event,
@@ -182,10 +164,11 @@ public sealed class CatalogDocument
                             var kind => throw new JsonException($"A problem's kind must be 'event' or 'context', not '{kind}'.")
                         },
                         Name(item, "A problem"), SchemaReader.String(item, "message") ?? "", SchemaReader.String(item, "scope"))).ToList(),
-                    SchemaReader.String(document, "timeZone"),
-                    Items(document, "variables").Select(item => new CatalogVariable(
+                    TimeZone = SchemaReader.String(document, "timeZone"),
+                    Variables = Items(document, "variables").Select(item => new CatalogVariable(
                         Name(item, "A variable"), SchemaReader.String(item, "label"), SchemaReader.String(item, "description"),
-                        (bool?)item["previousState"] ?? false, Schema(item, "schema", "The schema of variable"))).ToList());
+                        (bool?)item["previousState"] ?? false, Schema(item, "schema", "The schema of variable"))).ToList()
+                };
             }
             catch (InvalidOperationException ex)
             {
@@ -194,15 +177,16 @@ public sealed class CatalogDocument
         });
     }
 
-    private static List<T> Distinct<T>(IEnumerable<T>? items, Func<T, string> name, string kind) =>
+    private static List<T> Distinct<T>(IEnumerable<T> items, Func<T, string> name, string kind) =>
         Distinct(items, name, kind, StringComparer.OrdinalIgnoreCase);
 
-    private static List<T> Distinct<T>(IEnumerable<T>? items, Func<T, EventKey> key, string kind) =>
+    private static List<T> Distinct<T>(IEnumerable<T> items, Func<T, EventKey> key, string kind) =>
         Distinct(items, key, kind, EqualityComparer<EventKey>.Default);
 
-    private static List<T> Distinct<T, TKey>(IEnumerable<T>? items, Func<T, TKey> name, string kind, IEqualityComparer<TKey> comparer)
+    private static List<T> Distinct<T, TKey>(IEnumerable<T> items, Func<T, TKey> name, string kind, IEqualityComparer<TKey> comparer)
     {
-        var list = items?.ToList() ?? [];
+        ArgumentNullException.ThrowIfNull(items);
+        var list = items.ToList();
 
         if (list.GroupBy(name, comparer).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
             throw new InvalidOperationException($"{kind} '{duplicate.Key}' appears more than once in the catalog document.");

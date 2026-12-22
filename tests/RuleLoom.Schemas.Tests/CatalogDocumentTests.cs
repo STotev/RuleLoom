@@ -8,13 +8,7 @@ public class CatalogDocumentTests
     [Fact]
     public void ToJson_Parse_RoundTripsEverySection()
     {
-        var document = new CatalogDocument(
-            new SchemaCollection().Add<OrderPlacedSchema>().Build().Events,
-            [Contexts.Account(), Contexts.Watchers()],
-            [new CatalogOperator("eq", "equals", "Equal values.", 2, 2), new CatalogOperator("and", null, null, 1, null)],
-            [new CatalogAction("send-email", "Send email", null)],
-            [new CatalogProblem(CatalogEntryKind.Event, "Shipped", "Broken."), new CatalogProblem(CatalogEntryKind.Context, "crm", "No provider.")],
-            variables: [new CatalogVariable("current", "Current state", "Now.", HasPreviousState: true)]);
+        var document = new CatalogDocument { Events = new SchemaCollection().Add<OrderPlacedSchema>().Build().Events, Contexts = [Contexts.Account(), Contexts.Watchers()], Operators = [new CatalogOperator("eq", "equals", "Equal values.", 2, 2), new CatalogOperator("and", null, null, 1, null)], Actions = [new CatalogAction("send-email", "Send email", null)], Problems = [new CatalogProblem(CatalogEntryKind.Event, "Shipped", "Broken."), new CatalogProblem(CatalogEntryKind.Context, "crm", "No provider.")], Variables = [new CatalogVariable("current", "Current state", "Now.", HasPreviousState: true)] };
 
         var json = document.ToJson();
         var parsed = CatalogDocument.Parse(json);
@@ -32,14 +26,14 @@ public class CatalogDocumentTests
     public void ToJson_Parse_RoundTripsAVariablesSchema()
     {
         var fields = new ParametersSchema<ParametersSchemaTests.EmailParameters>();
-        var document = new CatalogDocument(variables: [new CatalogVariable("event", "Event envelope", null, HasPreviousState: false, fields.Build())]);
+        var document = new CatalogDocument { Variables = [new CatalogVariable("event", "Event envelope", null, HasPreviousState: false, fields.Build())] };
 
         var json = document.ToJson();
         var parsed = Assert.Single(CatalogDocument.Parse(json).Variables);
 
         Assert.Equal(("event", false), (parsed.Name, parsed.HasPreviousState));
         Assert.Equal(["to", "subject", "cc", "priority"], parsed.Schema!.Fields.Select(f => f.Name));
-        Assert.Equal(json, new CatalogDocument(variables: [parsed]).ToJson());
+        Assert.Equal(json, new CatalogDocument { Variables = [parsed] }.ToJson());
     }
 
     [Fact]
@@ -47,20 +41,20 @@ public class CatalogDocumentTests
     {
         var parameters = new ParametersSchema<ParametersSchemaTests.EmailParameters>();
         parameters.Parameter(p => p.To).Label("Recipient");
-        var document = new CatalogDocument(actions: [new CatalogAction("send-email", null, null, parameters.Build())]);
+        var document = new CatalogDocument { Actions = [new CatalogAction("send-email", null, null, parameters.Build())] };
 
         var json = document.ToJson();
         var parsed = Assert.Single(CatalogDocument.Parse(json).Actions);
 
         Assert.Equal("Recipient", (string?)JsonNode.Parse(json)!["actions"]![0]!["parameters"]!["properties"]!["to"]!["title"]);
         Assert.Equal(["to", "subject", "cc", "priority"], parsed.Parameters!.Fields.Select(f => f.Name));
-        Assert.Equal(json, new CatalogDocument(actions: [parsed]).ToJson());
+        Assert.Equal(json, new CatalogDocument { Actions = [parsed] }.ToJson());
     }
 
     [Fact]
     public void ToJson_WritesSectionsAndOmitsMissingValues()
     {
-        var json = JsonNode.Parse(new CatalogDocument(operators: [new CatalogOperator("and", null, null, 1, null)]).ToJson())!;
+        var json = JsonNode.Parse(new CatalogDocument { Operators = [new CatalogOperator("and", null, null, 1, null)] }.ToJson())!;
 
         Assert.Equal(["formatVersion", "events", "contexts", "variables", "operators", "actions", "problems"], json.AsObject().Select(p => p.Key));
         Assert.Equal("""{"name":"and","minOperands":1}""", json["operators"]![0]!.ToJsonString());
@@ -78,7 +72,7 @@ public class CatalogDocumentTests
     [Fact]
     public void Constructor_SameNameTwiceInAKind_Throws()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => new CatalogDocument(contexts: [Contexts.Account(), Contexts.Account()]));
+        var error = Assert.Throws<InvalidOperationException>(() => new CatalogDocument { Contexts = [Contexts.Account(), Contexts.Account()] });
 
         Assert.Contains("account", error.Message);
     }
