@@ -1,0 +1,464 @@
+#nullable enable
+RuleLoom.Abstractions.Action.ActionDefinition
+RuleLoom.Abstractions.Action.ActionDefinition.Action.get -> string!
+RuleLoom.Abstractions.Action.ActionDefinition.Action.init -> void
+RuleLoom.Abstractions.Action.ActionDefinition.ActionDefinition() -> void
+RuleLoom.Abstractions.Action.ActionDefinition.Condition.get -> RuleLoom.Abstractions.Condition.ConditionNode?
+RuleLoom.Abstractions.Action.ActionDefinition.Condition.init -> void
+RuleLoom.Abstractions.Action.ActionDefinition.GetParameter<T>(string! name) -> T
+RuleLoom.Abstractions.Action.ActionDefinition.GetParameterAsync<T>(string! name, RuleLoom.Abstractions.EvaluationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+RuleLoom.Abstractions.Action.ActionDefinition.GetParametersAsync<T>(RuleLoom.Abstractions.EvaluationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+RuleLoom.Abstractions.Action.ActionDefinition.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+RuleLoom.Abstractions.Action.ActionDefinition.Parameters.init -> void
+RuleLoom.Abstractions.Action.ActionDefinition.Schedule.get -> RuleLoom.Abstractions.Scheduling.ActionSchedule?
+RuleLoom.Abstractions.Action.ActionDefinition.Schedule.init -> void
+RuleLoom.Abstractions.Action.ActionDefinition.TryGetParameter<T>(string! name, out T value) -> bool
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction, TParameters>
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction, TParameters>.ActionDescriptor() -> void
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction, TParameters>.Parameter<TProperty>(System.Linq.Expressions.Expression<System.Func<TParameters, TProperty>!>! parameter) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction>
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction>.ActionDescriptor() -> void
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction>.Description(string! description) -> void
+RuleLoom.Abstractions.Action.ActionDescriptor<TAction>.Label(string! label) -> void
+RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionExecutionStatus.Executed = 0 -> RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionExecutionStatus.Failed = 3 -> RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionExecutionStatus.Scheduled = 1 -> RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionExecutionStatus.Skipped = 2 -> RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionNameAttribute
+RuleLoom.Abstractions.Action.ActionNameAttribute.ActionNameAttribute(string! name) -> void
+RuleLoom.Abstractions.Action.ActionNameAttribute.Name.get -> string!
+RuleLoom.Abstractions.Action.ActionNames
+RuleLoom.Abstractions.Action.ActionRegistration
+RuleLoom.Abstractions.Action.ActionRegistration.<Clone>$() -> RuleLoom.Abstractions.Action.ActionRegistration!
+RuleLoom.Abstractions.Action.ActionRegistration.ActionRegistration(string! Name, System.Type! Type, string? Label = null, string? Description = null, RuleLoom.Schemas.ParametersSchemaDefinition? Parameters = null) -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Deconstruct(out string! Name, out System.Type! Type, out string? Label, out string? Description, out RuleLoom.Schemas.ParametersSchemaDefinition? Parameters) -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Description.get -> string?
+RuleLoom.Abstractions.Action.ActionRegistration.Description.init -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Equals(RuleLoom.Abstractions.Action.ActionRegistration? other) -> bool
+RuleLoom.Abstractions.Action.ActionRegistration.Label.get -> string?
+RuleLoom.Abstractions.Action.ActionRegistration.Label.init -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Name.get -> string!
+RuleLoom.Abstractions.Action.ActionRegistration.Name.init -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Parameters.get -> RuleLoom.Schemas.ParametersSchemaDefinition?
+RuleLoom.Abstractions.Action.ActionRegistration.Parameters.init -> void
+RuleLoom.Abstractions.Action.ActionRegistration.Type.get -> System.Type!
+RuleLoom.Abstractions.Action.ActionRegistration.Type.init -> void
+RuleLoom.Abstractions.Action.ActionResult
+RuleLoom.Abstractions.Action.ActionResult.<Clone>$() -> RuleLoom.Abstractions.Action.ActionResult!
+RuleLoom.Abstractions.Action.ActionResult.ActionIndex.get -> int
+RuleLoom.Abstractions.Action.ActionResult.ActionIndex.init -> void
+RuleLoom.Abstractions.Action.ActionResult.ActionName.get -> string!
+RuleLoom.Abstractions.Action.ActionResult.ActionName.init -> void
+RuleLoom.Abstractions.Action.ActionResult.ActionResult() -> void
+RuleLoom.Abstractions.Action.ActionResult.Equals(RuleLoom.Abstractions.Action.ActionResult? other) -> bool
+RuleLoom.Abstractions.Action.ActionResult.Error.get -> System.Exception?
+RuleLoom.Abstractions.Action.ActionResult.Error.init -> void
+RuleLoom.Abstractions.Action.ActionResult.Message.get -> string?
+RuleLoom.Abstractions.Action.ActionResult.Message.init -> void
+RuleLoom.Abstractions.Action.ActionResult.ScheduledFor.get -> System.DateTimeOffset?
+RuleLoom.Abstractions.Action.ActionResult.ScheduledFor.init -> void
+RuleLoom.Abstractions.Action.ActionResult.Status.get -> RuleLoom.Abstractions.Action.ActionExecutionStatus
+RuleLoom.Abstractions.Action.ActionResult.Status.init -> void
+RuleLoom.Abstractions.Action.IAction
+RuleLoom.Abstractions.Action.IAction.ExecuteAsync(RuleLoom.Abstractions.Action.ActionDefinition! action, RuleLoom.Abstractions.EvaluationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Action.ActionResult!>!
+RuleLoom.Abstractions.Action.IAction<TParameters>
+RuleLoom.Abstractions.Action.IAction<TParameters>.ExecuteAsync(TParameters parameters, RuleLoom.Abstractions.Action.ActionDefinition! action, RuleLoom.Abstractions.EvaluationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Action.ActionResult!>!
+RuleLoom.Abstractions.Action.IActionDescriptor
+RuleLoom.Abstractions.Action.IActionDescriptor.ActionType.get -> System.Type!
+RuleLoom.Abstractions.Action.IActionDescriptor.BuildParameters() -> RuleLoom.Schemas.ParametersSchemaDefinition?
+RuleLoom.Abstractions.Action.IActionDescriptor.Description.get -> string?
+RuleLoom.Abstractions.Action.IActionDescriptor.Label.get -> string?
+RuleLoom.Abstractions.Action.IActionFactory
+RuleLoom.Abstractions.Action.IActionFactory.Create(RuleLoom.Abstractions.Action.ActionRegistration! action) -> RuleLoom.Abstractions.Action.IAction!
+RuleLoom.Abstractions.Catalog
+RuleLoom.Abstractions.Catalog.Actions.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Action.ActionRegistration!>!
+RuleLoom.Abstractions.Catalog.Catalog(System.Collections.Generic.IEnumerable<RuleLoom.Schemas.EventSchemaDefinition!>! events, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Context.ContextProviderRegistration!>! contextProviders, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Condition.IConditionOperator!>! operators, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Action.ActionRegistration!>! actions, RuleLoom.Schemas.CatalogDocument? stored = null, RuleLoom.Abstractions.Values.TemporalRules? temporalRules = null) -> void
+RuleLoom.Abstractions.Catalog.ContextProviders.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Context.ContextProviderRegistration!>!
+RuleLoom.Abstractions.Catalog.Events.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>!
+RuleLoom.Abstractions.Catalog.Operators.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Condition.IConditionOperator!>!
+RuleLoom.Abstractions.Catalog.Problems.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogProblem!>!
+RuleLoom.Abstractions.Catalog.TemporalRules.get -> RuleLoom.Abstractions.Values.TemporalRules!
+RuleLoom.Abstractions.Catalog.ToDocument() -> RuleLoom.Schemas.CatalogDocument!
+RuleLoom.Abstractions.Catalog.ToDocument(string! scope) -> RuleLoom.Schemas.CatalogDocument!
+RuleLoom.Abstractions.Catalog.ToJson() -> string!
+RuleLoom.Abstractions.Catalog.TryGetAction(string! name, out RuleLoom.Abstractions.Action.ActionRegistration? action) -> bool
+RuleLoom.Abstractions.Catalog.TryGetContext(RuleLoom.Schemas.EventKey key, string! name, out RuleLoom.Abstractions.CatalogContext? context, out string? error) -> bool
+RuleLoom.Abstractions.Catalog.TryGetContextProvider(string! name, out RuleLoom.Abstractions.Context.ContextProviderRegistration? provider) -> bool
+RuleLoom.Abstractions.Catalog.TryGetEvent(RuleLoom.Schemas.EventKey key, out RuleLoom.Schemas.EventSchemaDefinition? schema) -> bool
+RuleLoom.Abstractions.Catalog.TryGetOperator(string! name, out RuleLoom.Abstractions.Condition.IConditionOperator? operator) -> bool
+RuleLoom.Abstractions.Catalog.TryGetVariable(string! name, out RuleLoom.Schemas.CatalogVariable? variable) -> bool
+RuleLoom.Abstractions.Catalog.Variables.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogVariable!>!
+RuleLoom.Abstractions.CatalogContext
+RuleLoom.Abstractions.CatalogContext.<Clone>$() -> RuleLoom.Abstractions.CatalogContext!
+RuleLoom.Abstractions.CatalogContext.CatalogContext(RuleLoom.Schemas.ContextDefinition! Declaration, RuleLoom.Abstractions.Context.ContextProviderRegistration! Provider) -> void
+RuleLoom.Abstractions.CatalogContext.Declaration.get -> RuleLoom.Schemas.ContextDefinition!
+RuleLoom.Abstractions.CatalogContext.Declaration.init -> void
+RuleLoom.Abstractions.CatalogContext.Deconstruct(out RuleLoom.Schemas.ContextDefinition! Declaration, out RuleLoom.Abstractions.Context.ContextProviderRegistration! Provider) -> void
+RuleLoom.Abstractions.CatalogContext.Equals(RuleLoom.Abstractions.CatalogContext? other) -> bool
+RuleLoom.Abstractions.CatalogContext.Provider.get -> RuleLoom.Abstractions.Context.ContextProviderRegistration!
+RuleLoom.Abstractions.CatalogContext.Provider.init -> void
+RuleLoom.Abstractions.Condition.ConditionNode
+RuleLoom.Abstractions.Condition.IConditionEvaluator
+RuleLoom.Abstractions.Condition.IConditionEvaluator.Evaluate(RuleLoom.Abstractions.EvaluationContext! context, RuleLoom.Abstractions.Condition.ConditionNode! node) -> bool
+RuleLoom.Abstractions.Condition.IConditionOperator
+RuleLoom.Abstractions.Condition.IConditionOperator.Description.get -> string?
+RuleLoom.Abstractions.Condition.IConditionOperator.Evaluate(RuleLoom.Abstractions.Condition.OperatorContext! context) -> bool
+RuleLoom.Abstractions.Condition.IConditionOperator.Label.get -> string?
+RuleLoom.Abstractions.Condition.IConditionOperator.MaxOperands.get -> int
+RuleLoom.Abstractions.Condition.IConditionOperator.MinOperands.get -> int
+RuleLoom.Abstractions.Condition.IConditionOperator.Name.get -> string!
+RuleLoom.Abstractions.Condition.IConditionOperator.ValidateOperands(RuleLoom.Abstractions.Condition.OperandValidationContext! context) -> void
+RuleLoom.Abstractions.Condition.OperandProblem
+RuleLoom.Abstractions.Condition.OperandProblem.<Clone>$() -> RuleLoom.Abstractions.Condition.OperandProblem!
+RuleLoom.Abstractions.Condition.OperandProblem.Deconstruct(out int? Operand, out string! Message, out bool IsWarning) -> void
+RuleLoom.Abstractions.Condition.OperandProblem.Equals(RuleLoom.Abstractions.Condition.OperandProblem? other) -> bool
+RuleLoom.Abstractions.Condition.OperandProblem.IsWarning.get -> bool
+RuleLoom.Abstractions.Condition.OperandProblem.IsWarning.init -> void
+RuleLoom.Abstractions.Condition.OperandProblem.Message.get -> string!
+RuleLoom.Abstractions.Condition.OperandProblem.Message.init -> void
+RuleLoom.Abstractions.Condition.OperandProblem.Operand.get -> int?
+RuleLoom.Abstractions.Condition.OperandProblem.Operand.init -> void
+RuleLoom.Abstractions.Condition.OperandProblem.OperandProblem(int? Operand, string! Message, bool IsWarning) -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext
+RuleLoom.Abstractions.Condition.OperandValidationContext.Error(int index, string! message) -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext.Error(string! message) -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext.GetField(int index) -> RuleLoom.Schemas.FieldDefinition?
+RuleLoom.Abstractions.Condition.OperandValidationContext.GetOperand(int index) -> RuleLoom.Abstractions.Condition.ConditionNode!
+RuleLoom.Abstractions.Condition.OperandValidationContext.GetPath(int index) -> RuleLoom.Abstractions.RulePath?
+RuleLoom.Abstractions.Condition.OperandValidationContext.OperandCount.get -> int
+RuleLoom.Abstractions.Condition.OperandValidationContext.OperandValidationContext(RuleLoom.Abstractions.Condition.OperatorCondition! condition, System.Func<int, RuleLoom.Schemas.FieldDefinition?>? fields = null) -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext.OperatorName.get -> string!
+RuleLoom.Abstractions.Condition.OperandValidationContext.Problems.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Condition.OperandProblem!>!
+RuleLoom.Abstractions.Condition.OperandValidationContext.RequirePath(int index) -> RuleLoom.Abstractions.RulePath?
+RuleLoom.Abstractions.Condition.OperandValidationContext.TemporalRules.get -> RuleLoom.Abstractions.Values.TemporalRules!
+RuleLoom.Abstractions.Condition.OperandValidationContext.TemporalRules.init -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext.Warning(int index, string! message) -> void
+RuleLoom.Abstractions.Condition.OperandValidationContext.Warning(string! message) -> void
+RuleLoom.Abstractions.Condition.OperatorCondition
+RuleLoom.Abstractions.Condition.OperatorCondition.Operands.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Condition.ConditionNode!>!
+RuleLoom.Abstractions.Condition.OperatorCondition.Operands.init -> void
+RuleLoom.Abstractions.Condition.OperatorCondition.Operator.get -> string!
+RuleLoom.Abstractions.Condition.OperatorCondition.Operator.init -> void
+RuleLoom.Abstractions.Condition.OperatorCondition.OperatorCondition() -> void
+RuleLoom.Abstractions.Condition.OperatorContext
+RuleLoom.Abstractions.Condition.OperatorContext.AreEqual(object? left, object? right) -> bool
+RuleLoom.Abstractions.Condition.OperatorContext.EvaluationContext.get -> RuleLoom.Abstractions.EvaluationContext!
+RuleLoom.Abstractions.Condition.OperatorContext.GetPath(int index) -> string!
+RuleLoom.Abstractions.Condition.OperatorContext.GetValue(int index) -> object?
+RuleLoom.Abstractions.Condition.OperatorContext.OperandCount.get -> int
+RuleLoom.Abstractions.Condition.OperatorContext.OperatorContext(RuleLoom.Abstractions.Condition.OperatorCondition! condition, RuleLoom.Abstractions.EvaluationContext! evaluationContext, RuleLoom.Abstractions.Condition.IConditionEvaluator? evaluator = null) -> void
+RuleLoom.Abstractions.Condition.OperatorContext.OperatorName.get -> string!
+RuleLoom.Abstractions.Condition.OperatorContext.Resolve(RuleLoom.Abstractions.RulePath! path) -> object?
+RuleLoom.Abstractions.Condition.OperatorContext.Resolve(string! path) -> object?
+RuleLoom.Abstractions.Condition.OperatorContext.Test(int index) -> bool
+RuleLoom.Abstractions.Condition.OperatorContext.TryCompare(object? left, object? right, out int result) -> bool
+RuleLoom.Abstractions.Condition.PathOperand
+RuleLoom.Abstractions.Condition.PathOperand.Path.get -> string!
+RuleLoom.Abstractions.Condition.PathOperand.Path.init -> void
+RuleLoom.Abstractions.Condition.PathOperand.PathOperand() -> void
+RuleLoom.Abstractions.Condition.ValueOperand
+RuleLoom.Abstractions.Condition.ValueOperand.Value.get -> object?
+RuleLoom.Abstractions.Condition.ValueOperand.Value.init -> void
+RuleLoom.Abstractions.Condition.ValueOperand.ValueOperand() -> void
+RuleLoom.Abstractions.Context.CollectionContextProvider<TItem>
+RuleLoom.Abstractions.Context.CollectionContextProvider<TItem>.CollectionContextProvider() -> void
+RuleLoom.Abstractions.Context.ContextLoadException
+RuleLoom.Abstractions.Context.ContextLoadException.ContextLoadException(string! name, System.Exception! innerException) -> void
+RuleLoom.Abstractions.Context.ContextLoadException.Name.get -> string!
+RuleLoom.Abstractions.Context.ContextProvider<TContext>
+RuleLoom.Abstractions.Context.ContextProvider<TContext>.ContextProvider() -> void
+RuleLoom.Abstractions.Context.ContextProviderRegistration
+RuleLoom.Abstractions.Context.ContextProviderRegistration.<Clone>$() -> RuleLoom.Abstractions.Context.ContextProviderRegistration!
+RuleLoom.Abstractions.Context.ContextProviderRegistration.ContextProviderRegistration(string! Name, System.Type! Type, RuleLoom.Schemas.ContextSchemaDefinition? Schema = null) -> void
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Deconstruct(out string! Name, out System.Type! Type, out RuleLoom.Schemas.ContextSchemaDefinition? Schema) -> void
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Equals(RuleLoom.Abstractions.Context.ContextProviderRegistration? other) -> bool
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Name.get -> string!
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Name.init -> void
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Schema.get -> RuleLoom.Schemas.ContextSchemaDefinition?
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Schema.init -> void
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Type.get -> System.Type!
+RuleLoom.Abstractions.Context.ContextProviderRegistration.Type.init -> void
+RuleLoom.Abstractions.Context.ContextRequest
+RuleLoom.Abstractions.Context.ContextRequest.<Clone>$() -> RuleLoom.Abstractions.Context.ContextRequest!
+RuleLoom.Abstractions.Context.ContextRequest.ContextRequest(string! Name, string! EventType, object? Current, object? Previous) -> void
+RuleLoom.Abstractions.Context.ContextRequest.Current.get -> object?
+RuleLoom.Abstractions.Context.ContextRequest.Current.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.Deconstruct(out string! Name, out string! EventType, out object? Current, out object? Previous) -> void
+RuleLoom.Abstractions.Context.ContextRequest.Equals(RuleLoom.Abstractions.Context.ContextRequest? other) -> bool
+RuleLoom.Abstractions.Context.ContextRequest.Event.get -> RuleLoom.Abstractions.RuleEvent?
+RuleLoom.Abstractions.Context.ContextRequest.Event.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.EventType.get -> string!
+RuleLoom.Abstractions.Context.ContextRequest.EventType.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.GetReference<T>() -> T?
+RuleLoom.Abstractions.Context.ContextRequest.Name.get -> string!
+RuleLoom.Abstractions.Context.ContextRequest.Name.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.Previous.get -> object?
+RuleLoom.Abstractions.Context.ContextRequest.Previous.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.Reference.get -> object?
+RuleLoom.Abstractions.Context.ContextRequest.Reference.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.Resolve(string! path) -> object?
+RuleLoom.Abstractions.Context.ContextRequest.Scope.get -> string?
+RuleLoom.Abstractions.Context.ContextRequest.Scope.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.TemporalRules.get -> RuleLoom.Abstractions.Values.TemporalRules!
+RuleLoom.Abstractions.Context.ContextRequest.TemporalRules.init -> void
+RuleLoom.Abstractions.Context.ContextRequest.Tenant.get -> string?
+RuleLoom.Abstractions.Context.ContextRequest.Tenant.init -> void
+RuleLoom.Abstractions.Context.IContextProvider
+RuleLoom.Abstractions.Context.IContextProvider.GetAsync(RuleLoom.Abstractions.Context.ContextRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<object?>
+RuleLoom.Abstractions.Context.IContextProviderFactory
+RuleLoom.Abstractions.Context.IContextProviderFactory.Create(RuleLoom.Abstractions.Context.ContextProviderRegistration! provider) -> RuleLoom.Abstractions.Context.IContextProvider!
+RuleLoom.Abstractions.EvaluationContext
+RuleLoom.Abstractions.EvaluationContext.Current.get -> object?
+RuleLoom.Abstractions.EvaluationContext.EvaluationContext(RuleLoom.Abstractions.RuleEvent! event, RuleLoom.Abstractions.Catalog! catalog, RuleLoom.Abstractions.Context.IContextProviderFactory! contextProviders) -> void
+RuleLoom.Abstractions.EvaluationContext.EvaluationContext(object? current, object? previous = null) -> void
+RuleLoom.Abstractions.EvaluationContext.EvaluationContext(object? current, object? previous, string! eventType, RuleLoom.Abstractions.Catalog! catalog, RuleLoom.Abstractions.Context.IContextProviderFactory! contextProviders) -> void
+RuleLoom.Abstractions.EvaluationContext.Event.get -> RuleLoom.Abstractions.RuleEvent?
+RuleLoom.Abstractions.EvaluationContext.GetContextAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<object?>
+RuleLoom.Abstractions.EvaluationContext.GetContextAsync<T>(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T?>
+RuleLoom.Abstractions.EvaluationContext.Previous.get -> object?
+RuleLoom.Abstractions.EvaluationContext.Resolve(RuleLoom.Abstractions.RulePath! path) -> object?
+RuleLoom.Abstractions.EvaluationContext.Resolve(string! path) -> object?
+RuleLoom.Abstractions.EvaluationContext.TemporalRules.get -> RuleLoom.Abstractions.Values.TemporalRules!
+RuleLoom.Abstractions.PathKind
+RuleLoom.Abstractions.PathKind.Context = 1 -> RuleLoom.Abstractions.PathKind
+RuleLoom.Abstractions.PathKind.Variable = 0 -> RuleLoom.Abstractions.PathKind
+RuleLoom.Abstractions.PreviousState
+RuleLoom.Abstractions.PreviousState.Changes.get -> object!
+RuleLoom.Abstractions.PreviousState.Current.get -> object!
+RuleLoom.Abstractions.Rule.RuleDefinition
+RuleLoom.Abstractions.Rule.RuleDefinition.Actions.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Action.ActionDefinition!>!
+RuleLoom.Abstractions.Rule.RuleDefinition.Actions.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.Condition.get -> RuleLoom.Abstractions.Condition.ConditionNode!
+RuleLoom.Abstractions.Rule.RuleDefinition.Condition.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.EventType.get -> string!
+RuleLoom.Abstractions.Rule.RuleDefinition.EventType.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.Id.get -> string!
+RuleLoom.Abstractions.Rule.RuleDefinition.Id.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.Name.get -> string!
+RuleLoom.Abstractions.Rule.RuleDefinition.Name.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.Priority.get -> int
+RuleLoom.Abstractions.Rule.RuleDefinition.Priority.init -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.RuleDefinition() -> void
+RuleLoom.Abstractions.Rule.RuleDefinition.Scope.get -> string?
+RuleLoom.Abstractions.Rule.RuleDefinition.Scope.init -> void
+RuleLoom.Abstractions.Rule.RuleEngineResult
+RuleLoom.Abstractions.Rule.RuleEngineResult.<Clone>$() -> RuleLoom.Abstractions.Rule.RuleEngineResult!
+RuleLoom.Abstractions.Rule.RuleEngineResult.Equals(RuleLoom.Abstractions.Rule.RuleEngineResult? other) -> bool
+RuleLoom.Abstractions.Rule.RuleEngineResult.HasFailures.get -> bool
+RuleLoom.Abstractions.Rule.RuleEngineResult.RuleEngineResult() -> void
+RuleLoom.Abstractions.Rule.RuleEngineResult.Rules.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Rule.RuleExecutionResult!>!
+RuleLoom.Abstractions.Rule.RuleEngineResult.Rules.init -> void
+RuleLoom.Abstractions.Rule.RuleEngineResult.ScheduledActions.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Rule.ScheduledAction!>!
+RuleLoom.Abstractions.Rule.RuleEngineResult.ScheduledActions.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult
+RuleLoom.Abstractions.Rule.RuleExecutionResult.<Clone>$() -> RuleLoom.Abstractions.Rule.RuleExecutionResult!
+RuleLoom.Abstractions.Rule.RuleExecutionResult.ActionResults.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Action.ActionResult!>!
+RuleLoom.Abstractions.Rule.RuleExecutionResult.ActionResults.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult.Equals(RuleLoom.Abstractions.Rule.RuleExecutionResult? other) -> bool
+RuleLoom.Abstractions.Rule.RuleExecutionResult.Error.get -> System.Exception?
+RuleLoom.Abstractions.Rule.RuleExecutionResult.Error.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult.RuleExecutionResult() -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult.RuleId.get -> string!
+RuleLoom.Abstractions.Rule.RuleExecutionResult.RuleId.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult.RuleName.get -> string!
+RuleLoom.Abstractions.Rule.RuleExecutionResult.RuleName.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionResult.Status.get -> RuleLoom.Abstractions.Rule.RuleExecutionStatus
+RuleLoom.Abstractions.Rule.RuleExecutionResult.Status.init -> void
+RuleLoom.Abstractions.Rule.RuleExecutionStatus
+RuleLoom.Abstractions.Rule.RuleExecutionStatus.Failed = 2 -> RuleLoom.Abstractions.Rule.RuleExecutionStatus
+RuleLoom.Abstractions.Rule.RuleExecutionStatus.Matched = 0 -> RuleLoom.Abstractions.Rule.RuleExecutionStatus
+RuleLoom.Abstractions.Rule.RuleExecutionStatus.NotMatched = 1 -> RuleLoom.Abstractions.Rule.RuleExecutionStatus
+RuleLoom.Abstractions.Rule.RuleJsonParser
+RuleLoom.Abstractions.Rule.RuleParseException
+RuleLoom.Abstractions.Rule.RuleParseException.RuleParseException(string! message, string! path) -> void
+RuleLoom.Abstractions.Rule.RuleParseResult
+RuleLoom.Abstractions.Rule.RuleParseResult.<Clone>$() -> RuleLoom.Abstractions.Rule.RuleParseResult!
+RuleLoom.Abstractions.Rule.RuleParseResult.Deconstruct(out int Index, out RuleLoom.Abstractions.Rule.RuleDefinition? Rule, out RuleLoom.Abstractions.Rule.RuleParseException? Error) -> void
+RuleLoom.Abstractions.Rule.RuleParseResult.Equals(RuleLoom.Abstractions.Rule.RuleParseResult? other) -> bool
+RuleLoom.Abstractions.Rule.RuleParseResult.Error.get -> RuleLoom.Abstractions.Rule.RuleParseException?
+RuleLoom.Abstractions.Rule.RuleParseResult.Error.init -> void
+RuleLoom.Abstractions.Rule.RuleParseResult.Index.get -> int
+RuleLoom.Abstractions.Rule.RuleParseResult.Index.init -> void
+RuleLoom.Abstractions.Rule.RuleParseResult.IsParsed.get -> bool
+RuleLoom.Abstractions.Rule.RuleParseResult.Rule.get -> RuleLoom.Abstractions.Rule.RuleDefinition?
+RuleLoom.Abstractions.Rule.RuleParseResult.Rule.init -> void
+RuleLoom.Abstractions.Rule.RuleParseResult.RuleParseResult(int Index, RuleLoom.Abstractions.Rule.RuleDefinition? Rule, RuleLoom.Abstractions.Rule.RuleParseException? Error) -> void
+RuleLoom.Abstractions.Rule.ScheduledAction
+RuleLoom.Abstractions.Rule.ScheduledAction.<Clone>$() -> RuleLoom.Abstractions.Rule.ScheduledAction!
+RuleLoom.Abstractions.Rule.ScheduledAction.ActionIndex.get -> int
+RuleLoom.Abstractions.Rule.ScheduledAction.ActionIndex.init -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.ActionName.get -> string!
+RuleLoom.Abstractions.Rule.ScheduledAction.ActionName.init -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.Deconstruct(out string! RuleId, out int ActionIndex, out string! ActionName, out System.DateTimeOffset ScheduledFor, out string? Key) -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.Equals(RuleLoom.Abstractions.Rule.ScheduledAction? other) -> bool
+RuleLoom.Abstractions.Rule.ScheduledAction.Key.get -> string?
+RuleLoom.Abstractions.Rule.ScheduledAction.Key.init -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.RuleId.get -> string!
+RuleLoom.Abstractions.Rule.ScheduledAction.RuleId.init -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.ScheduledAction(string! RuleId, int ActionIndex, string! ActionName, System.DateTimeOffset ScheduledFor, string? Key) -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.ScheduledFor.get -> System.DateTimeOffset
+RuleLoom.Abstractions.Rule.ScheduledAction.ScheduledFor.init -> void
+RuleLoom.Abstractions.Rule.ScheduledAction.ToJson() -> string!
+RuleLoom.Abstractions.Rule.SubjectIdentity
+RuleLoom.Abstractions.Rule.SubjectIdentity.Text.get -> string!
+RuleLoom.Abstractions.RuleEvent
+RuleLoom.Abstractions.RuleEvent.<Clone>$() -> RuleLoom.Abstractions.RuleEvent!
+RuleLoom.Abstractions.RuleEvent.Current.get -> object!
+RuleLoom.Abstractions.RuleEvent.Current.init -> void
+RuleLoom.Abstractions.RuleEvent.Deconstruct(out string! EventType, out object! Current, out object? Previous) -> void
+RuleLoom.Abstractions.RuleEvent.Equals(RuleLoom.Abstractions.RuleEvent? other) -> bool
+RuleLoom.Abstractions.RuleEvent.EventId.get -> string?
+RuleLoom.Abstractions.RuleEvent.EventId.init -> void
+RuleLoom.Abstractions.RuleEvent.EventType.get -> string!
+RuleLoom.Abstractions.RuleEvent.EventType.init -> void
+RuleLoom.Abstractions.RuleEvent.Metadata.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+RuleLoom.Abstractions.RuleEvent.Metadata.init -> void
+RuleLoom.Abstractions.RuleEvent.OccurredAt.get -> System.DateTimeOffset?
+RuleLoom.Abstractions.RuleEvent.OccurredAt.init -> void
+RuleLoom.Abstractions.RuleEvent.Previous.get -> object?
+RuleLoom.Abstractions.RuleEvent.Previous.init -> void
+RuleLoom.Abstractions.RuleEvent.RuleEvent(string! EventType, object! Current, object? Previous = null) -> void
+RuleLoom.Abstractions.RuleEvent.Scope.get -> string?
+RuleLoom.Abstractions.RuleEvent.Scope.init -> void
+RuleLoom.Abstractions.RuleEvent.Source.get -> string?
+RuleLoom.Abstractions.RuleEvent.Source.init -> void
+RuleLoom.Abstractions.RuleEvent.Subject.get -> string?
+RuleLoom.Abstractions.RuleEvent.Subject.init -> void
+RuleLoom.Abstractions.RuleEvent.Tenant.get -> string?
+RuleLoom.Abstractions.RuleEvent.Tenant.init -> void
+RuleLoom.Abstractions.RuleEvent.ToJson() -> string!
+RuleLoom.Abstractions.RuleLoomDiagnostics
+RuleLoom.Abstractions.RulePath
+RuleLoom.Abstractions.RulePath.Equals(RuleLoom.Abstractions.RulePath? other) -> bool
+RuleLoom.Abstractions.RulePath.InCurrentState() -> RuleLoom.Abstractions.RulePath?
+RuleLoom.Abstractions.RulePath.InPreviousState() -> RuleLoom.Abstractions.RulePath?
+RuleLoom.Abstractions.RulePath.Kind.get -> RuleLoom.Abstractions.PathKind
+RuleLoom.Abstractions.RulePath.Name.get -> string!
+RuleLoom.Abstractions.RulePath.Property.get -> string!
+RuleLoom.Abstractions.RulePath.Segments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Abstractions.Scheduling.ActionSchedule
+RuleLoom.Abstractions.Scheduling.ActionSchedule.<Clone>$() -> RuleLoom.Abstractions.Scheduling.ActionSchedule!
+RuleLoom.Abstractions.Scheduling.ActionSchedule.ActionSchedule() -> void
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Amount.get -> int?
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Amount.init -> void
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Equals(RuleLoom.Abstractions.Scheduling.ActionSchedule? other) -> bool
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Mode.get -> RuleLoom.Abstractions.Scheduling.ScheduleMode
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Mode.init -> void
+RuleLoom.Abstractions.Scheduling.ActionSchedule.ReferencePath.get -> string?
+RuleLoom.Abstractions.Scheduling.ActionSchedule.ReferencePath.init -> void
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Unit.get -> RuleLoom.Abstractions.Scheduling.ScheduleUnit?
+RuleLoom.Abstractions.Scheduling.ActionSchedule.Unit.init -> void
+RuleLoom.Abstractions.Scheduling.ScheduleMode
+RuleLoom.Abstractions.Scheduling.ScheduleMode.Advance = 2 -> RuleLoom.Abstractions.Scheduling.ScheduleMode
+RuleLoom.Abstractions.Scheduling.ScheduleMode.Delay = 1 -> RuleLoom.Abstractions.Scheduling.ScheduleMode
+RuleLoom.Abstractions.Scheduling.ScheduleMode.Immediate = 0 -> RuleLoom.Abstractions.Scheduling.ScheduleMode
+RuleLoom.Abstractions.Scheduling.ScheduleUnit
+RuleLoom.Abstractions.Scheduling.ScheduleUnit.Days = 3 -> RuleLoom.Abstractions.Scheduling.ScheduleUnit
+RuleLoom.Abstractions.Scheduling.ScheduleUnit.Hours = 2 -> RuleLoom.Abstractions.Scheduling.ScheduleUnit
+RuleLoom.Abstractions.Scheduling.ScheduleUnit.Minutes = 1 -> RuleLoom.Abstractions.Scheduling.ScheduleUnit
+RuleLoom.Abstractions.Scheduling.ScheduleUnit.Seconds = 0 -> RuleLoom.Abstractions.Scheduling.ScheduleUnit
+RuleLoom.Abstractions.Values.InvalidTemporalValueException
+RuleLoom.Abstractions.Values.InvalidTemporalValueException.InvalidTemporalValueException(string! value, string! timeZone, string? path = null) -> void
+RuleLoom.Abstractions.Values.InvalidTemporalValueException.Path.get -> string?
+RuleLoom.Abstractions.Values.InvalidTemporalValueException.TimeZone.get -> string!
+RuleLoom.Abstractions.Values.InvalidTemporalValueException.Value.get -> string!
+RuleLoom.Abstractions.Values.TemporalRules
+RuleLoom.Abstractions.Values.TemporalRules.AddDays(System.DateTimeOffset instant, int days) -> System.DateTimeOffset
+RuleLoom.Abstractions.Values.TemporalRules.GetDate(System.DateTimeOffset instant) -> System.DateOnly
+RuleLoom.Abstractions.Values.TemporalRules.GetStartOfDay(System.DateOnly date) -> System.DateTimeOffset
+RuleLoom.Abstractions.Values.TemporalRules.TemporalRules(System.TimeZoneInfo! timeZone) -> void
+RuleLoom.Abstractions.Values.TemporalRules.TimeZone.get -> System.TimeZoneInfo!
+RuleLoom.Abstractions.Values.TemporalRules.TryGetDate(object? value, out System.DateOnly date) -> bool
+RuleLoom.Abstractions.Values.TemporalRules.TryGetInstant(object? value, out System.DateTimeOffset instant) -> bool
+RuleLoom.Abstractions.Values.ValueComparer
+RuleLoom.Abstractions.Values.ValueConverter
+abstract RuleLoom.Abstractions.Context.CollectionContextProvider<TItem>.LoadAsync(RuleLoom.Abstractions.Context.ContextRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<TItem>!>
+abstract RuleLoom.Abstractions.Context.ContextProvider<TContext>.LoadAsync(RuleLoom.Abstractions.Context.ContextRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TContext?>
+const RuleLoom.Abstractions.RuleLoomDiagnostics.Name = "RuleLoom" -> string!
+override RuleLoom.Abstractions.Action.ActionRegistration.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Action.ActionRegistration.GetHashCode() -> int
+override RuleLoom.Abstractions.Action.ActionRegistration.ToString() -> string!
+override RuleLoom.Abstractions.Action.ActionResult.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Action.ActionResult.GetHashCode() -> int
+override RuleLoom.Abstractions.Action.ActionResult.ToString() -> string!
+override RuleLoom.Abstractions.CatalogContext.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.CatalogContext.GetHashCode() -> int
+override RuleLoom.Abstractions.CatalogContext.ToString() -> string!
+override RuleLoom.Abstractions.Condition.OperandProblem.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Condition.OperandProblem.GetHashCode() -> int
+override RuleLoom.Abstractions.Condition.OperandProblem.ToString() -> string!
+override RuleLoom.Abstractions.Context.ContextProviderRegistration.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Context.ContextProviderRegistration.GetHashCode() -> int
+override RuleLoom.Abstractions.Context.ContextProviderRegistration.ToString() -> string!
+override RuleLoom.Abstractions.Context.ContextRequest.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Context.ContextRequest.GetHashCode() -> int
+override RuleLoom.Abstractions.Context.ContextRequest.ToString() -> string!
+override RuleLoom.Abstractions.Rule.RuleEngineResult.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Rule.RuleEngineResult.GetHashCode() -> int
+override RuleLoom.Abstractions.Rule.RuleEngineResult.ToString() -> string!
+override RuleLoom.Abstractions.Rule.RuleExecutionResult.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Rule.RuleExecutionResult.GetHashCode() -> int
+override RuleLoom.Abstractions.Rule.RuleExecutionResult.ToString() -> string!
+override RuleLoom.Abstractions.Rule.RuleParseResult.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Rule.RuleParseResult.GetHashCode() -> int
+override RuleLoom.Abstractions.Rule.RuleParseResult.ToString() -> string!
+override RuleLoom.Abstractions.Rule.ScheduledAction.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Rule.ScheduledAction.GetHashCode() -> int
+override RuleLoom.Abstractions.Rule.ScheduledAction.ToString() -> string!
+override RuleLoom.Abstractions.Rule.SubjectIdentity.ToString() -> string!
+override RuleLoom.Abstractions.RuleEvent.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.RuleEvent.GetHashCode() -> int
+override RuleLoom.Abstractions.RuleEvent.ToString() -> string!
+override RuleLoom.Abstractions.RulePath.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.RulePath.GetHashCode() -> int
+override RuleLoom.Abstractions.RulePath.ToString() -> string!
+override RuleLoom.Abstractions.Scheduling.ActionSchedule.Equals(object? obj) -> bool
+override RuleLoom.Abstractions.Scheduling.ActionSchedule.GetHashCode() -> int
+override RuleLoom.Abstractions.Scheduling.ActionSchedule.ToString() -> string!
+static RuleLoom.Abstractions.Action.ActionNames.GetDefaultName(System.Type! actionType) -> string!
+static RuleLoom.Abstractions.Action.ActionRegistration.operator !=(RuleLoom.Abstractions.Action.ActionRegistration? left, RuleLoom.Abstractions.Action.ActionRegistration? right) -> bool
+static RuleLoom.Abstractions.Action.ActionRegistration.operator ==(RuleLoom.Abstractions.Action.ActionRegistration? left, RuleLoom.Abstractions.Action.ActionRegistration? right) -> bool
+static RuleLoom.Abstractions.Action.ActionResult.Failed(System.Exception! error, string? message = null) -> RuleLoom.Abstractions.Action.ActionResult!
+static RuleLoom.Abstractions.Action.ActionResult.Scheduled(System.DateTimeOffset scheduledFor, string? message = null) -> RuleLoom.Abstractions.Action.ActionResult!
+static RuleLoom.Abstractions.Action.ActionResult.Skipped(string? message = null) -> RuleLoom.Abstractions.Action.ActionResult!
+static RuleLoom.Abstractions.Action.ActionResult.Success(string? message = null) -> RuleLoom.Abstractions.Action.ActionResult!
+static RuleLoom.Abstractions.Action.ActionResult.operator !=(RuleLoom.Abstractions.Action.ActionResult? left, RuleLoom.Abstractions.Action.ActionResult? right) -> bool
+static RuleLoom.Abstractions.Action.ActionResult.operator ==(RuleLoom.Abstractions.Action.ActionResult? left, RuleLoom.Abstractions.Action.ActionResult? right) -> bool
+static RuleLoom.Abstractions.CatalogContext.operator !=(RuleLoom.Abstractions.CatalogContext? left, RuleLoom.Abstractions.CatalogContext? right) -> bool
+static RuleLoom.Abstractions.CatalogContext.operator ==(RuleLoom.Abstractions.CatalogContext? left, RuleLoom.Abstractions.CatalogContext? right) -> bool
+static RuleLoom.Abstractions.Condition.OperandProblem.operator !=(RuleLoom.Abstractions.Condition.OperandProblem? left, RuleLoom.Abstractions.Condition.OperandProblem? right) -> bool
+static RuleLoom.Abstractions.Condition.OperandProblem.operator ==(RuleLoom.Abstractions.Condition.OperandProblem? left, RuleLoom.Abstractions.Condition.OperandProblem? right) -> bool
+static RuleLoom.Abstractions.Context.ContextProviderRegistration.operator !=(RuleLoom.Abstractions.Context.ContextProviderRegistration? left, RuleLoom.Abstractions.Context.ContextProviderRegistration? right) -> bool
+static RuleLoom.Abstractions.Context.ContextProviderRegistration.operator ==(RuleLoom.Abstractions.Context.ContextProviderRegistration? left, RuleLoom.Abstractions.Context.ContextProviderRegistration? right) -> bool
+static RuleLoom.Abstractions.Context.ContextRequest.operator !=(RuleLoom.Abstractions.Context.ContextRequest? left, RuleLoom.Abstractions.Context.ContextRequest? right) -> bool
+static RuleLoom.Abstractions.Context.ContextRequest.operator ==(RuleLoom.Abstractions.Context.ContextRequest? left, RuleLoom.Abstractions.Context.ContextRequest? right) -> bool
+static RuleLoom.Abstractions.PreviousState.FromChanges(object! current, object! changes) -> RuleLoom.Abstractions.PreviousState!
+static RuleLoom.Abstractions.Rule.RuleEngineResult.operator !=(RuleLoom.Abstractions.Rule.RuleEngineResult? left, RuleLoom.Abstractions.Rule.RuleEngineResult? right) -> bool
+static RuleLoom.Abstractions.Rule.RuleEngineResult.operator ==(RuleLoom.Abstractions.Rule.RuleEngineResult? left, RuleLoom.Abstractions.Rule.RuleEngineResult? right) -> bool
+static RuleLoom.Abstractions.Rule.RuleExecutionResult.operator !=(RuleLoom.Abstractions.Rule.RuleExecutionResult? left, RuleLoom.Abstractions.Rule.RuleExecutionResult? right) -> bool
+static RuleLoom.Abstractions.Rule.RuleExecutionResult.operator ==(RuleLoom.Abstractions.Rule.RuleExecutionResult? left, RuleLoom.Abstractions.Rule.RuleExecutionResult? right) -> bool
+static RuleLoom.Abstractions.Rule.RuleJsonParser.Parse(string! json) -> RuleLoom.Abstractions.Rule.RuleDefinition!
+static RuleLoom.Abstractions.Rule.RuleJsonParser.ParseAsync(System.IO.Stream! jsonStream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Rule.RuleDefinition!>!
+static RuleLoom.Abstractions.Rule.RuleJsonParser.ParseEach(string! json) -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Rule.RuleParseResult!>!
+static RuleLoom.Abstractions.Rule.RuleJsonParser.ParseMany(string! json) -> System.Collections.Generic.List<RuleLoom.Abstractions.Rule.RuleDefinition!>!
+static RuleLoom.Abstractions.Rule.RuleParseResult.operator !=(RuleLoom.Abstractions.Rule.RuleParseResult? left, RuleLoom.Abstractions.Rule.RuleParseResult? right) -> bool
+static RuleLoom.Abstractions.Rule.RuleParseResult.operator ==(RuleLoom.Abstractions.Rule.RuleParseResult? left, RuleLoom.Abstractions.Rule.RuleParseResult? right) -> bool
+static RuleLoom.Abstractions.Rule.ScheduledAction.CreateKey(string! ruleId, int actionIndex, RuleLoom.Abstractions.Rule.SubjectIdentity? subject, string? tenant = null) -> string?
+static RuleLoom.Abstractions.Rule.ScheduledAction.Parse(string! json) -> RuleLoom.Abstractions.Rule.ScheduledAction!
+static RuleLoom.Abstractions.Rule.ScheduledAction.operator !=(RuleLoom.Abstractions.Rule.ScheduledAction? left, RuleLoom.Abstractions.Rule.ScheduledAction? right) -> bool
+static RuleLoom.Abstractions.Rule.ScheduledAction.operator ==(RuleLoom.Abstractions.Rule.ScheduledAction? left, RuleLoom.Abstractions.Rule.ScheduledAction? right) -> bool
+static RuleLoom.Abstractions.Rule.SubjectIdentity.From(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, object?>>! parts) -> RuleLoom.Abstractions.Rule.SubjectIdentity?
+static RuleLoom.Abstractions.Rule.SubjectIdentity.From(object? value) -> RuleLoom.Abstractions.Rule.SubjectIdentity?
+static RuleLoom.Abstractions.RuleEvent.Parse(string! json) -> RuleLoom.Abstractions.RuleEvent!
+static RuleLoom.Abstractions.RuleEvent.operator !=(RuleLoom.Abstractions.RuleEvent? left, RuleLoom.Abstractions.RuleEvent? right) -> bool
+static RuleLoom.Abstractions.RuleEvent.operator ==(RuleLoom.Abstractions.RuleEvent? left, RuleLoom.Abstractions.RuleEvent? right) -> bool
+static RuleLoom.Abstractions.RulePath.Parse(string! path) -> RuleLoom.Abstractions.RulePath!
+static RuleLoom.Abstractions.RulePath.TryParse(string! path, out RuleLoom.Abstractions.RulePath? result, out string? error) -> bool
+static RuleLoom.Abstractions.Scheduling.ActionSchedule.operator !=(RuleLoom.Abstractions.Scheduling.ActionSchedule? left, RuleLoom.Abstractions.Scheduling.ActionSchedule? right) -> bool
+static RuleLoom.Abstractions.Scheduling.ActionSchedule.operator ==(RuleLoom.Abstractions.Scheduling.ActionSchedule? left, RuleLoom.Abstractions.Scheduling.ActionSchedule? right) -> bool
+static RuleLoom.Abstractions.Values.TemporalRules.Utc.get -> RuleLoom.Abstractions.Values.TemporalRules!
+static RuleLoom.Abstractions.Values.ValueComparer.AreEqual(object? left, object? right, RuleLoom.Abstractions.Values.TemporalRules! temporalRules) -> bool
+static RuleLoom.Abstractions.Values.ValueComparer.TryCompare(object? left, object? right, RuleLoom.Abstractions.Values.TemporalRules! temporalRules, out int result) -> bool
+static RuleLoom.Abstractions.Values.ValueConverter.TryConvert(object? value, System.Type! targetType, RuleLoom.Abstractions.Values.TemporalRules! temporalRules, out object? result) -> bool
+static RuleLoom.Abstractions.Values.ValueConverter.TryConvert<T>(object? value, RuleLoom.Abstractions.Values.TemporalRules! temporalRules, out T result) -> bool

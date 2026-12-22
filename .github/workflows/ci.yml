@@ -36,7 +36,8 @@ jobs:
           --report-trx --coverage --coverage-output-format cobertura
           --results-directory ./TestResults
 
-      - name: Pack
+      # Package validation fails the pack on a breaking change since the last release (see AGENTS.md, "Public API").
+      - name: Pack and validate against the last release
         run: dotnet pack --no-build --configuration Release --output ./artifacts
 
       - name: Upload test results and coverage

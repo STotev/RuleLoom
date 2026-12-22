@@ -1,0 +1,309 @@
+#nullable enable
+RuleLoom.Schemas.CatalogAction
+RuleLoom.Schemas.CatalogAction.<Clone>$() -> RuleLoom.Schemas.CatalogAction!
+RuleLoom.Schemas.CatalogAction.CatalogAction(string! Name, string? Label, string? Description, RuleLoom.Schemas.ParametersSchemaDefinition? Parameters = null) -> void
+RuleLoom.Schemas.CatalogAction.Deconstruct(out string! Name, out string? Label, out string? Description, out RuleLoom.Schemas.ParametersSchemaDefinition? Parameters) -> void
+RuleLoom.Schemas.CatalogAction.Description.get -> string?
+RuleLoom.Schemas.CatalogAction.Description.init -> void
+RuleLoom.Schemas.CatalogAction.Equals(RuleLoom.Schemas.CatalogAction? other) -> bool
+RuleLoom.Schemas.CatalogAction.Label.get -> string?
+RuleLoom.Schemas.CatalogAction.Label.init -> void
+RuleLoom.Schemas.CatalogAction.Name.get -> string!
+RuleLoom.Schemas.CatalogAction.Name.init -> void
+RuleLoom.Schemas.CatalogAction.Parameters.get -> RuleLoom.Schemas.ParametersSchemaDefinition?
+RuleLoom.Schemas.CatalogAction.Parameters.init -> void
+RuleLoom.Schemas.CatalogDocument
+RuleLoom.Schemas.CatalogDocument.Actions.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogAction!>!
+RuleLoom.Schemas.CatalogDocument.Actions.init -> void
+RuleLoom.Schemas.CatalogDocument.CatalogDocument() -> void
+RuleLoom.Schemas.CatalogDocument.Contexts.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.ContextSchemaDefinition!>!
+RuleLoom.Schemas.CatalogDocument.Contexts.init -> void
+RuleLoom.Schemas.CatalogDocument.Events.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>!
+RuleLoom.Schemas.CatalogDocument.Events.init -> void
+RuleLoom.Schemas.CatalogDocument.Operators.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogOperator!>!
+RuleLoom.Schemas.CatalogDocument.Operators.init -> void
+RuleLoom.Schemas.CatalogDocument.Problems.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogProblem!>!
+RuleLoom.Schemas.CatalogDocument.Problems.init -> void
+RuleLoom.Schemas.CatalogDocument.TimeZone.get -> string?
+RuleLoom.Schemas.CatalogDocument.TimeZone.init -> void
+RuleLoom.Schemas.CatalogDocument.ToJson() -> string!
+RuleLoom.Schemas.CatalogDocument.Variables.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.CatalogVariable!>!
+RuleLoom.Schemas.CatalogDocument.Variables.init -> void
+RuleLoom.Schemas.CatalogEntryKind
+RuleLoom.Schemas.CatalogEntryKind.Context = 1 -> RuleLoom.Schemas.CatalogEntryKind
+RuleLoom.Schemas.CatalogEntryKind.Event = 0 -> RuleLoom.Schemas.CatalogEntryKind
+RuleLoom.Schemas.CatalogOperator
+RuleLoom.Schemas.CatalogOperator.<Clone>$() -> RuleLoom.Schemas.CatalogOperator!
+RuleLoom.Schemas.CatalogOperator.CatalogOperator(string! Name, string? Label, string? Description, int MinOperands, int? MaxOperands) -> void
+RuleLoom.Schemas.CatalogOperator.Deconstruct(out string! Name, out string? Label, out string? Description, out int MinOperands, out int? MaxOperands) -> void
+RuleLoom.Schemas.CatalogOperator.Description.get -> string?
+RuleLoom.Schemas.CatalogOperator.Description.init -> void
+RuleLoom.Schemas.CatalogOperator.Equals(RuleLoom.Schemas.CatalogOperator? other) -> bool
+RuleLoom.Schemas.CatalogOperator.Label.get -> string?
+RuleLoom.Schemas.CatalogOperator.Label.init -> void
+RuleLoom.Schemas.CatalogOperator.MaxOperands.get -> int?
+RuleLoom.Schemas.CatalogOperator.MaxOperands.init -> void
+RuleLoom.Schemas.CatalogOperator.MinOperands.get -> int
+RuleLoom.Schemas.CatalogOperator.MinOperands.init -> void
+RuleLoom.Schemas.CatalogOperator.Name.get -> string!
+RuleLoom.Schemas.CatalogOperator.Name.init -> void
+RuleLoom.Schemas.CatalogProblem
+RuleLoom.Schemas.CatalogProblem.<Clone>$() -> RuleLoom.Schemas.CatalogProblem!
+RuleLoom.Schemas.CatalogProblem.CatalogProblem(RuleLoom.Schemas.CatalogEntryKind Kind, string! Name, string! Message, string? Scope = null) -> void
+RuleLoom.Schemas.CatalogProblem.Deconstruct(out RuleLoom.Schemas.CatalogEntryKind Kind, out string! Name, out string! Message, out string? Scope) -> void
+RuleLoom.Schemas.CatalogProblem.Equals(RuleLoom.Schemas.CatalogProblem? other) -> bool
+RuleLoom.Schemas.CatalogProblem.Kind.get -> RuleLoom.Schemas.CatalogEntryKind
+RuleLoom.Schemas.CatalogProblem.Kind.init -> void
+RuleLoom.Schemas.CatalogProblem.Message.get -> string!
+RuleLoom.Schemas.CatalogProblem.Message.init -> void
+RuleLoom.Schemas.CatalogProblem.Name.get -> string!
+RuleLoom.Schemas.CatalogProblem.Name.init -> void
+RuleLoom.Schemas.CatalogProblem.Scope.get -> string?
+RuleLoom.Schemas.CatalogProblem.Scope.init -> void
+RuleLoom.Schemas.CatalogScopeSnapshot
+RuleLoom.Schemas.CatalogScopeSnapshot.ApplyTo(System.Collections.Generic.IEnumerable<RuleLoom.Schemas.EventSchemaDefinition!>! stored, bool reassignOwner = false) -> RuleLoom.Schemas.ScopeReplacement!
+RuleLoom.Schemas.CatalogScopeSnapshot.CatalogScopeSnapshot(string! scope, string! source, System.DateTimeOffset publishedAt, System.Collections.Generic.IEnumerable<RuleLoom.Schemas.EventSchemaDefinition!>! events) -> void
+RuleLoom.Schemas.CatalogScopeSnapshot.Events.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>!
+RuleLoom.Schemas.CatalogScopeSnapshot.PublishedAt.get -> System.DateTimeOffset
+RuleLoom.Schemas.CatalogScopeSnapshot.Scope.get -> string!
+RuleLoom.Schemas.CatalogScopeSnapshot.Source.get -> string!
+RuleLoom.Schemas.CatalogVariable
+RuleLoom.Schemas.CatalogVariable.<Clone>$() -> RuleLoom.Schemas.CatalogVariable!
+RuleLoom.Schemas.CatalogVariable.CatalogVariable(string! Name, string? Label, string? Description, bool HasPreviousState, RuleLoom.Schemas.ParametersSchemaDefinition? Schema = null) -> void
+RuleLoom.Schemas.CatalogVariable.Deconstruct(out string! Name, out string? Label, out string? Description, out bool HasPreviousState, out RuleLoom.Schemas.ParametersSchemaDefinition? Schema) -> void
+RuleLoom.Schemas.CatalogVariable.Description.get -> string?
+RuleLoom.Schemas.CatalogVariable.Description.init -> void
+RuleLoom.Schemas.CatalogVariable.Equals(RuleLoom.Schemas.CatalogVariable? other) -> bool
+RuleLoom.Schemas.CatalogVariable.HasPreviousState.get -> bool
+RuleLoom.Schemas.CatalogVariable.HasPreviousState.init -> void
+RuleLoom.Schemas.CatalogVariable.Label.get -> string?
+RuleLoom.Schemas.CatalogVariable.Label.init -> void
+RuleLoom.Schemas.CatalogVariable.Name.get -> string!
+RuleLoom.Schemas.CatalogVariable.Name.init -> void
+RuleLoom.Schemas.CatalogVariable.Schema.get -> RuleLoom.Schemas.ParametersSchemaDefinition?
+RuleLoom.Schemas.CatalogVariable.Schema.init -> void
+RuleLoom.Schemas.ContextBuilder<T>
+RuleLoom.Schemas.ContextBuilder<T>.Description(string! description) -> RuleLoom.Schemas.ContextBuilder<T>!
+RuleLoom.Schemas.ContextBuilder<T>.Label(string! label) -> RuleLoom.Schemas.ContextBuilder<T>!
+RuleLoom.Schemas.ContextBuilder<T>.LoadedBy(string! providerName) -> RuleLoom.Schemas.ContextBuilder<T>!
+RuleLoom.Schemas.ContextBuilder<T>.ReferencedBy<TReference>(System.Linq.Expressions.Expression<System.Func<T, TReference>!>! reference) -> RuleLoom.Schemas.ContextBuilder<T>!
+RuleLoom.Schemas.ContextDefinition
+RuleLoom.Schemas.ContextDefinition.<Clone>$() -> RuleLoom.Schemas.ContextDefinition!
+RuleLoom.Schemas.ContextDefinition.ContextDefinition(string! Name, string? Label, string? Description, RuleLoom.Schemas.ContextReference? ReferencedBy, string! Provider) -> void
+RuleLoom.Schemas.ContextDefinition.Deconstruct(out string! Name, out string? Label, out string? Description, out RuleLoom.Schemas.ContextReference? ReferencedBy, out string! Provider) -> void
+RuleLoom.Schemas.ContextDefinition.Description.get -> string?
+RuleLoom.Schemas.ContextDefinition.Description.init -> void
+RuleLoom.Schemas.ContextDefinition.Equals(RuleLoom.Schemas.ContextDefinition? other) -> bool
+RuleLoom.Schemas.ContextDefinition.Label.get -> string?
+RuleLoom.Schemas.ContextDefinition.Label.init -> void
+RuleLoom.Schemas.ContextDefinition.Name.get -> string!
+RuleLoom.Schemas.ContextDefinition.Name.init -> void
+RuleLoom.Schemas.ContextDefinition.Provider.get -> string!
+RuleLoom.Schemas.ContextDefinition.Provider.init -> void
+RuleLoom.Schemas.ContextDefinition.ReferencedBy.get -> RuleLoom.Schemas.ContextReference?
+RuleLoom.Schemas.ContextDefinition.ReferencedBy.init -> void
+RuleLoom.Schemas.ContextReference
+RuleLoom.Schemas.ContextReference.<Clone>$() -> RuleLoom.Schemas.ContextReference!
+RuleLoom.Schemas.ContextReference.ContextReference(string? Path, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Parts) -> void
+RuleLoom.Schemas.ContextReference.Deconstruct(out string? Path, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Parts) -> void
+RuleLoom.Schemas.ContextReference.Equals(RuleLoom.Schemas.ContextReference? other) -> bool
+RuleLoom.Schemas.ContextReference.IsComposite.get -> bool
+RuleLoom.Schemas.ContextReference.Parts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+RuleLoom.Schemas.ContextReference.Parts.init -> void
+RuleLoom.Schemas.ContextReference.Path.get -> string?
+RuleLoom.Schemas.ContextReference.Path.init -> void
+RuleLoom.Schemas.ContextSchema<T>
+RuleLoom.Schemas.ContextSchema<T>.Build(string! name, bool isMany = false, System.Text.Json.JsonSerializerOptions? options = null) -> RuleLoom.Schemas.ContextSchemaDefinition!
+RuleLoom.Schemas.ContextSchema<T>.ContextSchema() -> void
+RuleLoom.Schemas.ContextSchema<T>.DataType.get -> System.Type!
+RuleLoom.Schemas.ContextSchema<T>.Description(string! description) -> void
+RuleLoom.Schemas.ContextSchema<T>.Field<TProperty>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! property) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.ContextSchema<T>.Label(string! label) -> void
+RuleLoom.Schemas.ContextSchemaDefinition
+RuleLoom.Schemas.ContextSchemaDefinition.IsMany.get -> bool
+RuleLoom.Schemas.ContextSchemaDefinition.Name.get -> string!
+RuleLoom.Schemas.EventBuilder
+RuleLoom.Schemas.EventBuilder.Description(string! description) -> RuleLoom.Schemas.EventBuilder!
+RuleLoom.Schemas.EventBuilder.Label(string! label) -> RuleLoom.Schemas.EventBuilder!
+RuleLoom.Schemas.EventKey
+RuleLoom.Schemas.EventKey.Equals(RuleLoom.Schemas.EventKey other) -> bool
+RuleLoom.Schemas.EventKey.EventKey() -> void
+RuleLoom.Schemas.EventKey.EventKey(string? scope, string! eventType) -> void
+RuleLoom.Schemas.EventKey.EventType.get -> string!
+RuleLoom.Schemas.EventKey.Scope.get -> string?
+RuleLoom.Schemas.EventSchema<T>
+RuleLoom.Schemas.EventSchema<T>.Build(System.Text.Json.JsonSerializerOptions? options = null) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.EventSchema<T>.Context(string! name) -> RuleLoom.Schemas.ContextBuilder<T>!
+RuleLoom.Schemas.EventSchema<T>.Event(string! eventType) -> RuleLoom.Schemas.EventBuilder!
+RuleLoom.Schemas.EventSchema<T>.EventSchema() -> void
+RuleLoom.Schemas.EventSchema<T>.Field<TProperty>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! property) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.EventSchema<T>.Subject<TIdentity>(System.Linq.Expressions.Expression<System.Func<T, TIdentity>!>! identity) -> RuleLoom.Schemas.SubjectBuilder!
+RuleLoom.Schemas.EventSchemaDefinition
+RuleLoom.Schemas.EventSchemaDefinition.ContentHash.get -> string!
+RuleLoom.Schemas.EventSchemaDefinition.Contexts.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.ContextDefinition!>!
+RuleLoom.Schemas.EventSchemaDefinition.EventType.get -> string!
+RuleLoom.Schemas.EventSchemaDefinition.Key.get -> RuleLoom.Schemas.EventKey
+RuleLoom.Schemas.EventSchemaDefinition.Published(string! source, System.DateTimeOffset publishedAt) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.EventSchemaDefinition.PublishedAt.get -> System.DateTimeOffset?
+RuleLoom.Schemas.EventSchemaDefinition.Removed(System.DateTimeOffset removedAt) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.EventSchemaDefinition.RemovedAt.get -> System.DateTimeOffset?
+RuleLoom.Schemas.EventSchemaDefinition.Scope.get -> string?
+RuleLoom.Schemas.EventSchemaDefinition.Source.get -> string?
+RuleLoom.Schemas.EventSchemaDefinition.Subject.get -> RuleLoom.Schemas.SubjectDefinition?
+RuleLoom.Schemas.EventSchemaDefinition.WithScope(string? scope) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.FieldBuilder
+RuleLoom.Schemas.FieldBuilder.Description(string! description) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.FieldBuilder.Ignore() -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.FieldBuilder.Label(string! label) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.FieldDefinition
+RuleLoom.Schemas.FieldDefinition.<Clone>$() -> RuleLoom.Schemas.FieldDefinition!
+RuleLoom.Schemas.FieldDefinition.Description.get -> string?
+RuleLoom.Schemas.FieldDefinition.Description.init -> void
+RuleLoom.Schemas.FieldDefinition.EnumValues.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.FieldDefinition.EnumValues.init -> void
+RuleLoom.Schemas.FieldDefinition.Equals(RuleLoom.Schemas.FieldDefinition? other) -> bool
+RuleLoom.Schemas.FieldDefinition.FieldDefinition() -> void
+RuleLoom.Schemas.FieldDefinition.Fields.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>!
+RuleLoom.Schemas.FieldDefinition.Fields.init -> void
+RuleLoom.Schemas.FieldDefinition.IsNullable.get -> bool
+RuleLoom.Schemas.FieldDefinition.IsNullable.init -> void
+RuleLoom.Schemas.FieldDefinition.IsRequired.get -> bool
+RuleLoom.Schemas.FieldDefinition.IsRequired.init -> void
+RuleLoom.Schemas.FieldDefinition.Items.get -> RuleLoom.Schemas.FieldDefinition?
+RuleLoom.Schemas.FieldDefinition.Items.init -> void
+RuleLoom.Schemas.FieldDefinition.Label.get -> string?
+RuleLoom.Schemas.FieldDefinition.Label.init -> void
+RuleLoom.Schemas.FieldDefinition.Name.get -> string!
+RuleLoom.Schemas.FieldDefinition.Name.init -> void
+RuleLoom.Schemas.FieldDefinition.Type.get -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldDefinition.Type.init -> void
+RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Any = 9 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Array = 8 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Boolean = 3 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Date = 5 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.DateTime = 4 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Enum = 6 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Integer = 1 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Number = 2 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.Object = 7 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.FieldType.String = 0 -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.ICatalogStore
+RuleLoom.Schemas.ICatalogStore.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.CatalogDocument!>
+RuleLoom.Schemas.ICatalogStore.ReplaceScopeAsync(RuleLoom.Schemas.CatalogScopeSnapshot! snapshot, bool reassignOwner = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
+RuleLoom.Schemas.ICatalogStore.SaveAsync(RuleLoom.Schemas.CatalogDocument! document, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+RuleLoom.Schemas.IContextSchema
+RuleLoom.Schemas.IContextSchema.Build(string! name, bool isMany = false, System.Text.Json.JsonSerializerOptions? options = null) -> RuleLoom.Schemas.ContextSchemaDefinition!
+RuleLoom.Schemas.IContextSchema.DataType.get -> System.Type!
+RuleLoom.Schemas.IEventSchema
+RuleLoom.Schemas.IEventSchema.Build(System.Text.Json.JsonSerializerOptions? options = null) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.InMemoryCatalogStore
+RuleLoom.Schemas.InMemoryCatalogStore.InMemoryCatalogStore() -> void
+RuleLoom.Schemas.InMemoryCatalogStore.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.CatalogDocument!>
+RuleLoom.Schemas.InMemoryCatalogStore.ReplaceScopeAsync(RuleLoom.Schemas.CatalogScopeSnapshot! snapshot, bool reassignOwner = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
+RuleLoom.Schemas.InMemoryCatalogStore.SaveAsync(RuleLoom.Schemas.CatalogDocument! document, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+RuleLoom.Schemas.ParametersSchema<T>
+RuleLoom.Schemas.ParametersSchema<T>.Build() -> RuleLoom.Schemas.ParametersSchemaDefinition!
+RuleLoom.Schemas.ParametersSchema<T>.Parameter<TProperty>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! parameter) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.ParametersSchema<T>.ParametersSchema() -> void
+RuleLoom.Schemas.ParametersSchemaDefinition
+RuleLoom.Schemas.SchemaCollection
+RuleLoom.Schemas.SchemaCollection.Add(RuleLoom.Schemas.IEventSchema! schema) -> RuleLoom.Schemas.SchemaCollection!
+RuleLoom.Schemas.SchemaCollection.Add<TSchema>() -> RuleLoom.Schemas.SchemaCollection!
+RuleLoom.Schemas.SchemaCollection.AddFromAssembly(System.Reflection.Assembly! assembly) -> RuleLoom.Schemas.SchemaCollection!
+RuleLoom.Schemas.SchemaCollection.AddFromAssemblyOf<T>() -> RuleLoom.Schemas.SchemaCollection!
+RuleLoom.Schemas.SchemaCollection.Build() -> RuleLoom.Schemas.CatalogDocument!
+RuleLoom.Schemas.SchemaCollection.SchemaCollection(System.Text.Json.JsonSerializerOptions? options = null) -> void
+RuleLoom.Schemas.SchemaCollection.ToJson() -> string!
+RuleLoom.Schemas.SchemaCollection.UseScope(string! scope) -> RuleLoom.Schemas.SchemaCollection!
+RuleLoom.Schemas.SchemaDefinition
+RuleLoom.Schemas.SchemaDefinition.Description.get -> string?
+RuleLoom.Schemas.SchemaDefinition.Fields.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>!
+RuleLoom.Schemas.SchemaDefinition.Label.get -> string?
+RuleLoom.Schemas.SchemaDefinition.ToJson() -> string!
+RuleLoom.Schemas.ScopeOwnershipException
+RuleLoom.Schemas.ScopeOwnershipException.Owner.get -> string?
+RuleLoom.Schemas.ScopeOwnershipException.Publisher.get -> string!
+RuleLoom.Schemas.ScopeOwnershipException.Scope.get -> string!
+RuleLoom.Schemas.ScopeOwnershipException.ScopeOwnershipException(string! scope, string? owner, string! publisher) -> void
+RuleLoom.Schemas.ScopeReplacement
+RuleLoom.Schemas.ScopeReplacement.<Clone>$() -> RuleLoom.Schemas.ScopeReplacement!
+RuleLoom.Schemas.ScopeReplacement.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.ScopeReplacement.Added.init -> void
+RuleLoom.Schemas.ScopeReplacement.Changed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.ScopeReplacement.Changed.init -> void
+RuleLoom.Schemas.ScopeReplacement.Deconstruct(out System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>! Events, out System.Collections.Generic.IReadOnlyList<string!>! Added, out System.Collections.Generic.IReadOnlyList<string!>! Changed, out System.Collections.Generic.IReadOnlyList<string!>! Removed) -> void
+RuleLoom.Schemas.ScopeReplacement.Equals(RuleLoom.Schemas.ScopeReplacement? other) -> bool
+RuleLoom.Schemas.ScopeReplacement.Events.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>!
+RuleLoom.Schemas.ScopeReplacement.Events.init -> void
+RuleLoom.Schemas.ScopeReplacement.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.ScopeReplacement.Removed.init -> void
+RuleLoom.Schemas.ScopeReplacement.ScopeReplacement(System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>! Events, System.Collections.Generic.IReadOnlyList<string!>! Added, System.Collections.Generic.IReadOnlyList<string!>! Changed, System.Collections.Generic.IReadOnlyList<string!>! Removed) -> void
+RuleLoom.Schemas.SubjectBuilder
+RuleLoom.Schemas.SubjectBuilder.LoadedBy(string! providerName) -> RuleLoom.Schemas.SubjectBuilder!
+RuleLoom.Schemas.SubjectDefinition
+RuleLoom.Schemas.SubjectDefinition.<Clone>$() -> RuleLoom.Schemas.SubjectDefinition!
+RuleLoom.Schemas.SubjectDefinition.Deconstruct(out RuleLoom.Schemas.ContextReference! Identity, out string? Provider) -> void
+RuleLoom.Schemas.SubjectDefinition.Equals(RuleLoom.Schemas.SubjectDefinition? other) -> bool
+RuleLoom.Schemas.SubjectDefinition.Identity.get -> RuleLoom.Schemas.ContextReference!
+RuleLoom.Schemas.SubjectDefinition.Identity.init -> void
+RuleLoom.Schemas.SubjectDefinition.Provider.get -> string?
+RuleLoom.Schemas.SubjectDefinition.Provider.init -> void
+RuleLoom.Schemas.SubjectDefinition.SubjectDefinition(RuleLoom.Schemas.ContextReference! Identity, string? Provider) -> void
+const RuleLoom.Schemas.CatalogDocument.FormatVersion = 1 -> int
+override RuleLoom.Schemas.CatalogAction.Equals(object? obj) -> bool
+override RuleLoom.Schemas.CatalogAction.GetHashCode() -> int
+override RuleLoom.Schemas.CatalogAction.ToString() -> string!
+override RuleLoom.Schemas.CatalogOperator.Equals(object? obj) -> bool
+override RuleLoom.Schemas.CatalogOperator.GetHashCode() -> int
+override RuleLoom.Schemas.CatalogOperator.ToString() -> string!
+override RuleLoom.Schemas.CatalogProblem.Equals(object? obj) -> bool
+override RuleLoom.Schemas.CatalogProblem.GetHashCode() -> int
+override RuleLoom.Schemas.CatalogProblem.ToString() -> string!
+override RuleLoom.Schemas.CatalogVariable.Equals(object? obj) -> bool
+override RuleLoom.Schemas.CatalogVariable.GetHashCode() -> int
+override RuleLoom.Schemas.CatalogVariable.ToString() -> string!
+override RuleLoom.Schemas.ContextDefinition.Equals(object? obj) -> bool
+override RuleLoom.Schemas.ContextDefinition.GetHashCode() -> int
+override RuleLoom.Schemas.ContextDefinition.ToString() -> string!
+override RuleLoom.Schemas.ContextReference.Equals(object? obj) -> bool
+override RuleLoom.Schemas.ContextReference.GetHashCode() -> int
+override RuleLoom.Schemas.ContextReference.ToString() -> string!
+override RuleLoom.Schemas.EventKey.GetHashCode() -> int
+override RuleLoom.Schemas.EventKey.ToString() -> string!
+override RuleLoom.Schemas.FieldDefinition.Equals(object? obj) -> bool
+override RuleLoom.Schemas.FieldDefinition.GetHashCode() -> int
+override RuleLoom.Schemas.FieldDefinition.ToString() -> string!
+override RuleLoom.Schemas.ScopeReplacement.Equals(object? obj) -> bool
+override RuleLoom.Schemas.ScopeReplacement.GetHashCode() -> int
+override RuleLoom.Schemas.ScopeReplacement.ToString() -> string!
+override RuleLoom.Schemas.SubjectDefinition.Equals(object? obj) -> bool
+override RuleLoom.Schemas.SubjectDefinition.GetHashCode() -> int
+override RuleLoom.Schemas.SubjectDefinition.ToString() -> string!
+static RuleLoom.Schemas.CatalogAction.operator !=(RuleLoom.Schemas.CatalogAction? left, RuleLoom.Schemas.CatalogAction? right) -> bool
+static RuleLoom.Schemas.CatalogAction.operator ==(RuleLoom.Schemas.CatalogAction? left, RuleLoom.Schemas.CatalogAction? right) -> bool
+static RuleLoom.Schemas.CatalogDocument.Parse(string! json) -> RuleLoom.Schemas.CatalogDocument!
+static RuleLoom.Schemas.CatalogOperator.operator !=(RuleLoom.Schemas.CatalogOperator? left, RuleLoom.Schemas.CatalogOperator? right) -> bool
+static RuleLoom.Schemas.CatalogOperator.operator ==(RuleLoom.Schemas.CatalogOperator? left, RuleLoom.Schemas.CatalogOperator? right) -> bool
+static RuleLoom.Schemas.CatalogProblem.operator !=(RuleLoom.Schemas.CatalogProblem? left, RuleLoom.Schemas.CatalogProblem? right) -> bool
+static RuleLoom.Schemas.CatalogProblem.operator ==(RuleLoom.Schemas.CatalogProblem? left, RuleLoom.Schemas.CatalogProblem? right) -> bool
+static RuleLoom.Schemas.CatalogVariable.operator !=(RuleLoom.Schemas.CatalogVariable? left, RuleLoom.Schemas.CatalogVariable? right) -> bool
+static RuleLoom.Schemas.CatalogVariable.operator ==(RuleLoom.Schemas.CatalogVariable? left, RuleLoom.Schemas.CatalogVariable? right) -> bool
+static RuleLoom.Schemas.ContextDefinition.operator !=(RuleLoom.Schemas.ContextDefinition? left, RuleLoom.Schemas.ContextDefinition? right) -> bool
+static RuleLoom.Schemas.ContextDefinition.operator ==(RuleLoom.Schemas.ContextDefinition? left, RuleLoom.Schemas.ContextDefinition? right) -> bool
+static RuleLoom.Schemas.ContextReference.operator !=(RuleLoom.Schemas.ContextReference? left, RuleLoom.Schemas.ContextReference? right) -> bool
+static RuleLoom.Schemas.ContextReference.operator ==(RuleLoom.Schemas.ContextReference? left, RuleLoom.Schemas.ContextReference? right) -> bool
+static RuleLoom.Schemas.ContextSchemaDefinition.Parse(string! json) -> RuleLoom.Schemas.ContextSchemaDefinition!
+static RuleLoom.Schemas.EventKey.operator !=(RuleLoom.Schemas.EventKey left, RuleLoom.Schemas.EventKey right) -> bool
+static RuleLoom.Schemas.EventKey.operator ==(RuleLoom.Schemas.EventKey left, RuleLoom.Schemas.EventKey right) -> bool
+static RuleLoom.Schemas.EventSchemaDefinition.Parse(string! json) -> RuleLoom.Schemas.EventSchemaDefinition!
+static RuleLoom.Schemas.FieldDefinition.Find(System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>! fields, string! name) -> RuleLoom.Schemas.FieldDefinition?
+static RuleLoom.Schemas.FieldDefinition.operator !=(RuleLoom.Schemas.FieldDefinition? left, RuleLoom.Schemas.FieldDefinition? right) -> bool
+static RuleLoom.Schemas.FieldDefinition.operator ==(RuleLoom.Schemas.FieldDefinition? left, RuleLoom.Schemas.FieldDefinition? right) -> bool
+static RuleLoom.Schemas.ParametersSchemaDefinition.JsonOptions.get -> System.Text.Json.JsonSerializerOptions!
+static RuleLoom.Schemas.ParametersSchemaDefinition.Parse(string! json) -> RuleLoom.Schemas.ParametersSchemaDefinition!
+static RuleLoom.Schemas.ScopeReplacement.operator !=(RuleLoom.Schemas.ScopeReplacement? left, RuleLoom.Schemas.ScopeReplacement? right) -> bool
+static RuleLoom.Schemas.ScopeReplacement.operator ==(RuleLoom.Schemas.ScopeReplacement? left, RuleLoom.Schemas.ScopeReplacement? right) -> bool
+static RuleLoom.Schemas.SubjectDefinition.operator !=(RuleLoom.Schemas.SubjectDefinition? left, RuleLoom.Schemas.SubjectDefinition? right) -> bool
+static RuleLoom.Schemas.SubjectDefinition.operator ==(RuleLoom.Schemas.SubjectDefinition? left, RuleLoom.Schemas.SubjectDefinition? right) -> bool
+~override RuleLoom.Schemas.EventKey.Equals(object obj) -> bool

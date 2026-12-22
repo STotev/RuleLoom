@@ -1,0 +1,79 @@
+#nullable enable
+RuleLoom.Actions.ConsoleLogAction
+RuleLoom.Actions.ConsoleLogAction.ConsoleLogAction() -> void
+RuleLoom.Actions.ConsoleLogAction.ExecuteAsync(RuleLoom.Abstractions.Action.ActionDefinition! action, RuleLoom.Abstractions.EvaluationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Action.ActionResult!>!
+RuleLoom.Actions.DirectActionFactory
+RuleLoom.Actions.DirectActionFactory.Add(RuleLoom.Abstractions.Action.IAction! action) -> RuleLoom.Actions.DirectActionFactory!
+RuleLoom.Actions.DirectActionFactory.Create(RuleLoom.Abstractions.Action.ActionRegistration! action) -> RuleLoom.Abstractions.Action.IAction!
+RuleLoom.Actions.DirectActionFactory.DirectActionFactory() -> void
+RuleLoom.Actions.DirectActionFactory.DirectActionFactory(System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Action.IAction!>! actions) -> void
+RuleLoom.CatalogBuilder
+RuleLoom.CatalogBuilder.AddAction<TAction, TDescriptor>(string? name = null) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddAction<TAction>(string? name = null) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddContextProvider<TProvider, TSchema>(string! name) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddContextProvider<TProvider>(string! name) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddEvent<TSchema>() -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddFromAssemblyOf<T>() -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddOperator(RuleLoom.Abstractions.Condition.IConditionOperator! operator) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.AddOperator<TOperator>() -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.Build() -> RuleLoom.Abstractions.Catalog!
+RuleLoom.CatalogBuilder.BuildAsync(RuleLoom.Schemas.ICatalogStore! store, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Catalog!>!
+RuleLoom.CatalogBuilder.CatalogBuilder() -> void
+RuleLoom.CatalogBuilder.RemoveBuiltInOperators() -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.RemoveOperator(string! name) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.UseJsonOptions(System.Text.Json.JsonSerializerOptions! options) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.UseScope(string! scope) -> RuleLoom.CatalogBuilder!
+RuleLoom.CatalogBuilder.UseTimeZone(string! timeZoneId) -> RuleLoom.CatalogBuilder!
+RuleLoom.Contexts.DirectContextProviderFactory
+RuleLoom.Contexts.DirectContextProviderFactory.Add(RuleLoom.Abstractions.Context.IContextProvider! provider) -> RuleLoom.Contexts.DirectContextProviderFactory!
+RuleLoom.Contexts.DirectContextProviderFactory.Create(RuleLoom.Abstractions.Context.ContextProviderRegistration! provider) -> RuleLoom.Abstractions.Context.IContextProvider!
+RuleLoom.Contexts.DirectContextProviderFactory.DirectContextProviderFactory() -> void
+RuleLoom.Engine.RuleEngine
+RuleLoom.Engine.RuleEngine.ExecuteAsync(RuleLoom.Abstractions.RuleEvent! event, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Rule.RuleDefinition!>! rules, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Rule.RuleEngineResult!>!
+RuleLoom.Engine.RuleEngine.ExecuteAsync(string! eventType, object! current, object? previous, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Rule.RuleDefinition!>! rules, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Rule.RuleEngineResult!>!
+RuleLoom.Engine.RuleEngine.ExecuteAsync(string! eventType, object! data, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Rule.RuleDefinition!>! rules, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Rule.RuleEngineResult!>!
+RuleLoom.Engine.RuleEngine.ExecuteScheduledAsync(RuleLoom.Abstractions.Rule.ScheduledAction! scheduled, RuleLoom.Abstractions.RuleEvent! storedEvent, System.Collections.Generic.IEnumerable<RuleLoom.Abstractions.Rule.RuleDefinition!>! rules, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Action.ActionResult!>!
+RuleLoom.Engine.RuleEngine.RuleEngine(RuleLoom.Abstractions.Catalog! catalog, RuleLoom.Abstractions.Action.IActionFactory? actions = null, RuleLoom.Abstractions.Context.IContextProviderFactory? contextProviders = null, System.TimeProvider? timeProvider = null, RuleLoom.Engine.RuleEngineOptions? options = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) -> void
+RuleLoom.Engine.RuleEngineOptions
+RuleLoom.Engine.RuleEngineOptions.OverdueGracePeriod.get -> System.TimeSpan
+RuleLoom.Engine.RuleEngineOptions.OverdueGracePeriod.set -> void
+RuleLoom.Engine.RuleEngineOptions.RuleEngineOptions() -> void
+RuleLoom.Engine.RuleEngineOptions.SkipOverdueActions.get -> bool
+RuleLoom.Engine.RuleEngineOptions.SkipOverdueActions.set -> void
+RuleLoom.Evaluators.ConditionEvaluator
+RuleLoom.Evaluators.ConditionEvaluator.ConditionEvaluator(RuleLoom.Abstractions.Catalog! catalog) -> void
+RuleLoom.Evaluators.ConditionEvaluator.Evaluate(RuleLoom.Abstractions.EvaluationContext! context, RuleLoom.Abstractions.Condition.ConditionNode! node) -> bool
+RuleLoom.Operators.BuiltInOperators
+RuleLoom.Validation.RuleValidationError
+RuleLoom.Validation.RuleValidationError.<Clone>$() -> RuleLoom.Validation.RuleValidationError!
+RuleLoom.Validation.RuleValidationError.Deconstruct(out string! Path, out string! Message) -> void
+RuleLoom.Validation.RuleValidationError.Equals(RuleLoom.Validation.RuleValidationError? other) -> bool
+RuleLoom.Validation.RuleValidationError.Message.get -> string!
+RuleLoom.Validation.RuleValidationError.Message.init -> void
+RuleLoom.Validation.RuleValidationError.Path.get -> string!
+RuleLoom.Validation.RuleValidationError.Path.init -> void
+RuleLoom.Validation.RuleValidationError.RuleValidationError(string! Path, string! Message) -> void
+RuleLoom.Validation.RuleValidationResult
+RuleLoom.Validation.RuleValidationResult.<Clone>$() -> RuleLoom.Validation.RuleValidationResult!
+RuleLoom.Validation.RuleValidationResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Errors) -> void
+RuleLoom.Validation.RuleValidationResult.Equals(RuleLoom.Validation.RuleValidationResult? other) -> bool
+RuleLoom.Validation.RuleValidationResult.Errors.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>!
+RuleLoom.Validation.RuleValidationResult.Errors.init -> void
+RuleLoom.Validation.RuleValidationResult.IsValid.get -> bool
+RuleLoom.Validation.RuleValidationResult.RuleValidationResult(System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Errors) -> void
+RuleLoom.Validation.RuleValidationResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>!
+RuleLoom.Validation.RuleValidationResult.Warnings.init -> void
+RuleLoom.Validation.RuleValidator
+RuleLoom.Validation.RuleValidator.RuleValidator(RuleLoom.Abstractions.Catalog! catalog) -> void
+RuleLoom.Validation.RuleValidator.Validate(RuleLoom.Abstractions.Rule.RuleDefinition! rule) -> RuleLoom.Validation.RuleValidationResult!
+override RuleLoom.Validation.RuleValidationError.Equals(object? obj) -> bool
+override RuleLoom.Validation.RuleValidationError.GetHashCode() -> int
+override RuleLoom.Validation.RuleValidationError.ToString() -> string!
+override RuleLoom.Validation.RuleValidationResult.Equals(object? obj) -> bool
+override RuleLoom.Validation.RuleValidationResult.GetHashCode() -> int
+override RuleLoom.Validation.RuleValidationResult.ToString() -> string!
+static RuleLoom.Operators.BuiltInOperators.Create() -> System.Collections.Generic.IReadOnlyList<RuleLoom.Abstractions.Condition.IConditionOperator!>!
+static RuleLoom.Validation.RuleValidationError.operator !=(RuleLoom.Validation.RuleValidationError? left, RuleLoom.Validation.RuleValidationError? right) -> bool
+static RuleLoom.Validation.RuleValidationError.operator ==(RuleLoom.Validation.RuleValidationError? left, RuleLoom.Validation.RuleValidationError? right) -> bool
+static RuleLoom.Validation.RuleValidationResult.operator !=(RuleLoom.Validation.RuleValidationResult? left, RuleLoom.Validation.RuleValidationResult? right) -> bool
+static RuleLoom.Validation.RuleValidationResult.operator ==(RuleLoom.Validation.RuleValidationResult? left, RuleLoom.Validation.RuleValidationResult? right) -> bool

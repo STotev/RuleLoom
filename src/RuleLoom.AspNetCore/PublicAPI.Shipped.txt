@@ -1,0 +1,25 @@
+#nullable enable
+Microsoft.AspNetCore.Builder.RuleLoomEndpointRouteBuilderExtensions
+RuleLoom.AspNetCore.RuleValidationResponse
+RuleLoom.AspNetCore.RuleValidationResponse.<Clone>$() -> RuleLoom.AspNetCore.RuleValidationResponse!
+RuleLoom.AspNetCore.RuleValidationResponse.Deconstruct(out int? Index, out string? Id, out bool Parsed, out bool IsValid, out System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Errors, out System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Warnings) -> void
+RuleLoom.AspNetCore.RuleValidationResponse.Equals(RuleLoom.AspNetCore.RuleValidationResponse? other) -> bool
+RuleLoom.AspNetCore.RuleValidationResponse.Errors.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>!
+RuleLoom.AspNetCore.RuleValidationResponse.Errors.init -> void
+RuleLoom.AspNetCore.RuleValidationResponse.Id.get -> string?
+RuleLoom.AspNetCore.RuleValidationResponse.Id.init -> void
+RuleLoom.AspNetCore.RuleValidationResponse.Index.get -> int?
+RuleLoom.AspNetCore.RuleValidationResponse.Index.init -> void
+RuleLoom.AspNetCore.RuleValidationResponse.IsValid.get -> bool
+RuleLoom.AspNetCore.RuleValidationResponse.IsValid.init -> void
+RuleLoom.AspNetCore.RuleValidationResponse.Parsed.get -> bool
+RuleLoom.AspNetCore.RuleValidationResponse.Parsed.init -> void
+RuleLoom.AspNetCore.RuleValidationResponse.RuleValidationResponse(int? Index, string? Id, bool Parsed, bool IsValid, System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Errors, System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>! Warnings) -> void
+RuleLoom.AspNetCore.RuleValidationResponse.Warnings.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Validation.RuleValidationError!>!
+RuleLoom.AspNetCore.RuleValidationResponse.Warnings.init -> void
+override RuleLoom.AspNetCore.RuleValidationResponse.Equals(object? obj) -> bool
+override RuleLoom.AspNetCore.RuleValidationResponse.GetHashCode() -> int
+override RuleLoom.AspNetCore.RuleValidationResponse.ToString() -> string!
+static Microsoft.AspNetCore.Builder.RuleLoomEndpointRouteBuilderExtensions.MapRuleLoom(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! prefix) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static RuleLoom.AspNetCore.RuleValidationResponse.operator !=(RuleLoom.AspNetCore.RuleValidationResponse? left, RuleLoom.AspNetCore.RuleValidationResponse? right) -> bool
+static RuleLoom.AspNetCore.RuleValidationResponse.operator ==(RuleLoom.AspNetCore.RuleValidationResponse? left, RuleLoom.AspNetCore.RuleValidationResponse? right) -> bool

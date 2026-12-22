@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<!-- Intended breaking changes since the baseline version (src/Directory.Build.props), each with its reason. -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!-- #175: implementation types are internal; use EvaluationContext.Resolve, BuiltInOperators.Create() and AddRuleLoom. -->
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Extensions.DependencyInjection.ServiceProviderActionFactory</Target>
+    <Left>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Left>
+    <Right>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Extensions.DependencyInjection.ServiceProviderContextProviderFactory</Target>
+    <Left>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Left>
+    <Right>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+
+  <!-- #175: UseStore is renamed UseCatalogStore. -->
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseStore(RuleLoom.Schemas.ICatalogStore)</Target>
+    <Left>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Left>
+    <Right>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseStore``1</Target>
+    <Left>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Left>
+    <Right>lib/net10.0/RuleLoom.Extensions.DependencyInjection.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>
