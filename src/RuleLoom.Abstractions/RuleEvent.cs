@@ -6,7 +6,7 @@ using RuleLoom.Abstractions.Rule;
 namespace RuleLoom.Abstractions;
 
 /// <summary>
-/// An event as rules see it: its type and state, and what the app knows about it besides (its id, subject, source, time
+/// An event as rules see it: its type and state, and what the app knows about it besides (its id, subject, source, time,
 /// scope, tenant and app-defined metadata). Rules read the envelope with <c>$event.</c> paths
 /// (<c>$event.OccurredAt</c>, <c>$event.Metadata.region</c>); actions and operators read it from
 /// <see cref="EvaluationContext.Event"/>. RuleLoom defines the envelope and its JSON (<see cref="ToJson"/>,

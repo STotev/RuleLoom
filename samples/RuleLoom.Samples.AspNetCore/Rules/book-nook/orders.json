@@ -18,8 +18,8 @@
     "actions": [
       {
         "action": "send-email",
-        "parameters": { "to": { "$path": "Customer.Email" }, "subject": "Your books are waiting: payment is due in 20 seconds" },
-        "schedule": { "mode": "Advance", "amount": 20, "unit": "Seconds", "referencePath": "PaymentDueAt" }
+        "parameters": { "to": { "$path": "Customer.Email" }, "subject": "Your books are waiting: payment is due in 30 seconds" },
+        "schedule": { "mode": "Advance", "amount": 30, "unit": "Seconds", "referencePath": "PaymentDueAt" }
       }
     ]
   }
