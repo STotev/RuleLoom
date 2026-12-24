@@ -26,18 +26,18 @@ public sealed class ActivityFeed
         return entry;
     }
 
-    public IReadOnlyList<ActivityEntry> Latest()
+    public IReadOnlyList<ActivityEntry> Latest(string shop)
     {
         lock (_entries)
-            return _entries.ToList();
+            return _entries.Where(e => e.Shop == shop).ToList();
     }
 }
 
 /// <param name="Kind"><c>event</c> (an event's rules ran) or <c>scheduled</c> (a scheduled action came due).</param>
-public sealed record ActivityEntry(DateTimeOffset At, string Kind, string Title, string? Order, IReadOnlyList<RuleOutcome> Rules)
+public sealed record ActivityEntry(DateTimeOffset At, string Shop, string Kind, string Title, string? Order, IReadOnlyList<RuleOutcome> Rules)
 {
     public static ActivityEntry ForEvent(RuleEvent @event, RuleEngineResult result, DateTimeOffset at) =>
-        new(at, "event", @event.EventType, OrderNumberOf(@event), result.Rules.Select(rule => new RuleOutcome(
+        new(at, @event.Tenant!, "event", @event.EventType, OrderNumberOf(@event), result.Rules.Select(rule => new RuleOutcome(
             rule.RuleId, rule.RuleName, rule.Status.ToString(), rule.Error?.Message,
             rule.ActionResults.Select(ActionOutcome.From).ToList())).ToList());
 
@@ -47,7 +47,7 @@ public sealed record ActivityEntry(DateTimeOffset At, string Kind, string Title,
         var ruleName = rules.FirstOrDefault(r => r.Id == scheduled.RuleId)?.Name ?? scheduled.RuleId;
         var outcome = new RuleOutcome(scheduled.RuleId, ruleName, "Due", null, [ActionOutcome.From(result)]);
 
-        return new(at, "scheduled", $"Scheduled by {@event.EventType}", OrderNumberOf(@event), [outcome]);
+        return new(at, @event.Tenant!, "scheduled", $"Scheduled by {@event.EventType}", OrderNumberOf(@event), [outcome]);
     }
 
     // The event raised in-process carries an Order; the one stored with a scheduled action is JSON.

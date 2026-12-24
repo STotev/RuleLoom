@@ -66,9 +66,10 @@
 </head>
 <body>
 <header>
-  <h1>Demo shop</h1>
-  <span>Its business rules run on RuleLoom, from the JSON files in <code>Rules/</code>.</span>
-  <a href="/rules/catalog" target="_blank">Catalog</a>
+  <h1>Demo shops</h1>
+  <select id="shop" aria-label="Shop"></select>
+  <span>Each shop is a tenant with its own rules, from the JSON files in <code>Rules/<span id="folder"></span>/</code>.</span>
+  <a href="/rules/catalog?scope=orders" target="_blank">Catalog</a>
 </header>
 
 <main>
@@ -128,6 +129,8 @@
     return s > 0 ? `in ${s}s` : `${-s}s ago`;
   }
 
+  const base = () => `/shops/${$("shop").value}`;
+
   async function get(url) {
     const response = await fetch(url);
     return response.json();
@@ -140,7 +143,7 @@
 
   $("place").addEventListener("submit", e => {
     e.preventDefault();
-    post("/orders", {
+    post(`${base()}/orders`, {
       customerEmail: $("customer").value,
       total: Number($("total").value),
       itemCount: Number($("items").value),
@@ -148,8 +151,8 @@
     });
   });
 
-  window.pay = number => post(`/orders/${number}/pay`);
-  window.ship = number => post(`/orders/${number}/ship`);
+  window.pay = number => post(`${base()}/orders/${number}/pay`);
+  window.ship = number => post(`${base()}/orders/${number}/ship`);
 
   function renderOrders(orders) {
     if (!orders.length) return `<p class="empty">No orders yet: place one above.</p>`;
@@ -212,9 +215,11 @@
   }
 
   async function refresh() {
+    const shop = base();
     const [orders, activity, emails, rules] = await Promise.all([
-      get("/orders"), get("/demo/activity"), get("/demo/emails"), get("/demo/rules")
+      get(`${shop}/orders`), get(`${shop}/demo/activity`), get(`${shop}/demo/emails`), get(`${shop}/demo/rules`)
     ]);
+    if (shop !== base()) return;   // another shop was picked meanwhile
     $("orders").innerHTML = renderOrders(orders);
     $("activity").innerHTML = renderActivity(activity);
     $("emails").innerHTML = renderEmails(emails);
@@ -222,11 +227,20 @@
     firstLoad = false;
   }
 
-  (async () => {
-    const customers = await get("/demo/customers");
+  async function showShop() {
+    firstLoad = true;
+    $("folder").textContent = $("shop").value;
+    const customers = await get(`${base()}/demo/customers`);
     $("customer").innerHTML = customers.map(c => `<option value="${esc(c.email)}">${esc(c.name)} (${esc(c.tier)})</option>`).join("")
       + `<option value="guest@example.com">A guest</option>`;
     await refresh();
+  }
+
+  $("shop").addEventListener("change", showShop);
+
+  (async () => {
+    $("shop").innerHTML = (await get("/shops")).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    await showShop();
     setInterval(refresh, 1500);
   })();
 </script>

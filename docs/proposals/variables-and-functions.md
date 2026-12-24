@@ -1,7 +1,9 @@
 # Proposal: variables, contexts and functions as registered objects
 
-**Status:** proposal, reviewed in a design review (grilling) on 2026-11-28; decisions below. Next: a PRD per release
-(0.9.0 for the path model, a 1.x minor for functions) with phase issues, and a spec per slice in `docs/specs/`.
+**Status:** reviewed in a design review (grilling) on 2026-11-28; decisions below. The path model is built in **0.9.0**
+([path variables](../specs/2026-11-29-path-variables-design.md), [`changed` without a previous
+state](../specs/2026-11-29-changed-without-previous-design.md)); where they differ, the specs are right. Functions are
+still a proposal, for a 1.x minor.
 **Written:** 2026-11-28. **Replaces:** the "Path variables and functions (for consideration)" ideas in the
 [roadmap](../roadmap.md) backlog.
 **Breaking:** yes, for the public C# API (not for rule JSON). Ships before 1.0.

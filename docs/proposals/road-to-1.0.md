@@ -1,7 +1,11 @@
 # Proposal: the road to 1.0
 
-**Status:** decided in a design review (grilling) on 2026-11-28/29. Next: a PRD per release with phase issues, and a
-spec per slice in `docs/specs/`.
+**Status:** decided in a design review (grilling) on 2026-11-28/29. The **0.9.0** part is built
+([PRD #170](https://github.com/STotev/RuleLoom/issues/170)): [scope](../specs/2026-11-29-scope-design.md) (decisions 1–3, 9,
+13), [tenant](../specs/2026-11-29-tenant-design.md) (1, 4, 13), [scope
+snapshots and the document's format version](../specs/2026-11-29-scope-snapshots-design.md) (6, 7, 12), [public-API
+review](../specs/2026-11-30-public-api-review-design.md) (11) and [API
+guardrails](../specs/2026-12-22-public-api-guardrails-design.md) (14). Next: a PRD for 0.10.0.
 **Companion:** [variables, contexts and functions as registered objects](variables-and-functions.md) (the path-model
 part of 0.9.0).
 

@@ -10,6 +10,7 @@ using RuleLoom.Samples.AspNetCore.Demo;
 using RuleLoom.Samples.AspNetCore.Orders;
 using RuleLoom.Samples.AspNetCore.Rules;
 using RuleLoom.Samples.AspNetCore.Scheduling;
+using RuleLoom.Samples.AspNetCore.Shops;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,9 +22,10 @@ builder.Services.AddSerilog((services, logging) => logging
     .ReadFrom.Configuration(builder.Configuration)
     .ReadFrom.Services(services), writeToProviders: true);
 
-// RuleLoom: the catalog (what rules can use) and how rules run.
+// RuleLoom: the catalog (what rules can use) and how rules run. Every shop shares them; only its rules are its own.
 builder.Services.AddRuleLoom(ruleLoom => ruleLoom
     .AddCatalog(catalog => catalog
+        .UseScope(OrderEvents.Scope)                        // the service these events belong to; rules name it too
         .AddFromAssemblyOf<OrderPlacedSchema>()             // the order events, the actions and their descriptors
         .AddContextProvider<OrderProvider>("order")        // the subject of order events, loaded when a scheduled action is due
         .AddContextProvider<CustomerProvider>("customer")
@@ -36,7 +38,7 @@ builder.Services.AddRuleLoom(ruleLoom => ruleLoom
         engine.OverdueGracePeriod = TimeSpan.FromSeconds(10);
     }));
 
-// The shop, and where it hands events to RuleLoom.
+// The shops, and where they hand events to RuleLoom.
 builder.Services
     .AddSingleton(TimeProvider.System)
     .AddSingleton<OrderStore>()
@@ -76,8 +78,9 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();     // the demo page, wwwroot/index.html
 
-app.MapOrders();          // the shop's API: place, pay and ship orders
-app.MapDemo();            // what the demo page reads
+var shop = app.MapShops();   // everything under /shops/{shop} belongs to one shop (tenant)
+shop.MapOrders();            // the shop's API: place, pay and ship orders
+shop.MapDemo();              // what the demo page reads
 
 // What a rule-authoring UI uses: GET /rules/catalog and POST /rules/validate. A real app secures them: .RequireAuthorization().
 app.MapRuleLoom("/rules");

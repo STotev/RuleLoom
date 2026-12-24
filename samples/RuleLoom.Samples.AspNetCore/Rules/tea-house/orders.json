@@ -2,6 +2,7 @@
   {
     "id": "vip-order",
     "name": "VIP order",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "condition": {
       "operator": "and",
@@ -17,6 +18,7 @@
   {
     "id": "payment-reminder",
     "name": "Payment reminder",
+    "scope": "orders",
     "eventType": "OrderPlaced",
     "condition": { "operator": "eq", "operands": [{ "path": "Status" }, { "value": "AwaitingPayment" }] },
     "actions": [
@@ -30,6 +32,7 @@
   {
     "id": "order-paid",
     "name": "Order paid",
+    "scope": "orders",
     "eventType": "OrderUpdated",
     "condition": {
       "operator": "and",
@@ -45,6 +48,7 @@
   {
     "id": "order-shipped",
     "name": "Order shipped",
+    "scope": "orders",
     "eventType": "OrderUpdated",
     "condition": {
       "operator": "and",

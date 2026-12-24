@@ -1,6 +1,6 @@
 # RuleLoom Roadmap
 
-**Last reviewed**: 2026-10-26
+**Last reviewed**: 2026-12-22
 
 The single overview of what has been built, what is next, and what is planned but not yet scheduled.
 Details live in GitHub issues and in [`specs/`](specs/); this page links to them rather than repeating them.
@@ -27,6 +27,9 @@ connect to historical docs — they were reused inconsistently between documents
 | 0.5.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.5.0) 2026-10-15; the first release on [NuGet](https://www.nuget.org/packages/RuleLoom) | JSON state, ISO date comparison, required rule ids, `ConsoleLogAction`, ASP.NET Core sample |
 | 0.6.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.6.0) 2026-10-25 | Event schemas (`RuleLoom.Schemas`), contexts, validation against schemas, the catalog, previous state from changed fields |
 | 0.7.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.7.0) 2026-10-26 | Typed actions (`IAction<TParameters>`), `$path` parameters, parameter validation, rule-by-rule parsing (`ParseEach`), `RuleLoom.AspNetCore` (`MapRuleLoom`) |
+| 0.8.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.0) 2026-11-17 | Time zones and calendar dates, the `RuleEvent` envelope, scheduled actions re-checked when due (`ExecuteScheduledAsync`), OpenTelemetry and logging |
+| 0.8.1 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.1) 2026-11-28 | Duplicate JSON keys rejected (#163), throwing getters fail the rule (#164) |
+| 0.9.0 | Ready to release ([release PR #180](https://github.com/STotev/RuleLoom/pull/180)) | Everything breaking before 1.0 (PRD #170): scopes, tenants, scope snapshots in the catalog store, the path model, the public-API review and its guardrails |
 
 ---
 
@@ -130,7 +133,7 @@ From 0.5.0: NuGet packages published by the release workflow with trusted publis
 ## 🎯 Milestones
 
 Agreed 2026-10-07 after settling the deployment and ownership questions in [`vision.md`](vision.md). Each milestone
-becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), and **0.8** is done (PRD #134, below);
+becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), and **0.9** is done (PRD #170, below); next is **0.10**;
 the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings) shaped 0.7–0.8 below.
 
 | Milestone | Contents | Notes |
@@ -178,23 +181,23 @@ and 7). Follow-ups: [#155](https://github.com/STotev/RuleLoom/issues/155) (share
 |---|---|---|
 | [#163](https://github.com/STotev/RuleLoom/issues/163) | Duplicate JSON keys crash parsing or are silently resolved | 0.8.1 ([#166](https://github.com/STotev/RuleLoom/pull/166)) ✅ |
 | [#164](https://github.com/STotev/RuleLoom/issues/164) | A throwing property getter is read as `null` instead of failing the rule | 0.8.1 ([#168](https://github.com/STotev/RuleLoom/pull/168)) ✅ |
-| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` is true for every field when there is no previous state | 0.9 (breaking; a slice of PRD #170) |
+| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` is true for every field when there is no previous state | 0.9 ([#181](https://github.com/STotev/RuleLoom/pull/181), breaking) ✅ |
 
-### 0.9 — PRD [#170](https://github.com/STotev/RuleLoom/issues/170)
+### 0.9 — PRD [#170](https://github.com/STotev/RuleLoom/issues/170) ✅
 
 Everything breaking before 1.0, from the [road to 1.0](proposals/road-to-1.0.md) and the
 [variables proposal](proposals/variables-and-functions.md).
 
 | Issue | Slice | Type | Blocked by | PR | Spec |
 |---|---|---|---|---|---|
-| [#171](https://github.com/STotev/RuleLoom/issues/171) | Path roots as registered variables (`PathKind`, internal built-ins, reserved brackets) | AFK | — | | |
-| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` without a previous state | AFK | #171 | | |
-| [#172](https://github.com/STotev/RuleLoom/issues/172) | Scope: one engine for several services' events | AFK | #171 | | |
-| [#173](https://github.com/STotev/RuleLoom/issues/173) | Tenant on `RuleEvent` and in scheduled-action keys | AFK | #172 | | |
-| [#174](https://github.com/STotev/RuleLoom/issues/174) | Catalog document format version and scope snapshots in the catalog store | AFK | #172 | | |
-| [#175](https://github.com/STotev/RuleLoom/issues/175) | Public-API review before 1.0 | HITL | #171, #165, #172–#174 | | |
-| [#176](https://github.com/STotev/RuleLoom/issues/176) | Public API tracking and package validation in CI | AFK | #175 | | |
-| [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | | |
+| [#171](https://github.com/STotev/RuleLoom/issues/171) | Path roots as registered variables (`PathKind`, internal built-ins, reserved brackets) | AFK | — | [#179](https://github.com/STotev/RuleLoom/pull/179) | [path-variables](specs/2026-11-29-path-variables-design.md) |
+| [#165](https://github.com/STotev/RuleLoom/issues/165) | `changed` without a previous state | AFK | #171 | [#181](https://github.com/STotev/RuleLoom/pull/181) | [changed-without-previous](specs/2026-11-29-changed-without-previous-design.md) |
+| [#172](https://github.com/STotev/RuleLoom/issues/172) | Scope: one engine for several services' events | AFK | #171 | [#182](https://github.com/STotev/RuleLoom/pull/182) | [scope](specs/2026-11-29-scope-design.md) |
+| [#173](https://github.com/STotev/RuleLoom/issues/173) | Tenant on `RuleEvent` and in scheduled-action keys | AFK | #172 | [#183](https://github.com/STotev/RuleLoom/pull/183) | [tenant](specs/2026-11-29-tenant-design.md) |
+| [#174](https://github.com/STotev/RuleLoom/issues/174) | Catalog document format version and scope snapshots in the catalog store | AFK | #172 | [#184](https://github.com/STotev/RuleLoom/pull/184) | [scope-snapshots](specs/2026-11-29-scope-snapshots-design.md) |
+| [#175](https://github.com/STotev/RuleLoom/issues/175) | Public-API review before 1.0 | HITL | #171, #165, #172–#174 | [#185](https://github.com/STotev/RuleLoom/pull/185) | [public-api-review](specs/2026-11-30-public-api-review-design.md) |
+| [#176](https://github.com/STotev/RuleLoom/issues/176) | Public API tracking and package validation in CI | AFK | #175 | [#187](https://github.com/STotev/RuleLoom/pull/187) | [public-api-guardrails](specs/2026-12-22-public-api-guardrails-design.md) |
+| [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | [#188](https://github.com/STotev/RuleLoom/pull/188) | [docs-and-samples](specs/2026-12-22-0.9-docs-and-samples-design.md) |
 
 ---
 

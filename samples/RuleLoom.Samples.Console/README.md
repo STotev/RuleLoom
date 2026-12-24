@@ -22,6 +22,7 @@ dotnet run --project samples/RuleLoom.Samples.Console -- all   # runs every scen
 | 9 | [Dependency injection](Scenarios/09-DependencyInjection.cs) | `AddRuleLoom`, and an action that injects the app's services |
 | 10 | [The catalog](Scenarios/10-TheCatalog.cs) | What a rule-authoring UI reads: events, fields, contexts, actions and their parameters |
 | 11 | [Observability](Scenarios/11-Observability.cs) | The logs, the trace (spans and their attributes) and the metrics RuleLoom emits for one event, caught in-process |
+| 12 | [Scopes](Scenarios/12-Scopes.cs) | Two services' `OrderPlaced` events on one engine, kept apart by scope; one service's schemas published to a catalog store |
 
 Scenario 11 catches RuleLoom's telemetry with .NET's own listeners to show what's emitted; an app exports it with
 OpenTelemetry instead (the [ASP.NET Core sample](../RuleLoom.Samples.AspNetCore/#see-it-in-the-aspire-dashboard) sends it

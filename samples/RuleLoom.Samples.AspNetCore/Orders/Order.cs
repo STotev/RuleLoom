@@ -3,7 +3,7 @@ using RuleLoom.Schemas;
 
 namespace RuleLoom.Samples.AspNetCore.Orders;
 
-// The shop's orders, and the events it raises about them: what rules on orders can use.
+// A shop's orders, and the events it raises about them: what rules on orders can use.
 
 public sealed record Customer(string Name, string Email);
 
@@ -15,6 +15,12 @@ public enum OrderStatus
     AwaitingPayment,
     Paid,
     Shipped
+}
+
+public static class OrderEvents
+{
+    /// <summary>The scope of the events below: the service that raises them. Set once on the catalog and on each event.</summary>
+    public const string Scope = "orders";
 }
 
 /// <summary>"OrderPlaced": raised when a customer places an order.</summary>

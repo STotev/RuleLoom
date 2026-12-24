@@ -6,8 +6,8 @@ using RuleLoom.Abstractions.Rule;
 namespace RuleLoom.Abstractions;
 
 /// <summary>
-/// An event as rules see it: its type and state, and what the app knows about it besides (its id, subject, source, time
-/// and app-defined metadata such as a tenant id). Rules read the envelope with <c>$event.</c> paths
+/// An event as rules see it: its type and state, and what the app knows about it besides (its id, subject, source, time,
+/// scope, tenant and app-defined metadata). Rules read the envelope with <c>$event.</c> paths
 /// (<c>$event.OccurredAt</c>, <c>$event.Metadata.region</c>); actions and operators read it from
 /// <see cref="EvaluationContext.Event"/>. RuleLoom defines the envelope and its JSON (<see cref="ToJson"/>,
 /// <see cref="Parse"/>), never the transport; deduplicating by <see cref="EventId"/> is the app's or the transport's.
@@ -44,7 +44,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
     /// <summary>When the event happened.</summary>
     public DateTimeOffset? OccurredAt { get; init; }
 
-    /// <summary>App-defined values, e.g. a tenant id; read by rules as <c>$event.Metadata.&lt;key&gt;</c> (keys ignore case).</summary>
+    /// <summary>App-defined values, e.g. a region; read by rules as <c>$event.Metadata.&lt;key&gt;</c> (keys ignore case).</summary>
     public IReadOnlyDictionary<string, object?> Metadata { get; init; } = new Dictionary<string, object?>();
 
     /// <summary>

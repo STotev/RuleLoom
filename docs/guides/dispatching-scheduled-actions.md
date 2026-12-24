@@ -3,8 +3,8 @@
 An action with a `schedule` isn't run when its event is processed. `ExecuteAsync` returns it in
 `result.ScheduledActions` with its due time; your scheduler (Quartz.NET, Hangfire, a polling job) holds it until then
 and hands it back to RuleLoom with **one call**. RuleLoom checks it again when it's due and runs it, or tells you why
-not. The [ASP.NET Core sample](../../samples/RuleLoom.Samples.AspNetCore/) does all of this with Quartz (one shop, so its keys
-have no tenant prefix).
+not. The [ASP.NET Core sample](../../samples/RuleLoom.Samples.AspNetCore/) does all of this with Quartz, for two
+shops (tenants) on one engine.
 
 ## The loop
 
@@ -13,12 +13,13 @@ have no tenant prefix).
 var result = await engine.ExecuteAsync(@event, rules, ct);
 
 foreach (var scheduled in result.ScheduledActions)
-    await scheduler.ScheduleAsync(key: $"{tenantId}/{scheduled.Key}", due: scheduled.ScheduledFor,
-        data: (tenantId, scheduled.ToJson(), @event.ToJson()));
+    await scheduler.ScheduleAsync(key: scheduled.Key, due: scheduled.ScheduledFor,
+        data: (scheduled.ToJson(), @event.ToJson()));
 
 // 2. When a job is due:
-var result = await engine.ExecuteScheduledAsync(ScheduledAction.Parse(scheduledJson), RuleEvent.Parse(eventJson),
-    await LoadRulesAsync(tenantId, ct), ct);   // Executed, Skipped (with the reason) or Failed
+var stored = RuleEvent.Parse(eventJson);         // carries its tenant
+var result = await engine.ExecuteScheduledAsync(ScheduledAction.Parse(scheduledJson), stored,
+    await LoadRulesAsync(stored.Tenant, ct), ct);   // Executed, Skipped (with the reason) or Failed
 ```
 
 - **Store text.** `ScheduledAction.ToJson()` and `RuleEvent.ToJson()` are what a persistent job store keeps;
@@ -42,9 +43,8 @@ instead of adding a second one, and two tenants' actions never replace each othe
   keys, so the action would run twice. Give the trigger the job's key:
 
 ```csharp
-var key = new JobKey($"{tenantId}/{scheduled.Key}");
+var key = new JobKey(scheduled.Key!);   // starts with the tenant when the event has one
 var job = JobBuilder.Create<RunScheduledActionJob>().WithIdentity(key).Build();
-job.JobDataMap["tenantId"] = tenantId;
 job.JobDataMap["scheduledAction"] = scheduled.ToJson();
 job.JobDataMap["event"] = @event.ToJson();
 
@@ -58,10 +58,9 @@ public sealed class RunScheduledActionJob(RuleEngine engine, MyRuleStore rules) 
     public async ValueTask Execute(IJobExecutionContext context, CancellationToken ct)
     {
         var data = context.MergedJobDataMap;
+        var @event = RuleEvent.Parse(data.GetString("event")!);
         var result = await engine.ExecuteScheduledAsync(
-            ScheduledAction.Parse(data.GetString("scheduledAction")!),
-            RuleEvent.Parse(data.GetString("event")!),
-            await rules.LoadAsync(data.GetString("tenantId")!, ct), ct);
+            ScheduledAction.Parse(data.GetString("scheduledAction")!), @event, await rules.LoadAsync(@event.Tenant, ct), ct);
     }
 }
 ```
@@ -74,7 +73,7 @@ if (await jobIds.FindAsync(key, ct) is { } previous)
     BackgroundJob.Delete(previous);
 
 var jobId = BackgroundJob.Schedule<ScheduledActionRunner>(
-    runner => runner.RunAsync(tenantId, scheduled.ToJson(), @event.ToJson(), CancellationToken.None), scheduled.ScheduledFor);
+    runner => runner.RunAsync(scheduled.ToJson(), @event.ToJson(), CancellationToken.None), scheduled.ScheduledFor);
 await jobIds.SaveAsync(key, jobId, ct);
 ```
 
@@ -94,8 +93,8 @@ public sealed class OrderPlacedSchema : EventSchema<Order>
 }
 ```
 
-- **With a loader**, the provider loads the order as it is now (given its number as the reference; the event, with its
-  metadata such as a tenant id, is on the request). `$current` is that order and `$previous` the event's previous state:
+- **With a loader**, the provider loads the order as it is now (given its number as the reference; the event's tenant
+  and the event itself are on the request). `$current` is that order and `$previous` the event's previous state:
 
 | Condition | When the action is due |
 |---|---|

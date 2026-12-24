@@ -8,9 +8,9 @@ namespace RuleLoom.Samples.AspNetCore.Scheduling;
 /// Hands the engine's scheduled actions to Quartz: one job per action, fired at its <c>ScheduledFor</c>.
 /// </summary>
 /// <remarks>
-/// Job and trigger are keyed by <see cref="ScheduledAction.Key"/> (<c>{rule}:{action index}:{order number}</c>), and a
-/// pending job with the same key is replaced, so the same order doesn't get the same reminder twice. The job data is
-/// text (<see cref="ScheduledAction.ToJson"/>, <see cref="RuleEvent.ToJson"/>), so a persistent Quartz store works too.
+/// Job and trigger are keyed by <see cref="ScheduledAction.Key"/> (<c>{shop}:{rule}:{action index}:{order number}</c>), and
+/// a pending job with the same key is replaced, so the same order doesn't get the same reminder twice, and two shops'
+/// SO-1001 don't replace each other's. The job data is text (<see cref="ScheduledAction.ToJson"/>, <see cref="RuleEvent.ToJson"/>), so a persistent Quartz store works too.
 /// </remarks>
 public sealed class ActionScheduler(ISchedulerFactory schedulerFactory)
 {

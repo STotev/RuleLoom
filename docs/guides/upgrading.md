@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
+- [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `CatalogProblem` has a scope; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
 - [0.5 → 0.6](#05--06): the engine, validator and DI run on a catalog; paths starting with `@` or `#` are no longer property names
@@ -51,13 +51,17 @@ Events are identified by scope and type ([#172](https://github.com/STotev/RuleLo
 scopes, pass `null` as the scope. Rules, events and schemas without a scope behave as before; a rule with a scope runs
 only on events of that scope.
 
+`CatalogProblem` has the event's `Scope`, an optional last parameter: creating one compiles unchanged, but deconstructing
+one now gives four values (`var (kind, name, message, scope) = problem;`).
+
 ### Scheduled-action keys include the tenant
 
 Events have a first-class, optional `RuleEvent.Tenant` ([#173](https://github.com/STotev/RuleLoom/issues/173)); when
 it's set, `ScheduledAction.Key` starts with it: `acme-shop:payment-reminder:0:SO-1001`. If you put the tenant in
 `Metadata` and prefixed keys yourself (`$"{tenantId}/{scheduled.Key}"`), set `Tenant` instead and drop the prefix.
 Jobs already scheduled under the old keys keep running; only new keys change. Rules read the tenant as `$event.Tenant`
-and context providers as `ContextRequest.Tenant`.
+and context providers as `ContextRequest.Tenant`. `ScheduledAction.CreateKey` takes the tenant as an optional last
+parameter: pass it if you create keys yourself; existing calls compile unchanged.
 
 ### `ICatalogStore` has `ReplaceScopeAsync`
 
@@ -87,10 +91,26 @@ Before 1.0 the public surface was reviewed ([#175](https://github.com/STotev/Rul
 
 `RuleJsonParser.ParseAsync(stream)` also accepts a `CancellationToken`.
 
+Some of these changes keep your source working but not your compiled code, so rebuild everything that references RuleLoom
+(including your own packages of actions, operators or schemas) against 0.9.
+
 ### Messages about `$event`
 
 Errors about the envelope name it as `$event`: `'changed' can't be used on '$event.Subject': $event has no previous
 state.`, `'Subjct' is not a field of $event.` and `$event has no current or previous state; use … instead of …`.
+
+### Optional: scopes and tenants
+
+Nothing else has to change. If you run one service for one customer organisation, you need neither. Otherwise:
+
+- **Several services on one engine: scopes.** Where you prefixed event types to keep services apart
+  (`"eventType": "orders.OrderPlaced"`), give the events a scope instead: `UseScope("orders")` on the catalog (or on the
+  producer's `SchemaCollection`), `Scope = "orders"` on each `RuleEvent`, and `"scope": "orders"` in the rules. Change
+  all three together: a rule runs only when its scope matches the event's.
+- **Several customer organisations: tenants.** Set `RuleEvent.Tenant` where you put a tenant id in `Metadata`, change
+  rules that read `$event.Metadata.tenantId` to `$event.Tenant`, and pass the tenant's own rules to `ExecuteAsync`.
+
+The [ASP.NET Core sample](../../samples/RuleLoom.Samples.AspNetCore/) does both.
 
 ---
 

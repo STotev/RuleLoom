@@ -9,19 +9,19 @@ public sealed record ShopRules(IReadOnlyList<RuleDefinition> Valid, IReadOnlyLis
 public sealed record RuleWithMistakes(string File, string? Rule, IReadOnlyList<string> Errors);
 
 /// <summary>
-/// Reads the shop's rules from <c>Rules/*.json</c> on every call (no caching), so a rule edited during a demo applies to
+/// Reads a shop's rules from <c>Rules/{shop}/*.json</c> on every call (no caching), so a rule edited during a demo applies to
 /// the next event. Each file holds a JSON array of rules; rules that can't be parsed or fail
 /// <see cref="RuleValidator"/> are reported and left out, and the rest of the file still loads. Storing rules is the
-/// app's choice: a database, per tenant, with a UI in front.
+/// app's choice (a database, with a UI in front), and so is which tenant they belong to: a rule doesn't say, its folder does.
 /// </summary>
 public sealed class RuleStore(IWebHostEnvironment environment, RuleValidator validator)
 {
-    public async Task<ShopRules> LoadAsync(CancellationToken cancellationToken)
+    public async Task<ShopRules> LoadAsync(string shop, CancellationToken cancellationToken)
     {
         var valid = new List<RuleDefinition>();
         var invalid = new List<RuleWithMistakes>();
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(environment.ContentRootPath, "Rules"), "*.json").Order())
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(environment.ContentRootPath, "Rules", shop), "*.json").Order())
         {
             var fileName = Path.GetFileName(file);
             IReadOnlyList<RuleParseResult> results;
