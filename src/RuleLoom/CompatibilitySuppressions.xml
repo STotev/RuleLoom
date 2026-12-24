@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<!-- Intended breaking changes since the baseline version (src/Directory.Build.props), each with its reason. -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!-- #175: implementation types are internal; use EvaluationContext.Resolve, BuiltInOperators.Create() and AddRuleLoom. -->
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.AndOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.ChangedOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.EqualsOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.GreaterThanOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.GreaterThanOrEqualOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.LessThanOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.LessThanOrEqualOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.NotOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:RuleLoom.Operators.OrOperator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+
+  <!-- #175: classes not designed for inheritance are sealed. -->
+  <Suppression>
+    <DiagnosticId>CP0009</DiagnosticId>
+    <Target>T:RuleLoom.Evaluators.ConditionEvaluator</Target>
+    <Left>lib/net10.0/RuleLoom.dll</Left>
+    <Right>lib/net10.0/RuleLoom.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>
