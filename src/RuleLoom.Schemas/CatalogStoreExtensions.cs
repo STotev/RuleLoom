@@ -14,8 +14,9 @@ public static class CatalogStoreExtensions
     /// <param name="scope">The scope (service or module) to hand over, ignoring case.</param>
     /// <param name="newSource">Who publishes the scope from now on.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
-    /// <returns>The scope's events with their new source, none of them added, changed or removed; no events when the
-    /// store has none for the scope.</returns>
+    /// <returns>The scope's events with their new source, none of them added, changed or removed.</returns>
+    /// <exception cref="InvalidOperationException">The store has no events in <paramref name="scope"/>, not even removed
+    /// ones.</exception>
     public static async ValueTask<ScopeReplacement> ReassignScopeAsync(this ICatalogStore store, string scope, string newSource,
         CancellationToken cancellationToken = default)
     {
@@ -24,10 +25,17 @@ public static class CatalogStoreExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(newSource);
 
         var stored = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var live = stored.Events.Where(e => e.RemovedAt is null && string.Equals(e.Scope, scope, StringComparison.OrdinalIgnoreCase));
+        var events = stored.Events.Where(e => string.Equals(e.Scope, scope, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        // ApplyTo ignores the time: nothing is published or removed.
-        var snapshot = CatalogScopeSnapshot.ForNewOwner(scope, newSource, DateTimeOffset.UtcNow, live);
-        return await store.ReplaceScopeAsync(snapshot, reassignOwner: true, cancellationToken).ConfigureAwait(false);
+        // ApplyTo ignores the snapshot's time, events and spelling of the scope. A store that doesn't get the marker
+        // publishes them, so they're what is stored: another spelling would change the schemas' content.
+        var snapshot = CatalogScopeSnapshot.ForNewOwner(events.FirstOrDefault()?.Scope ?? scope, newSource, DateTimeOffset.UtcNow,
+            events.Where(e => e.RemovedAt is null));
+        var replacement = await store.ReplaceScopeAsync(snapshot, reassignOwner: true, cancellationToken).ConfigureAwait(false);
+
+        // Checked on the result, so a scope first published after the load counts.
+        return replacement.Events.Count > 0
+            ? replacement
+            : throw new InvalidOperationException($"Scope '{scope}' can't be handed over to '{newSource}': the catalog store has no events in it.");
     }
 }

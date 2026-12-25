@@ -63,7 +63,8 @@ public sealed class CatalogScopeSnapshot
     /// atomically. An unchanged event (same <see cref="EventSchemaDefinition.ContentHash"/>) keeps its stored version and
     /// publish time; a new, changed or previously removed one is the snapshot's; a stored event missing from the snapshot
     /// is marked removed (once). When the scope is taken over, all of its events get this snapshot's source, including
-    /// removed ones.
+    /// removed ones. The snapshot of <see cref="CatalogStoreExtensions.ReassignScopeAsync"/> changes only that source:
+    /// every stored event is returned with it, and none is added, changed or removed.
     /// </summary>
     /// <param name="stored">The events stored for <see cref="Scope"/> now, including removed ones.</param>
     /// <param name="reassignOwner">Whether this snapshot may take the scope over from another source.</param>

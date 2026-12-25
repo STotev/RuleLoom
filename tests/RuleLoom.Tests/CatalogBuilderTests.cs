@@ -210,7 +210,7 @@ public class CatalogBuilderTests
     }
 
     [Fact]
-    public async Task BuildAsync_MergesTheStoreAndSavesTheResult()
+    public async Task BuildAsync_MergesTheStoreAndSavesWhatCodeDefines()
     {
         var store = new InMemoryCatalogStore();
         var ct = TestContext.Current.CancellationToken;
@@ -290,6 +290,17 @@ public class CatalogBuilderTests
         Assert.Equal("Send email", stored.Actions.Single(a => a.Name == "send-email").Label);
         Assert.DoesNotContain(stored.Operators, o => o.Label == "Stored");
         Assert.Equal(["OrderPlaced", "Shipped"], catalog.Events.Select(e => e.EventType));
+    }
+
+    [Fact]
+    public async Task BuildAsync_TimeZone_IsInTheCatalogAndTheSavedDocument()
+    {
+        var store = new InterleavedStore(new InMemoryCatalogStore(), _ => ValueTask.CompletedTask);
+
+        var catalog = await new CatalogBuilder().UseTimeZone("Europe/Sofia").BuildAsync(store, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Europe/Sofia", catalog.TemporalRules.TimeZone.Id);
+        Assert.Equal("Europe/Sofia", Assert.Single(store.Saved).TimeZone);
     }
 
     // The stored events after a host with OrderPlaced in code builds while the payments service publishes again.

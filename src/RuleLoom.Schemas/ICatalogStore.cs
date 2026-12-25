@@ -26,6 +26,11 @@ public interface ICatalogStore
     /// snapshot are marked removed (never deleted), and a scope owned by another source is rejected unless
     /// <paramref name="reassignOwner"/> is true.
     /// </summary>
+    /// <remarks>
+    /// Call <see cref="CatalogScopeSnapshot.ApplyTo"/> on the given <paramref name="snapshot"/>, not on a copy built from
+    /// its properties, and store every event in <see cref="ScopeReplacement.Events"/>, even when nothing was added,
+    /// changed or removed: <see cref="CatalogStoreExtensions.ReassignScopeAsync"/> changes only the events' source.
+    /// </remarks>
     /// <returns>What changed.</returns>
     /// <exception cref="ScopeOwnershipException">The scope belongs to another source and <paramref name="reassignOwner"/>
     /// is false; nothing is changed.</exception>

@@ -31,8 +31,9 @@ anything removed.
 
 Building with a store saves only what code defines ([#197](https://github.com/STotev/RuleLoom/issues/197)). Up to 0.9 it
 saved the merged catalog, so a publish between a host's load and its save was overwritten with what the host had loaded.
-"The last write wins" now applies only between writers that define the same entry: hosts with it in code, or a host and a
-producer publishing it.
+"The last write wins" now applies only between hosts that define the same entry in code. A host also still overwrites a
+published event that it defines in code; a producer publishing over a code-defined entry is rejected with
+`ScopeOwnershipException`.
 
 Re-assigning a scope changes the owner of all its events, including removed ones, so a transfer never leaves two.
 `ReassignScopeAsync` does it without publishing.

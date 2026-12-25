@@ -3,6 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
+- [0.9 → 0.10](#09--010): building with a store saves only what code defines
 - [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `CatalogProblem` has a scope; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
@@ -11,6 +12,20 @@ first, with what to change. Each version's GitHub release notes link the pull re
 - [0.3 → 0.4](#03--04): actions are named by registration, `IAction`, dependency injection
 - [0.2 → 0.3](#02--03): API hardening (results, operators, validation, paths, parameters)
 - [0.1 → 0.2](#01--02): action results, action factory, scheduling
+
+---
+
+## 0.9 → 0.10
+
+### Building with a store saves only what code defines
+
+`BuildAsync` (and `UseCatalogStore` at startup) used to save the whole catalog, including entries it had only read from
+the store, which could revert a publish made at the same time
+([#197](https://github.com/STotev/RuleLoom/issues/197)). It now saves only what your code defines.
+
+- **Custom stores:** `SaveAsync` has to add or update entries, as its contract says. A store that overwrites one whole
+  document instead now loses the entries only the store holds.
+- **Rolling upgrades:** a host still on 0.9 can revert a publish when it starts, until it's upgraded.
 
 ---
 

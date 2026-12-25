@@ -12,7 +12,7 @@ namespace RuleLoom.Extensions.DependencyInjection.Tests;
 public class CatalogStoreTests
 {
     [Fact]
-    public async Task UseStore_Instance_BuildsFromCodeAndTheStore_AndSavesTheResult()
+    public async Task UseStore_Instance_BuildsFromCodeAndTheStore_AndSavesWhatCodeDefines()
     {
         var store = new InMemoryCatalogStore();
         await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse("""{ "x-ruleloom-event": "AccountClosed", "type": "object" }""")] },
