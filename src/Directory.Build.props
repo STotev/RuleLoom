@@ -25,7 +25,7 @@
 
     <!-- Every pack compares the public API with the last release; intended breaks are in CompatibilitySuppressions.xml. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.8.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.9.0</PackageValidationBaselineVersion>
 
     <!-- Undeclared, stale or unannotated public API (PublicAPI.*.txt) fails the build, not just warns. -->
     <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0022;RS0024;RS0025;RS0036;RS0037;RS0041;RS0048;RS0050</WarningsAsErrors>
