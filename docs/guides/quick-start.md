@@ -274,7 +274,8 @@ public sealed class AccountSchema : ContextSchema<AccountDto>
 
 For a collection, derive from `CollectionContextProvider<TItem>`. To keep the catalog in a database, implement
 `ICatalogStore` and add `.UseCatalogStore<MyStore>()`: the catalog is built from your code plus what the store holds (code
-wins), and what your code defines is saved to the store, at startup. `catalog.ToJson()` writes everything as
+wins), and what your code defines is saved to the store, at startup. A running app also
+[picks up the store's changes](schemas-and-contexts.md#11-several-instances-and-hosts). `catalog.ToJson()` writes everything as
 one document for an authoring UI.
 
 ## Validating rules before saving them

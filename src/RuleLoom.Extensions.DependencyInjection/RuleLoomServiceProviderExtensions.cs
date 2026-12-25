@@ -1,12 +1,13 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using RuleLoom.Abstractions;
 using RuleLoom.Extensions.DependencyInjection;
 using RuleLoom.Schemas;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Startup tasks for RuleLoom registered with <c>AddRuleLoom</c>.
+/// Startup and refresh for RuleLoom registered with <c>AddRuleLoom</c>.
 /// </summary>
 public static partial class RuleLoomServiceProviderExtensions
 {
@@ -20,33 +21,145 @@ public static partial class RuleLoomServiceProviderExtensions
     /// <exception cref="InvalidOperationException"><c>AddRuleLoom</c> wasn't called, or the catalog is broken.</exception>
     public static async Task StartRuleLoomAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
-        var holder = services.GetService<CatalogHolder>()
-            ?? throw new InvalidOperationException("RuleLoom isn't registered: call services.AddRuleLoom(...) first.");
+        var holder = GetHolder(services);
 
         if (holder.Current is not null)
             return;
 
+        await holder.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (holder.Current is not null)
+                return;
+
+            await using var scope = services.CreateAsyncScope();
+            var logger = GetLogger(services);
+            var store = scope.ServiceProvider.GetService<ICatalogStore>();
+            string? version = null;
+            Catalog catalog;
+
+            if (store is null)
+            {
+                catalog = holder.Builder.Build();
+            }
+            else
+            {
+                // Before the load: a change in between is then found by the next check instead of missed.
+                version = await store.GetVersionAsync(cancellationToken).ConfigureAwait(false);
+                catalog = await holder.Builder.BuildAsync(store, cancellationToken).ConfigureAwait(false);
+            }
+
+            LogCatalogBuilt(logger, catalog.Events.Count, catalog.ContextProviders.Count, catalog.Operators.Count, catalog.Actions.Count,
+                catalog.TemporalRules.TimeZone.Id);
+            LogProblems(logger, catalog.Problems);
+            if (store is not null && version is null)
+                LogNoVersions(logger);
+
+            holder.Set(catalog, version);
+        }
+        finally
+        {
+            holder.Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Asks the configured <see cref="ICatalogStore"/> whether it changed and, if so, replaces the catalog with one built
+    /// from code plus what the store holds now. Nothing is saved to the store. Scopes that already use a catalog keep it.
+    /// Hosted apps do this regularly (<see cref="RuleLoomBuilder.UseCatalogRefresh"/>); call it to refresh right away, or
+    /// in apps without a host.
+    /// </summary>
+    /// <remarks>
+    /// Runs in its own scope. Refreshes run one at a time: a call during another one waits for it, then does its own check.
+    /// When it fails, the current catalog stays in use.
+    /// </remarks>
+    /// <returns>Whether a new catalog replaced the current one; <c>false</c> when the store hasn't changed, doesn't report
+    /// a version (<see cref="ICatalogStore.GetVersionAsync"/>) or isn't configured.</returns>
+    /// <exception cref="InvalidOperationException"><c>AddRuleLoom</c> wasn't called, or RuleLoom hasn't started.</exception>
+    public static async Task<bool> RefreshRuleLoomAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        var holder = GetHolder(services);
+
+        if (holder.Current is null)
+        {
+            throw new InvalidOperationException(
+                "RuleLoom hasn't started, so there's no catalog to refresh: it's built when the host starts, or by StartRuleLoomAsync() in apps without a host.");
+        }
+
+        await holder.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var replaced = await RefreshAsync(services, holder, cancellationToken).ConfigureAwait(false);
+            holder.LastRefreshFailure = null;
+            return replaced;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            holder.LastRefreshFailure = new RefreshFailure(services.GetRequiredService<TimeProvider>().GetUtcNow(), ex.Message);
+            LogRefreshFailed(GetLogger(services), ex);
+            throw;
+        }
+        finally
+        {
+            holder.Gate.Release();
+        }
+    }
+
+    private static async Task<bool> RefreshAsync(IServiceProvider services, CatalogHolder holder, CancellationToken cancellationToken)
+    {
         await using var scope = services.CreateAsyncScope();
 
-        var catalog = scope.ServiceProvider.GetService<ICatalogStore>() is { } store
-            ? await holder.Builder.BuildAsync(store, cancellationToken).ConfigureAwait(false)
-            : holder.Builder.Build();
+        if (scope.ServiceProvider.GetService<ICatalogStore>() is not { } store)
+            return false;
 
-        var logger = (services.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger("RuleLoom.Catalog");
-        LogCatalogBuilt(logger, catalog.Events.Count, catalog.ContextProviders.Count, catalog.Operators.Count, catalog.Actions.Count,
-            catalog.TemporalRules.TimeZone.Id);
-        foreach (var problem in catalog.Problems)
+        // Before the load, as at startup.
+        var version = await store.GetVersionAsync(cancellationToken).ConfigureAwait(false);
+        if (version is null || version == holder.StoreVersion)
+            return false;
+
+        // Built without saving: apps with different code would otherwise keep changing the store for each other.
+        var catalog = holder.Builder.Build(await store.LoadAsync(cancellationToken).ConfigureAwait(false));
+
+        var logger = GetLogger(services);
+        LogCatalogRefreshed(logger, catalog.Events.Count, catalog.Problems.Count);
+        LogProblems(logger, catalog.Problems.Except(holder.Current!.Problems));
+
+        holder.Set(catalog, version);
+        return true;
+    }
+
+    private static CatalogHolder GetHolder(IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        return services.GetService<CatalogHolder>()
+            ?? throw new InvalidOperationException("RuleLoom isn't registered: call services.AddRuleLoom(...) first.");
+    }
+
+    private static ILogger GetLogger(IServiceProvider services) =>
+        (services.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger("RuleLoom.Catalog");
+
+    private static void LogProblems(ILogger logger, IEnumerable<CatalogProblem> problems)
+    {
+        foreach (var problem in problems)
             LogCatalogProblem(logger, problem.Kind, problem.Name, problem.Message);
-
-        holder.Current = catalog;
     }
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "RuleLoom catalog built: {Events} event types, {ContextProviders} context providers, {Operators} operators, {Actions} actions; time zone {TimeZone}")]
     private static partial void LogCatalogBuilt(ILogger logger, int events, int contextProviders, int operators, int actions, string timeZone);
 
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "The RuleLoom catalog store doesn't report versions, so its changes are picked up only at startup")]
+    private static partial void LogNoVersions(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "RuleLoom catalog refreshed from its store: {Events} event types, {Problems} problems")]
+    private static partial void LogCatalogRefreshed(ILogger logger, int events, int problems);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "RuleLoom catalog problem in {Kind} '{Name}': {Message}")]
     private static partial void LogCatalogProblem(ILogger logger, CatalogEntryKind kind, string name, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The RuleLoom catalog couldn't be refreshed from its store; the current one stays in use")]
+    private static partial void LogRefreshFailed(ILogger logger, Exception exception);
 }

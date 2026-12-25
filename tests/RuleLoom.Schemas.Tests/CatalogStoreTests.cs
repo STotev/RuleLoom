@@ -44,4 +44,81 @@ public class CatalogStoreTests
 
         Assert.Empty((await store.LoadAsync(ct)).Problems);
     }
+
+    [Fact]
+    public async Task GetVersionAsync_StoreWithoutVersions_IsNull()
+    {
+        ICatalogStore store = new StoreWithoutVersions();
+
+        Assert.Null(await store.GetVersionAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetVersionAsync_SameEntriesSavedAgain_DoesNotChange()
+    {
+        var store = new InMemoryCatalogStore();
+        var ct = TestContext.Current.CancellationToken;
+        var empty = await store.GetVersionAsync(ct);
+
+        await store.SaveAsync(Document(), ct);
+        var saved = await store.GetVersionAsync(ct);
+        await store.SaveAsync(Document(), ct);                                          // what a restart does
+        await store.SaveAsync(new CatalogDocument { Events = [Order] }, ct);            // a host that defines less
+        await store.SaveAsync(new CatalogDocument { TimeZone = "Europe/Sofia" }, ct);   // not kept by this store
+
+        Assert.NotNull(empty);
+        Assert.NotEqual(empty, saved);
+        Assert.Equal(saved, await store.GetVersionAsync(ct));
+
+        // Built again each time, as every process does.
+        static CatalogDocument Document() => new()
+        {
+            Events = [new OrderPlacedSchema().Build()],
+            Contexts = [Contexts.Account()],
+            Operators = [new CatalogOperator("eq", "equals", null, 2, 2)],
+            Actions = [Action("number")]
+        };
+    }
+
+    [Fact]
+    public async Task GetVersionAsync_AnyEntryChanged_Changes()
+    {
+        var store = new InMemoryCatalogStore();
+        var ct = TestContext.Current.CancellationToken;
+        var versions = new List<string?> { await store.GetVersionAsync(ct) };
+
+        CatalogDocument[] saves =
+        [
+            new() { Events = [Order] },
+            new() { Events = [Order.Published("orders-service", DateTimeOffset.UnixEpoch)] },
+            new() { Events = [Order] },   // back to what it was: still a new version
+            new() { Contexts = [Contexts.Account()] },
+            new() { Operators = [new CatalogOperator("eq", null, null, 2, 2)] },
+            new() { Operators = [new CatalogOperator("eq", "equals", null, 2, 2)] },
+            new() { Actions = [Action("number")] },
+            new() { Actions = [Action("string")] },
+            new() { Actions = [Action("string") with { Name = "SEND-EMAIL" }] }
+        ];
+        foreach (var document in saves)
+        {
+            await store.SaveAsync(document, ct);
+            versions.Add(await store.GetVersionAsync(ct));
+        }
+
+        Assert.Distinct(versions);
+    }
+
+    private static CatalogAction Action(string parameterType) => new("send-email", "Send email", null,
+        ParametersSchemaDefinition.Parse($$"""{ "type": "object", "properties": { "to": { "type": "{{parameterType}}" } } }"""));
+
+    // Implements only what ICatalogStore required in 0.9.
+    private sealed class StoreWithoutVersions : ICatalogStore
+    {
+        public ValueTask<CatalogDocument> LoadAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public ValueTask SaveAsync(CatalogDocument document, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public ValueTask<ScopeReplacement> ReplaceScopeAsync(CatalogScopeSnapshot snapshot, bool reassignOwner = false,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
 }
