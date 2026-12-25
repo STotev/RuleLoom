@@ -68,10 +68,20 @@ When using [scope snapshots](schemas-and-contexts.md), include **every active ev
 For example, sending only `OrderPlaced` when `OrderPaid` is also active marks `OrderPaid` removed.
 Keep the same owning source. A source change requires an explicit ownership transfer.
 
-Preview `snapshot.ApplyTo(stored.Events)` against a recent catalog document and review `Added`, `Changed`
-and `Removed`. Check the actual result of `store.ReplaceScopeAsync` too, since the store may have changed.
-An event in `Changed` has different schema content. In 0.9 you need to compare fields and check affected
-rules yourself.
+Preview `snapshot.ApplyTo(stored.Events)` against a recent catalog document and review `Added`, `Changed`,
+`Removed` and `IncompatibleChanges`. Check the actual result of `store.ReplaceScopeAsync` too, since the store
+may have changed. An event in `Changed` has different schema content. `IncompatibleChanges` lists the fields
+that this publish removed or retyped.
+
+RuleLoom doesn't block such a publish. It records the change on the event and reports it as a catalog problem
+until the field is back with a compatible type:
+
+> Field 'total' of event 'orders/OrderPlaced' was removed by 'orders-service' on 2026-12-01. Change the rules that
+> use it, or publish it as Number again.
+
+So a removal you planned stays listed after every rule is migrated. The problem is informational: it fails no rule by
+itself, and the validator still says which rules are broken. See
+[what counts as incompatible](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 Keep published scopes separate from events registered in the consumer's code. A removed event stays
 in the store with a removal time. When the catalog is rebuilt, it reports the removal as a problem

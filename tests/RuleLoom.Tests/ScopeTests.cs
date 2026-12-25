@@ -125,6 +125,61 @@ public class ScopeTests
     }
 
     [Fact]
+    public async Task Catalog_IncompatibleChanges_AreInformationalProblems()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(await RepublishedAsync(ct));
+        var built = catalog.Build();
+
+        Assert.Equal(
+        [
+            new CatalogProblem(CatalogEntryKind.Event, "OrderPlaced",
+                "Field 'Total' of event 'orders/OrderPlaced' was removed by 'orders-service' on 2026-12-02. Change the rules that use it, or publish it as Number again.", "orders"),
+            new CatalogProblem(CatalogEntryKind.Event, "OrderPlaced",
+                "Field 'Count' of event 'orders/OrderPlaced' was changed from Integer to String by 'orders-service' on 2026-12-02. Change the rules that use it, or publish it as Integer again.", "orders")
+        ], built.Problems);
+        Assert.Equal(built.Problems, CatalogDocument.Parse(built.ToDocument("orders").ToJson()).Problems);
+        Assert.Empty(built.ToDocument("billing").Problems);
+
+        // Only the rule that uses the removed field is invalid; the others validate and run.
+        var usesNote = Rule("note", "orders", Op("eq", Path("Note"), Value("gift")));
+        var validator = new RuleValidator(built);
+        Assert.Equal("'Total' is not a field of OrderPlaced.",
+            Assert.Single(validator.Validate(Rule("total", "orders", Op("gte", Path("Total"), Value(100)))).Errors).Message);
+        var validation = validator.Validate(usesNote);
+        Assert.Empty(validation.Errors);
+        Assert.Empty(validation.Warnings);
+
+        var result = await catalog.Engine().ExecuteAsync(new RuleEvent("OrderPlaced", new { Count = "2", Note = "gift" }) { Scope = "orders" }, [usesNote], ct);
+        Assert.Equal(RuleExecutionStatus.Matched, Assert.Single(result.Rules).Status);
+        Assert.Equal(ActionExecutionStatus.Executed, Assert.Single(result.Rules[0].ActionResults).Status);
+    }
+
+    [Fact]
+    public async Task Catalog_IncompatibleChanges_OfRemovedAndCodeDefinedEvents_ArentProblems()
+    {
+        var stored = await RepublishedAsync(TestContext.Current.CancellationToken);
+        var removed = new CatalogDocument { Events = [stored.Events[0].Removed(Day(3))] };
+
+        Assert.Empty(new TestCatalog().Provider("customer", new FakeContextProvider(new { })).Event(OrdersPlaced).Stored(stored).Build().Problems);
+        Assert.Contains("was removed by 'orders-service' on 2026-12-03", Assert.Single(new TestCatalog().Stored(removed).Build().Problems).Message);
+    }
+
+    // The orders service removed OrderPlaced's Total and made its Count text.
+    private static async Task<CatalogDocument> RepublishedAsync(CancellationToken cancellationToken)
+    {
+        var store = new InMemoryCatalogStore();
+        await PublishAsync(1, """ "Total": { "type": "number" }, "Count": { "type": "integer" }, "Note": { "type": "string" } """);
+        await PublishAsync(2, """ "Count": { "type": "string" }, "Note": { "type": "string" } """);
+        return await store.LoadAsync(cancellationToken);
+
+        async Task PublishAsync(int day, string fields) => await store.ReplaceScopeAsync(new CatalogScopeSnapshot("orders", "orders-service", Day(day),
+            [EventSchemaDefinition.Parse($$"""{ "x-ruleloom-event": "OrderPlaced", "type": "object", "properties": { {{fields}} } }""")]), cancellationToken: cancellationToken);
+    }
+
+    private static DateTimeOffset Day(int day) => new(2026, 12, day, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
     public void CatalogBuilder_UseScope_PutsCodeDefinedEventsInIt()
     {
         var catalog = new CatalogBuilder().UseScope("orders").AddEvent<OrderPlacedSchema>().Build();

@@ -325,7 +325,8 @@ add or update entries and never delete.
 You need one when something other than the running app reads the catalog, such as an authoring UI deployed on its own,
 or when schemas come from outside your code. An app that serves its own UI, like the sample, doesn't. Stored entries
 that don't fit (a context without a provider) don't stop the app; they're listed as `problems` and fail only the rules
-that use them.
+that use them. Fields that a producer removed or retyped are listed there too (see
+[incompatible changes](#10-keeping-the-catalog-in-a-store)).
 
 **Publishing a scope.** A service that only raises events publishes all of its scope's events at once:
 
@@ -342,6 +343,20 @@ for rules on it. A scope belongs to the source that published it: another source
 it passes `reassignOwner: true`, and so does publishing into a scope whose events were defined in code. Stores implement
 this with `snapshot.ApplyTo(storedEvents, reassignOwner)`, called on the snapshot they're given, so they only have to
 store all of `replacement.Events` atomically, even when nothing was added, changed or removed.
+
+**Incompatible changes.** A publish that removes a field or changes its type is stored like any other, but the change is
+recorded on the event (`EventSchemaDefinition.IncompatibleChanges`) with the old and new type, the source and the date.
+Nested fields (`customer.tier`) and the items of lists (`lines[].sku`) count too. `replacement.IncompatibleChanges` lists
+the ones this publish made. When the catalog is built, each becomes one of its `problems`, but only to inform: rules that
+don't use the field keep working, and the validator reports the ones that do.
+
+- A change stays until it's reversed, that is until the field is published with a type compatible with the original one.
+  Publishing something else doesn't clear it.
+- Rules can't tell `Integer` from `Number` or `Enum` from `String`, so switching between those isn't reported. Neither are
+  added fields, labels, descriptions, enum values, or whether a field is required or nullable. Between text, `Date` and
+  `DateTime` it is reported, because they compare differently.
+- If a whole object or list is removed, only that is listed, not every field inside it.
+- What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 
 **Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an
 operational script or a migration:

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using RuleLoom.Abstractions.Action;
 using RuleLoom.Abstractions.Condition;
 using RuleLoom.Abstractions.Context;
@@ -16,7 +17,8 @@ namespace RuleLoom.Abstractions;
 /// A catalog is built from code, optionally merged with what a catalog store holds. Code always wins over stored
 /// entries of the same name. Broken links in code (a context without a provider, a reference to a missing field,
 /// duplicate or unusable names) fail the constructor; the same links broken in stored entries become
-/// <see cref="Problems"/>, which fail only the rules that use them.
+/// <see cref="Problems"/>, which fail only the rules that use them. Fields a producer removed or retyped are problems too,
+/// but only to inform: the validator decides whether a rule still fits the schema.
 /// </remarks>
 public sealed class Catalog
 {
@@ -83,7 +85,11 @@ public sealed class Catalog
             }
 
             foreach (var schema in stored.Events.Where(e => e.RemovedAt is null && _events.TryAdd(e.Key, e)))
+            {
                 storedEvents.Add(schema.Key);
+                problems.AddRange(schema.IncompatibleChanges.Select(change =>
+                    new CatalogProblem(CatalogEntryKind.Event, schema.EventType, Describe(schema.Key, change), schema.Scope)));
+            }
 
             foreach (var schema in stored.Contexts)
             {
@@ -144,7 +150,8 @@ public sealed class Catalog
     /// </summary>
     public TemporalRules TemporalRules { get; }
 
-    /// <summary>The broken links found in store-contributed entries; each fails only the rules that use it.</summary>
+    /// <summary>The broken links, removed events and incompatibly changed fields found in store-contributed entries. A
+    /// broken link or removed event fails only the rules that use it; a changed field fails none by itself.</summary>
     public IReadOnlyList<CatalogProblem> Problems { get; }
 
     /// <summary>The variables rule paths can start with (<c>$current</c>, <c>$previous</c>, <c>$event</c>): the same for
@@ -246,6 +253,15 @@ public sealed class Catalog
     /// Writes the catalog as JSON (<see cref="CatalogDocument.ToJson"/>), e.g. to generate an authoring UI.
     /// </summary>
     public string ToJson() => ToDocument().ToJson();
+
+    private static string Describe(EventKey @event, IncompatibleChange change)
+    {
+        var what = change.To is { } to ? $"was changed from {change.From} to {to}" : "was removed";
+        var date = change.ChangedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        return $"Field '{change.Path}' of event '{@event}' {what} by '{change.Source}' on {date}. " +
+               $"Change the rules that use it, or publish it as {change.From} again.";
+    }
 
     private string? FindBrokenLink(EventSchemaDefinition schema, ContextDefinition context)
     {
