@@ -1,0 +1,80 @@
+# Evolving event schemas
+
+A field can outlive the producer version that introduced it. Saved rules, queued events and scheduled actions
+may still use the old shape. **Add the replacement, migrate readers, then retire the original.** For a simple
+addition, keep existing fields and their meanings unchanged. Wait until producers supply the new field before
+making a rule depend on it.
+
+## Rename an order total
+
+Suppose the `orders` service raises `OrderPlaced`. Rule authors use `total` for the amount charged, including
+tax. You want to call it `grossTotal` to distinguish it from a new subtotal.
+
+1. **Add both names to the transition schema.** Keep `total` and add `grossTotal` with the same type, currency
+   and meaning. Emit both from the same calculation. Tell authors that `total` is deprecated, what replaces it
+   and when you plan to remove it. In 0.9 you can put that notice in the field description.
+2. **Roll out the producer and rebuild the catalog.** Check actual event JSON from every producer version.
+   During the transition, the current state of a qualifying order might be `{"total":125,"grossTotal":125}`.
+   Older messages containing only `total` still need the old rule. Drain them or adapt them before switching.
+3. **Check pending [scheduled actions](dispatching-scheduled-actions.md) before switching rules.**
+   The engine rechecks the current rule when an action is due. Without a subject loader, a stored order
+   with only `total` will miss the new threshold and the action will be skipped, even if new events carry
+   both names. Let those jobs finish or adapt stored events before switching. With a loader, verify the
+   loaded subject supplies `grossTotal` too. Previous values still come from the stored event.
+   Test representative pending actions against the proposed rules in a test environment.
+4. **Migrate rules in the affected scope.** Keep each rule's ID and change the path. For example, a rule
+   matching orders of at least 100 used to read `total`. Here is its replacement without actions so you
+   can test the condition safely.
+
+```json
+{
+  "id": "large-order",
+  "name": "Large order",
+  "scope": "orders",
+  "eventType": "OrderPlaced",
+  "condition": {
+    "operator": "gte",
+    "operands": [{ "path": "grossTotal" }, { "value": 100 }]
+  },
+  "actions": []
+}
+```
+
+5. **Verify before switching rules.** Parse both versions with `RuleJsonParser.Parse`. Run
+   `new RuleValidator(catalog).Validate(rule)` against the transition catalog or use `POST {prefix}/validate`.
+   Inspect warnings as well as errors. Run each version separately with `RuleEngine.ExecuteAsync` on
+   `OrderPlaced` events scoped to `orders`. With both fields equal, both rules should return `NotMatched`
+   for 99 and `Matched` for 100 and 125. The migrated rule misses a 125 order with only `total` even though
+   it passes validation against the transition catalog. Validation checks paths against schemas, not payloads.
+6. **Remove the old field last.** Test the final catalog without `total`. The original rule should now give a
+   validation error on its path. Every migrated rule should still validate and give the expected results
+   with only `grossTotal`. Retire `total` from the producer and catalog once all readers have switched.
+
+Check every tenant's rules for that scope and event type. Include action conditions, `$path` parameters,
+schedule reference paths and previous-state comparisons. For `changed`, migrate the previous values too,
+including any `changes` overlay. Check schema references such as context keys and subject identities.
+Account for replayed events before retiring a field.
+
+## Change a type or unit
+
+Never change a field's type in place. If amounts will be integer cents, add `grossTotalCents` alongside
+`grossTotal`. Define the rounding policy and repeat the rollout above. A threshold of 100 whole currency units
+becomes 10000 cents. Test 9999 and 10000 cents. A rule still comparing to 100 can validate while selecting
+the wrong orders.
+
+## Check the whole scope before replacing schemas
+
+When using [scope snapshots](schemas-and-contexts.md), include **every active event** in the scope.
+For example, sending only `OrderPlaced` when `OrderPaid` is also active marks `OrderPaid` removed.
+Keep the same owning source. A source change requires an explicit ownership transfer.
+
+Preview `snapshot.ApplyTo(stored.Events)` against a recent catalog document and review `Added`, `Changed`
+and `Removed`. Check the actual result of `store.ReplaceScopeAsync` too, since the store may have changed.
+An event in `Changed` has different schema content. In 0.9 you need to compare fields and check affected
+rules yourself.
+
+Keep published scopes separate from events registered in the consumer's code. A removed event stays
+in the store with a removal time. When the catalog is rebuilt, it reports the removal as a problem
+unless code registers the same scope and event type. In that case the code schema stays active and
+`CatalogBuilder.BuildAsync` saves it back over the removal. See [catalog precedence](../adr/0001-catalog-store-is-a-source-code-wins.md).
+Revalidate your [saved rules](json-rules.md) against the rebuilt catalog.
