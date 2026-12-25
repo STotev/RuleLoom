@@ -75,8 +75,9 @@ risks and deviations. Never claim success on unexecuted checks.
    revisions. Limit automatic remediation to two rounds. Escalate unresolved material disagreements.
    Keep unresolved work marked pending. After each round record reviewed SHA (or local diff identifier),
    cumulative attempt count and outstanding findings in the authorized PR or a local handoff under the
-   worktree git directory (`git rev-parse --absolute-git-dir`, file `phase-review.md`). Resume from
-   that count. Transfer local notes into the review brief before retiring the checkout.
+   worktree git directory (`git rev-parse --absolute-git-dir`, file `phase-review.md`). If unavailable, use a private writable
+   file outside the tracked tree and include its path in the handoff. If local persistence is unavailable,
+   return the record to the coordinator. Resume from that count. Transfer local notes into the review brief before retiring the checkout.
 4. In PR mode use the repository template. Give the maintainer a short review brief with the riskiest
    files and why, contract changes, criterion evidence, review findings and resolution, remaining risks
    and local vs CI status. Update an existing PR when resuming. Leave merging to the maintainer.
