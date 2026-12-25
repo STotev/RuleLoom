@@ -71,19 +71,12 @@ Commits within a PR should follow the same format, but only the PR title reaches
 
 ---
 
-## Project structure
+## Project structure and planned features
 
-```
-src/RuleLoom.Abstractions/          # Zero-dependency contracts — no external NuGet references allowed
-src/RuleLoom/                       # Default implementations, built-in operators and actions
-src/RuleLoom.Extensions.DependencyInjection/  # services.AddRuleLoom(...)
-tests/RuleLoom.Tests/               # Unit tests
-tests/RuleLoom.Tests.Integration/   # End-to-end tests
-tests/RuleLoom.Extensions.DependencyInjection.Tests/  # DI registration tests
-samples/RuleLoom.Samples.Console/   # Usage examples
-samples/RuleLoom.Samples.AspNetCore/  # Web shop with a demo page: JSON rules, Quartz.NET
-docs/                               # Guides, roadmap, vision and design specs
-```
+See [the solution](RuleLoom.slnx) for projects and [engineering boundaries](AGENTS.md#engineering-boundaries)
+for their responsibilities. For planned features see [planning](docs/development/planning.md)
+and [implementation and independent review](docs/development/phase-implementation.md).
+Maintainers merge PRs after review. Check that focused filters actually executed the intended tests.
 
 ---
 

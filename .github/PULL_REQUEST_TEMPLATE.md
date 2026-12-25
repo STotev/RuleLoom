@@ -1,25 +1,18 @@
 ## Summary
 
-<!-- What does this PR do? One or two sentences. -->
+<!-- Outcome and linked issue. Use Closes #N for a completed issue. -->
 
-Closes #<!-- issue number -->
+## Review brief
 
-## Changes
+- **Focus** — highest-risk files or decisions and why
+- **Contracts** — public API, compatibility, migration or deviations
+- **Verification** — evidence for the criteria, local checks and CI status
+- **Independent review** — reviewed SHA, rounds, resolved findings and remaining risks or review pending
 
-<!-- Bullet list of the key changes made. -->
-
--
-
-## Type of change
-
-- [ ] Bug fix (non-breaking)
-- [ ] New feature (non-breaking)
-- [ ] Breaking change
-- [ ] Documentation / tests only
+<!-- Omit irrelevant bullets. For small edits a summary and verification suffice. -->
 
 ## Checklist
 
-- [ ] Tests added or updated to cover the change
-- [ ] `dotnet test` passes locally
-- [ ] PR title is a Conventional Commit (`feat:`, `fix:`, `feat!:` …) — it becomes the changelog entry
-- [ ] Breaking changes documented with a migration path
+- [ ] Scope and final diff reviewed
+- [ ] Relevant tests or documentation checks completed, gaps disclosed
+- [ ] Conventional squash title, with ! and migration guidance for breaking changes

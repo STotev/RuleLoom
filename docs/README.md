@@ -11,3 +11,6 @@
 
 Specs are named `YYYY-MM-DD-<topic>-design.md`. When a spec's design changes during implementation,
 the change is recorded in its Deviations section before the PR merges.
+
+For contributors see [planning](development/planning.md) and
+[phase execution and independent review](development/phase-implementation.md).
