@@ -1,6 +1,6 @@
 # RuleLoom Roadmap
 
-**Last reviewed**: 2026-12-22
+**Last reviewed**: 2026-12-25
 
 The single overview of what has been built, what is next, and what is planned but not yet scheduled.
 Details live in GitHub issues and in [`specs/`](specs/); this page links to them rather than repeating them.
@@ -29,7 +29,7 @@ connect to historical docs — they were reused inconsistently between documents
 | 0.7.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.7.0) 2026-10-26 | Typed actions (`IAction<TParameters>`), `$path` parameters, parameter validation, rule-by-rule parsing (`ParseEach`), `RuleLoom.AspNetCore` (`MapRuleLoom`) |
 | 0.8.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.0) 2026-11-17 | Time zones and calendar dates, the `RuleEvent` envelope, scheduled actions re-checked when due (`ExecuteScheduledAsync`), OpenTelemetry and logging |
 | 0.8.1 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.1) 2026-11-28 | Duplicate JSON keys rejected (#163), throwing getters fail the rule (#164) |
-| 0.9.0 | Ready to release ([release PR #180](https://github.com/STotev/RuleLoom/pull/180)) | Everything breaking before 1.0 (PRD #170): scopes, tenants, scope snapshots in the catalog store, the path model, the public-API review and its guardrails |
+| 0.9.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.9.0) 2026-12-25 | Everything breaking before 1.0 (PRD #170): scopes, tenants, scope snapshots in the catalog store, the path model, the public-API review and its guardrails |
 
 ---
 
