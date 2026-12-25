@@ -97,6 +97,17 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         return new EventSchemaDefinition(document);
     }
 
+    // The same schema with another source and nothing else changed; itself when the source already owns it.
+    internal EventSchemaDefinition OwnedBy(string source)
+    {
+        if (string.Equals(Source, source, StringComparison.OrdinalIgnoreCase))
+            return this;
+
+        var document = CopyDocument();
+        document[SchemaGenerator.SourceKeyword] = source;
+        return new EventSchemaDefinition(document);
+    }
+
     private static string WriteInstant(DateTimeOffset instant) =>
         instant.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 

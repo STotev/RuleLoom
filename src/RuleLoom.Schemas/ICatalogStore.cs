@@ -3,7 +3,7 @@ namespace RuleLoom.Schemas;
 /// <summary>
 /// Where a catalog is kept between runs (in memory, a database, ...). A catalog is built from code plus what its store
 /// holds: the store can add event and context schemas that no code defines, but code always wins over stored entries of
-/// the same name. The store is read when the catalog is built, and the built catalog is saved back. Producers publish
+/// the same name. The store is read when the catalog is built, and what code defines is saved to it. Producers publish
 /// their scope's events with <see cref="ReplaceScopeAsync"/>.
 /// </summary>
 public interface ICatalogStore
@@ -26,6 +26,11 @@ public interface ICatalogStore
     /// snapshot are marked removed (never deleted), and a scope owned by another source is rejected unless
     /// <paramref name="reassignOwner"/> is true.
     /// </summary>
+    /// <remarks>
+    /// Call <see cref="CatalogScopeSnapshot.ApplyTo"/> on the given <paramref name="snapshot"/>, not on a copy built from
+    /// its properties, and store every event in <see cref="ScopeReplacement.Events"/>, even when nothing was added,
+    /// changed or removed: <see cref="CatalogStoreExtensions.ReassignScopeAsync"/> changes only the events' source.
+    /// </remarks>
     /// <returns>What changed.</returns>
     /// <exception cref="ScopeOwnershipException">The scope belongs to another source and <paramref name="reassignOwner"/>
     /// is false; nothing is changed.</exception>
