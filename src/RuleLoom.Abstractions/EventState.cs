@@ -22,12 +22,15 @@ public static class EventState
     /// <param name="state">The state to capture, serialized by its runtime type. Prefer the type the event's schema
     /// describes over a persistence entity.</param>
     /// <param name="options">The serializer options the event's schema is built with; <see cref="JsonSerializerDefaults.Web"/>
-    /// when omitted, as in <see cref="RuleEvent.ToJson"/>.</param>
+    /// when omitted, as in <see cref="RuleEvent.ToJson"/>. The first capture makes them read-only, as any use by
+    /// System.Text.Json does.</param>
     /// <returns>The state as JSON, for <see cref="RuleEvent.Current"/> or <see cref="RuleEvent.Previous"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="state"/> is <c>null</c>.</exception>
-    /// <exception cref="JsonException">The state can't be written as JSON, e.g. it contains a reference cycle.</exception>
+    /// <exception cref="JsonException">The state contains a reference cycle or is nested too deeply.</exception>
     /// <exception cref="NotSupportedException">The state contains a type System.Text.Json doesn't support.</exception>
-    /// <remarks>An exception thrown by a property getter or a converter reaches the caller unchanged.</remarks>
+    /// <remarks>Any other exception from the serializer, a property getter or a converter reaches the caller too, e.g. an
+    /// <see cref="ArgumentException"/> for <see cref="double.NaN"/> or an <see cref="InvalidOperationException"/> for
+    /// properties whose JSON names collide. RuleLoom doesn't wrap them.</remarks>
     public static JsonElement Capture(object state, JsonSerializerOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(state);

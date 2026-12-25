@@ -31,7 +31,7 @@ var paid = new RuleEvent("OrderPaid", EventState.Capture(order), before) { Scope
 | Result | A `JsonElement` that owns its data: later changes to the object, a captured `JsonNode` or a disposed `JsonDocument` don't affect it |
 | Format | The same as `RuleEvent.ToJson()`: the runtime type, with `JsonSerializerDefaults.Web`. Both use one options instance, so they can't drift apart |
 | Custom options | For producers whose schemas are built with custom options. `ToJson()` writes captured state as it is, so the names survive |
-| Failures | `null` is an `ArgumentNullException`. Serialization failures reach the caller unwrapped, at the capture |
+| Failures | `null` is an `ArgumentNullException`. Serializer exceptions reach the caller at the capture; RuleLoom doesn't wrap them |
 | New objects | No special API. Without a previous state `changed` is false; a producer that means "new" passes an empty one, `EventState.Capture(new { })` (see [changed without a previous state](2026-11-29-changed-without-previous-design.md)) |
 
 Captured state is JSON state, with the existing [JSON path rules](2026-10-09-json-state-paths-design.md). With the
@@ -48,7 +48,8 @@ properties can form cycles, load data or expose fields that rules shouldn't see.
 ## Verification
 
 `EventStateTests`: mutation after capture (nested object, list, dictionary), JSON input, agreement with `ToJson()`,
-custom options agreeing with a schema built with them, each kind of failure, and an engine run of a `changed` rule with
+custom options agreeing with a schema built with them, failures, a scheduled recheck against a
+subject loaded in the captured and in another shape, and an engine run of a `changed` rule with
 a captured, an absent and an empty previous state, before and after a `RuleEvent` round trip. Package validation
 confirms compatibility with 0.9.
 

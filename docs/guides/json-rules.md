@@ -478,12 +478,16 @@ Nothing that happens to `order` afterwards, nested values included, changes eith
   `EventState.Capture(OrderDto.From(order))`. An entity's navigation properties can form cycles, load more data or
   expose fields that rules shouldn't see.
 - **Use the schema's serializer options.** `Capture` writes what `RuleEvent.ToJson()` writes: the object's runtime type
-  with `JsonSerializerDefaults.Web`. If your schemas are built with other options, pass the same ones to both captures:
-  `EventState.Capture(order, options)`. `ToJson()` keeps captured state as it is.
+  with `JsonSerializerDefaults.Web`. If your schemas are built with other options (`CatalogBuilder.UseJsonOptions(options)`),
+  pass the same ones to both captures: `EventState.Capture(order, options)`. `ToJson()` keeps captured state as it is.
+- **Load the subject in the same shape.** If the schema declares a loader for [scheduled actions](#scheduling-actions),
+  have it return captured state too, e.g. `EventState.Capture(dto, options)`. With other field names, current values read
+  as `null` and `changed` can be true when nothing changed.
 - **Enums become numbers** with the default options. Rules that compare them by name need a `JsonStringEnumConverter`,
   on the enum or in the options.
 - **Failures surface at the capture**, before the event exists: `null` throws `ArgumentNullException`, a reference cycle
-  `JsonException`, an unsupported type `NotSupportedException`.
+  or too deep nesting `JsonException`, an unsupported type `NotSupportedException`. Other serializer exceptions reach you
+  too, e.g. `ArgumentException` for `double.NaN`.
 - **For a new object**, pass an empty previous state, `EventState.Capture(new { })`, if every field that is set should
   count as changed. Without a previous state `changed` is false.
 
