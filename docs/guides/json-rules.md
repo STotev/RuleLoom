@@ -461,6 +461,32 @@ A `JsonValue` created from a .NET value (`JsonValue.Create(19.99m)`) returns tha
 - Keep the `JsonDocument` alive until `ExecuteAsync` returns. A `JsonElement` from a disposed document throws
   `ObjectDisposedException` instead of resolving to `null`.
 
+### Capturing state before and after a change
+
+When your code changes an object in place, a reference to it can't serve as the previous state: it reads the new
+values. Capture the state as JSON before the change and again after it:
+
+```csharp
+var before = EventState.Capture(order);
+order.Pay();
+var paid = new RuleEvent("OrderPaid", EventState.Capture(order), before) { Scope = "orders" };
+```
+
+Nothing that happens to `order` afterwards, nested values included, changes either capture.
+
+- **Capture what the schema describes.** If `order` is a persistence entity, map it first:
+  `EventState.Capture(OrderDto.From(order))`. An entity's navigation properties can form cycles, load more data or
+  expose fields that rules shouldn't see.
+- **Use the schema's serializer options.** `Capture` writes what `RuleEvent.ToJson()` writes: the object's runtime type
+  with `JsonSerializerDefaults.Web`. If your schemas are built with other options, pass the same ones to both captures:
+  `EventState.Capture(order, options)`. `ToJson()` keeps captured state as it is.
+- **Enums become numbers** with the default options. Rules that compare them by name need a `JsonStringEnumConverter`,
+  on the enum or in the options.
+- **Failures surface at the capture**, before the event exists: `null` throws `ArgumentNullException`, a reference cycle
+  `JsonException`, an unsupported type `NotSupportedException`.
+- **For a new object**, pass an empty previous state, `EventState.Capture(new { })`, if every field that is set should
+  count as changed. Without a previous state `changed` is false.
+
 ### Sending only the changed fields
 
 `changed` and `$previous` need the previous state, but a producer doesn't have to send a second full copy. Send the

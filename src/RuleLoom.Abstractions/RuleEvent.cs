@@ -17,8 +17,6 @@ namespace RuleLoom.Abstractions;
 /// <param name="Previous">The previous state, if any: a full copy, or <see cref="PreviousState.FromChanges"/>.</param>
 public sealed record RuleEvent(string EventType, object Current, object? Previous = null)
 {
-    private static readonly JsonSerializerOptions StateJsonOptions = new(JsonSerializerDefaults.Web);
-
     /// <summary>
     /// The service or module the event belongs to; <c>null</c> for none. Rules run on it when they have the same scope
     /// and event type (ignoring case).
@@ -70,7 +68,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
             if (Metadata.Count > 0)
             {
                 writer.WritePropertyName("metadata");
-                JsonSerializer.Serialize(writer, Metadata, StateJsonOptions);
+                JsonSerializer.Serialize(writer, Metadata, EventState.DefaultJsonOptions);
             }
 
             writer.WritePropertyName("current");
@@ -150,7 +148,7 @@ public sealed record RuleEvent(string EventType, object Current, object? Previou
     }
 
     private static void WriteState(Utf8JsonWriter writer, object state) =>
-        JsonSerializer.Serialize(writer, state, state.GetType(), StateJsonOptions);
+        JsonSerializer.Serialize(writer, state, state.GetType(), EventState.DefaultJsonOptions);
 
     private static string? Text(Dictionary<string, JsonElement> properties, string name) =>
         !properties.TryGetValue(name, out var value) || value.ValueKind == JsonValueKind.Null ? null
