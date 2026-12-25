@@ -5,7 +5,7 @@
 13), [tenant](../specs/2026-11-29-tenant-design.md) (1, 4, 13), [scope
 snapshots and the document's format version](../specs/2026-11-29-scope-snapshots-design.md) (6, 7, 12), [public-API
 review](../specs/2026-11-30-public-api-review-design.md) (11) and [API
-guardrails](../specs/2026-12-22-public-api-guardrails-design.md) (14). Next: a PRD for 0.10.0.
+guardrails](../specs/2026-12-22-public-api-guardrails-design.md) (14). Next: [0.10.0 PRD #190](https://github.com/STotev/RuleLoom/issues/190).
 **Companion:** [variables, contexts and functions as registered objects](variables-and-functions.md) (the path-model
 part of 0.9.0).
 

@@ -33,6 +33,18 @@ connect to historical docs — they were reused inconsistently between documents
 
 ---
 
+## 0.10 — Service to service ([PRD #190](https://github.com/STotev/RuleLoom/issues/190))
+
+These deliverables can use the 0.9 contracts independently. AFK allows autonomous implementation.
+HITL identifies a maintainer decision before dependent work. The maintainer merges all PRs.
+
+| Issue | Outcome | Decision point |
+|---|---|---|
+| [#191](https://github.com/STotev/RuleLoom/issues/191) | Evolving event schemas guide | AFK |
+| [#192](https://github.com/STotev/RuleLoom/issues/192) | Explicit state capture | HITL — public API and projection |
+| [#193](https://github.com/STotev/RuleLoom/issues/193) | PostgreSQL catalog store | HITL — provider and schema setup |
+| [#194](https://github.com/STotev/RuleLoom/issues/194) | Publish a scope and report incompatible changes | HITL — protocol, authorization, refresh and reporting |
+
 ## ✅ Done
 
 ### Core foundation
