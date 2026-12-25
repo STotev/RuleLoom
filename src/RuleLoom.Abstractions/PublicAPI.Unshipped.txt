@@ -1,1 +1,3 @@
 #nullable enable
+RuleLoom.Abstractions.EventState
+static RuleLoom.Abstractions.EventState.Capture(object! state, System.Text.Json.JsonSerializerOptions? options = null) -> System.Text.Json.JsonElement
