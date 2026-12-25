@@ -7,6 +7,7 @@ using RuleLoom.Abstractions.Context;
 using RuleLoom.Actions;
 using RuleLoom.Operators;
 using RuleLoom.Schemas;
+using RuleLoom.Schemas.Tests;
 
 namespace RuleLoom.Tests;
 
@@ -225,6 +226,94 @@ public class CatalogBuilderTests
         Assert.Equal(9, saved.Operators.Count);
         Assert.Equal(["send-email"], saved.Actions.Select(a => a.Name));
     }
+
+    [Fact]
+    public async Task BuildAsync_SchemaChangedBetweenLoadAndSave_KeepsTheChange()
+    {
+        var events = await BuildWhilePublishingAsync(Payments(2, PaymentEvent("PaymentTaken", "Version 2")));
+
+        Assert.Equal("Version 2", events["PaymentTaken"].Label);
+        Assert.Contains("OrderPlaced", events.Keys);
+    }
+
+    [Fact]
+    public async Task BuildAsync_EventRemovedBetweenLoadAndSave_StaysRemoved()
+    {
+        var events = await BuildWhilePublishingAsync(Payments(2));
+
+        Assert.Equal(Payments(2).PublishedAt, events["PaymentTaken"].RemovedAt);
+        Assert.Contains("OrderPlaced", events.Keys);
+    }
+
+    [Fact]
+    public async Task BuildAsync_StoredContextSchemaChangedBetweenLoadAndSave_KeepsTheChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var inner = new InMemoryCatalogStore();
+        await inner.SaveAsync(new CatalogDocument { Contexts = [ContextLabelled("invoice", "Version 1")] }, ct);
+        var store = new InterleavedStore(inner, s =>
+            s.SaveAsync(new CatalogDocument { Contexts = [ContextLabelled("invoice", "Version 2")] }, ct));
+
+        // JsonProvider has no schema of its own, so the catalog uses the stored one.
+        var catalog = await new CatalogBuilder().AddContextProvider<JsonProvider>("invoice").BuildAsync(store, ct);
+
+        Assert.Equal("Version 1", Assert.Single(catalog.ContextProviders).Schema!.Label);
+        Assert.Equal("Version 2", Assert.Single((await inner.LoadAsync(ct)).Contexts).Label);
+    }
+
+    [Fact]
+    public async Task BuildAsync_SavesOnlyWhatCodeDefines_OverStoredEntries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var inner = new InMemoryCatalogStore();
+        await inner.SaveAsync(new CatalogDocument
+        {
+            Events = [TestCatalog.Schema("ORDERPLACED").Removed(Payments(1).PublishedAt), TestCatalog.Schema("Shipped")],
+            Contexts = [ContextLabelled("CUSTOMER", "Stored"), ContextLabelled("invoice", "Stored")],
+            Operators = [new CatalogOperator("EQ", "Stored", null, 0, null), new CatalogOperator("between", null, null, 3, 3)],
+            Actions = [new CatalogAction("SEND-EMAIL", "Stored", null), new CatalogAction("send-sms", null, null)]
+        }, ct);
+        var store = new InterleavedStore(inner, _ => ValueTask.CompletedTask);
+
+        var catalog = await new CatalogBuilder().AddEvent<OrderPlacedSchema>().AddContextProvider<CustomerProvider>("customer")
+            .AddContextProvider<JsonProvider>("invoice").AddAction<SendEmailAction>().BuildAsync(store, ct);
+
+        var saved = Assert.Single(store.Saved);
+        Assert.Equal(["OrderPlaced"], saved.Events.Select(e => e.EventType));
+        Assert.Equal(["customer"], saved.Contexts.Select(c => c.Name));
+        Assert.Equal(catalog.Operators.Select(o => o.Name), saved.Operators.Select(o => o.Name));
+        Assert.Equal(["send-email"], saved.Actions.Select(a => a.Name));
+
+        var stored = await inner.LoadAsync(ct);
+        Assert.Null(stored.Events.Single(e => e.EventType == "OrderPlaced").RemovedAt);
+        Assert.Equal(["Customer", "Stored"], stored.Contexts.OrderBy(c => c.Name).Select(c => c.Label));
+        Assert.Equal("Send email", stored.Actions.Single(a => a.Name == "send-email").Label);
+        Assert.DoesNotContain(stored.Operators, o => o.Label == "Stored");
+        Assert.Equal(["OrderPlaced", "Shipped"], catalog.Events.Select(e => e.EventType));
+    }
+
+    // The stored events after a host with OrderPlaced in code builds while the payments service publishes again.
+    private static async Task<Dictionary<string, EventSchemaDefinition>> BuildWhilePublishingAsync(CatalogScopeSnapshot published)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var inner = new InMemoryCatalogStore();
+        await inner.ReplaceScopeAsync(Payments(1, PaymentEvent("PaymentTaken", "Version 1")), cancellationToken: ct);
+        var store = new InterleavedStore(inner, async s => await s.ReplaceScopeAsync(published, cancellationToken: ct));
+
+        await new CatalogBuilder().AddEvent<OrderPlacedSchema>().AddContextProvider<CustomerProvider>("customer").BuildAsync(store, ct);
+
+        return (await inner.LoadAsync(ct)).Events.ToDictionary(e => e.EventType);
+    }
+
+    // What the payments service publishes on a day of December.
+    private static CatalogScopeSnapshot Payments(int day, params EventSchemaDefinition[] events) =>
+        new("payments", "payments-service", new DateTimeOffset(2026, 12, day, 9, 0, 0, TimeSpan.Zero), events);
+
+    private static EventSchemaDefinition PaymentEvent(string type, string label) =>
+        EventSchemaDefinition.Parse(new JsonObject { ["x-ruleloom-event"] = type, ["title"] = label, ["type"] = "object" }.ToJsonString());
+
+    private static ContextSchemaDefinition ContextLabelled(string name, string label) =>
+        ContextSchemaDefinition.Parse(new JsonObject { ["x-ruleloom-context"] = name, ["title"] = label, ["type"] = "object" }.ToJsonString());
 
     public sealed record Customer(string Id, string Tier);
 

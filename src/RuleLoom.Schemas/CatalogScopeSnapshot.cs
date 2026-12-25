@@ -37,6 +37,15 @@ public sealed class CatalogScopeSnapshot
         (Scope, Source, PublishedAt, Events) = (scope, source, publishedAt, list);
     }
 
+    /// <summary>
+    /// A snapshot that only makes <paramref name="source"/> the scope's owner: <see cref="ApplyTo"/> keeps the events
+    /// stored by then. <paramref name="events"/> are for stores that work from <see cref="Events"/> instead.
+    /// </summary>
+    internal static CatalogScopeSnapshot ForNewOwner(string scope, string source, DateTimeOffset at, IEnumerable<EventSchemaDefinition> events) =>
+        new(scope, source, at, events) { ChangesOnlyOwner = true };
+
+    private bool ChangesOnlyOwner { get; init; }
+
     /// <summary>The scope the events belong to.</summary>
     public string Scope { get; }
 
@@ -53,7 +62,8 @@ public sealed class CatalogScopeSnapshot
     /// Works out the scope's events after this snapshot, given those stored for it now: a store applies the result
     /// atomically. An unchanged event (same <see cref="EventSchemaDefinition.ContentHash"/>) keeps its stored version and
     /// publish time; a new, changed or previously removed one is the snapshot's; a stored event missing from the snapshot
-    /// is marked removed (once).
+    /// is marked removed (once). When the scope is taken over, all of its events get this snapshot's source, including
+    /// removed ones.
     /// </summary>
     /// <param name="stored">The events stored for <see cref="Scope"/> now, including removed ones.</param>
     /// <param name="reassignOwner">Whether this snapshot may take the scope over from another source.</param>
@@ -68,6 +78,9 @@ public sealed class CatalogScopeSnapshot
         if (!reassignOwner && current.FirstOrDefault(e => !string.Equals(e.Source, Source, StringComparison.OrdinalIgnoreCase)) is { } owned)
             throw new ScopeOwnershipException(Scope, owned.Source, Source);
 
+        if (ChangesOnlyOwner)
+            return new ScopeReplacement([.. current.Select(e => e.OwnedBy(Source))], [], [], []);
+
         var events = new List<EventSchemaDefinition>();
         List<string> added = [], changed = [], removed = [];
 
@@ -80,8 +93,9 @@ public sealed class CatalogScopeSnapshot
             else if (before.ContentHash != schema.ContentHash)
                 changed.Add(schema.EventType);
 
-            events.Add(before is { RemovedAt: null } && before.ContentHash == schema.ContentHash && string.Equals(before.Source, Source, StringComparison.OrdinalIgnoreCase)
-                ? before
+            // An event taken over from code has no publish time to keep.
+            events.Add(before is { RemovedAt: null, PublishedAt: not null } && before.ContentHash == schema.ContentHash
+                ? before.OwnedBy(Source)
                 : schema);
         }
 
@@ -90,7 +104,7 @@ public sealed class CatalogScopeSnapshot
             if (before.RemovedAt is null)
                 removed.Add(before.EventType);
 
-            events.Add(before.RemovedAt is null ? before.Removed(PublishedAt) : before);
+            events.Add((before.RemovedAt is null ? before.Removed(PublishedAt) : before).OwnedBy(Source));
         }
 
         return new ScopeReplacement(events, added, changed, removed);

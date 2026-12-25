@@ -50,7 +50,7 @@ public sealed class RuleLoomBuilder
 
     /// <summary>
     /// Keeps the catalog in <typeparamref name="TStore"/> (Scoped, e.g. over a <c>DbContext</c>): it is built from code
-    /// plus what the store holds, and saved back, at startup.
+    /// plus what the store holds, and what code defines is saved to the store, at startup.
     /// </summary>
     public RuleLoomBuilder UseCatalogStore<TStore>() where TStore : class, ICatalogStore
     {

@@ -318,7 +318,8 @@ are read as naming the context's own name.
 
 A catalog store keeps the catalog document outside the app, in a database for example: `UseCatalogStore<MyStore>()`
 (implement `ICatalogStore`). At startup the catalog is built from your code plus the event and context schemas the
-store holds (code wins), and the result is saved back. Saves add or update entries and never delete.
+store holds (code wins), and what your code defines is saved to the store. Entries only the store holds aren't saved
+back, so starting an app never undoes what a producer publishes. Saves add or update entries and never delete.
 
 You need one when something other than the running app reads the catalog, such as an authoring UI deployed on its own,
 or when schemas come from outside your code. An app that serves its own UI, like the sample, doesn't. Stored entries
@@ -339,5 +340,17 @@ deleted. A removed event isn't in the catalog any more; it's a catalog problem, 
 for rules on it. A scope belongs to the source that published it: another source gets a `ScopeOwnershipException` unless
 it passes `reassignOwner: true`, and so does publishing into a scope whose events were defined in code. Stores implement
 this with `snapshot.ApplyTo(storedEvents)`, so they only have to apply the result atomically.
+
+**Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an
+operational script or a migration:
+
+```csharp
+await store.ReassignScopeAsync("orders", "sales-service");
+```
+
+Only the owner changes: the schemas, publish times and removed events stay as they are. From then on `sales-service`
+publishes the scope and `orders-service` gets the `ScopeOwnershipException`. Passing `reassignOwner: true` to
+`ReplaceScopeAsync` instead hands the scope over and publishes the new owner's events in one step. For a scope defined in
+code, remove its events from the code first: an app that still defines them saves them without a source when it starts.
 
 The catalog document carries `formatVersion` (currently 1), so stores can migrate documents if the format ever changes.

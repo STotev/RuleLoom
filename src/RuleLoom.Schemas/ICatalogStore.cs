@@ -3,7 +3,7 @@ namespace RuleLoom.Schemas;
 /// <summary>
 /// Where a catalog is kept between runs (in memory, a database, ...). A catalog is built from code plus what its store
 /// holds: the store can add event and context schemas that no code defines, but code always wins over stored entries of
-/// the same name. The store is read when the catalog is built, and the built catalog is saved back. Producers publish
+/// the same name. The store is read when the catalog is built, and what code defines is saved to it. Producers publish
 /// their scope's events with <see cref="ReplaceScopeAsync"/>.
 /// </summary>
 public interface ICatalogStore

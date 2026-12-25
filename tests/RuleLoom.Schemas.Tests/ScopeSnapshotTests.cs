@@ -8,6 +8,7 @@ public class ScopeSnapshotTests
 {
     private static readonly DateTimeOffset Monday = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Tuesday = Monday.AddDays(1);
+    private static readonly DateTimeOffset Wednesday = Monday.AddDays(2);
 
     [Fact]
     public void Published_Removed_WriteTheirKeywords_AndRoundTrip()
@@ -115,6 +116,127 @@ public class ScopeSnapshotTests
     }
 
     [Fact]
+    public void ApplyTo_Reassigned_RestampsRemovedEventsToo_AndKeepsTheirTimes()
+    {
+        var first = Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved"), Event("OrderShipped")).ApplyTo([]).Events;
+        var stored = Snapshot("orders-service", Tuesday, Event("OrderPlaced"), Event("OrderShipped")).ApplyTo(first).Events;
+
+        var transfer = Snapshot("sales-service", Wednesday, Event("OrderPlaced")).ApplyTo(stored, reassignOwner: true);
+
+        Assert.Equal(
+        [
+            ("OrderPlaced", "sales-service", Monday, null),
+            ("OrderShipped", "sales-service", Monday, Wednesday),
+            ("OrderDraftSaved", "sales-service", Monday, Tuesday)
+        ], transfer.Events.Select(Publishing));
+        Assert.Equal(["OrderShipped"], transfer.Removed);
+        Assert.Empty(transfer.Added);
+        Assert.Empty(transfer.Changed);
+    }
+
+    [Fact]
+    public async Task ReplaceScope_AfterATransfer_OnlyTheNewOwnerPublishes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved"), Event("OrderShipped")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced"), Event("OrderShipped")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), reassignOwner: true, ct);
+
+        var published = await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday.AddDays(1), Event("OrderPlaced", "GrandTotal")), cancellationToken: ct);
+        var error = await Assert.ThrowsAsync<ScopeOwnershipException>(() =>
+            store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday.AddDays(1), Event("OrderPlaced")), cancellationToken: ct).AsTask());
+
+        Assert.Equal(["OrderPlaced"], published.Changed);
+        Assert.Equal(("sales-service", "orders-service"), (error.Owner, error.Publisher));
+    }
+
+    [Fact]
+    public void ApplyTo_ReassignedFromCode_IsPublishedNow()
+    {
+        var transfer = Snapshot("orders-service", Monday, Event("OrderPlaced")).ApplyTo([Event("OrderPlaced").WithScope("orders")], reassignOwner: true);
+
+        Assert.Equal(("OrderPlaced", "orders-service", Monday, null), Publishing(Assert.Single(transfer.Events)));
+        Assert.Empty(transfer.Changed);
+    }
+
+    [Fact]
+    public async Task ReassignScope_ChangesOnlyTheOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(new CatalogScopeSnapshot("payments", "payments-service", Monday, [Event("PaymentTaken")]), cancellationToken: ct);
+        var before = (await store.LoadAsync(ct)).Events.ToDictionary(e => e.Key);
+
+        var replacement = await store.ReassignScopeAsync("ORDERS", "sales-service", ct);
+
+        var after = (await store.LoadAsync(ct)).Events.ToDictionary(e => e.Key);
+        Assert.Equal(3, after.Count);
+        Assert.Equal(before[new("payments", "PaymentTaken")].ToJson(), after[new("payments", "PaymentTaken")].ToJson());
+        Assert.Equal(("OrderPlaced", "sales-service", Monday, null), Publishing(after[new("orders", "OrderPlaced")]));
+        Assert.Equal(("OrderDraftSaved", "sales-service", Monday, Tuesday), Publishing(after[new("orders", "OrderDraftSaved")]));
+        Assert.All(after, e => Assert.Equal(before[e.Key].ContentHash, e.Value.ContentHash));
+        Assert.Equal(2, replacement.Events.Count);
+        Assert.Empty(replacement.Added.Concat(replacement.Changed).Concat(replacement.Removed));
+
+        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced", "GrandTotal")), cancellationToken: ct);
+        await Assert.ThrowsAsync<ScopeOwnershipException>(() =>
+            store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday, Event("OrderPlaced")), cancellationToken: ct).AsTask());
+    }
+
+    [Fact]
+    public async Task ReassignScope_PublishedBetweenLoadAndReplace_KeepsThePublish()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var inner = new InMemoryCatalogStore();
+        await inner.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved")), cancellationToken: ct);
+        var latest = Snapshot("orders-service", Tuesday, Event("OrderPlaced", "GrandTotal"), Event("OrderShipped"));
+        var store = new InterleavedStore(inner, async s => await s.ReplaceScopeAsync(latest, cancellationToken: ct));
+
+        await store.ReassignScopeAsync("orders", "sales-service", ct);
+
+        var events = (await inner.LoadAsync(ct)).Events.ToDictionary(e => e.EventType);
+        Assert.All(events.Values, e => Assert.Equal("sales-service", e.Source));
+        Assert.Equal(latest.Events[0].ContentHash, events["OrderPlaced"].ContentHash);
+        Assert.Null(events["OrderShipped"].RemovedAt);
+        Assert.Equal(Tuesday, events["OrderDraftSaved"].RemovedAt);
+    }
+
+    [Fact]
+    public async Task ReassignScope_WithTwoOwners_LeavesOne()
+    {
+        // What a transfer left behind in 0.9: the removed event kept its old source.
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.SaveAsync(new CatalogDocument
+        {
+            Events =
+            [
+                Event("OrderPlaced").WithScope("orders").Published("sales-service", Tuesday),
+                Event("OrderDraftSaved").WithScope("orders").Published("orders-service", Monday).Removed(Tuesday)
+            ]
+        }, ct);
+
+        await store.ReassignScopeAsync("orders", "sales-service", ct);
+
+        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), cancellationToken: ct);
+        Assert.All((await store.LoadAsync(ct)).Events, e => Assert.Equal("sales-service", e.Source));
+    }
+
+    [Fact]
+    public async Task ReassignScope_UnknownScope_ChangesNothing()
+    {
+        var store = new InMemoryCatalogStore();
+
+        var replacement = await store.ReassignScopeAsync("orders", "sales-service", TestContext.Current.CancellationToken);
+
+        Assert.Empty(replacement.Events);
+        Assert.Empty((await store.LoadAsync(TestContext.Current.CancellationToken)).Events);
+    }
+
+    [Fact]
     public void ApplyTo_ScopeDefinedInCode_IsRejected()
     {
         var error = Assert.Throws<ScopeOwnershipException>(() => Snapshot("orders-service", Monday).ApplyTo([Event("OrderPlaced").WithScope("orders")]));
@@ -169,6 +291,9 @@ public class ScopeSnapshotTests
         Assert.Empty(CatalogDocument.Parse("""{ "events": [] }""").Events);   // written before versions: version 1
         Assert.Throws<JsonException>(() => CatalogDocument.Parse("""{ "formatVersion": 2 }"""));
     }
+
+    private static (string Type, string? Source, DateTimeOffset? PublishedAt, DateTimeOffset? RemovedAt) Publishing(EventSchemaDefinition schema) =>
+        (schema.EventType, schema.Source, schema.PublishedAt, schema.RemovedAt);
 
     private static CatalogScopeSnapshot Snapshot(string source, DateTimeOffset at, params EventSchemaDefinition[] events) =>
         new("orders", source, at, events);
