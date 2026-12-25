@@ -480,9 +480,10 @@ Nothing that happens to `order` afterwards, nested values included, changes eith
 - **Use the schema's serializer options.** `Capture` writes what `RuleEvent.ToJson()` writes: the object's runtime type
   with `JsonSerializerDefaults.Web`. If your schemas are built with other options (`CatalogBuilder.UseJsonOptions(options)`),
   pass the same ones to both captures: `EventState.Capture(order, options)`. `ToJson()` keeps captured state as it is.
-- **Load the subject in the same shape.** If the schema declares a loader for [scheduled actions](#scheduling-actions),
-  have it return captured state too, e.g. `EventState.Capture(dto, options)`. With other field names, current values read
-  as `null` and `changed` can be true when nothing changed.
+- **Load the subject in a matching shape.** A loader for [scheduled actions](#scheduling-actions) can return the .NET
+  object when its property names match the captured JSON (ignoring case) and rules compare single values. With other
+  names, or when a rule uses `changed` on a whole object, return captured state from an `IContextProvider`:
+  `dto is null ? null : EventState.Capture(dto, options)`. Otherwise `changed` can be true when nothing changed.
 - **Enums become numbers** with the default options. Rules that compare them by name need a `JsonStringEnumConverter`,
   on the enum or in the options.
 - **Failures surface at the capture**, before the event exists: `null` throws `ArgumentNullException`, a reference cycle
