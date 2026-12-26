@@ -5,4 +5,8 @@
     <ProjectReference Include="..\..\src\RuleLoom.Abstractions\RuleLoom.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\RuleLoom.Schemas.Tests\InterleavedStore.cs" Link="InterleavedStore.cs" />
+  </ItemGroup>
+
 </Project>

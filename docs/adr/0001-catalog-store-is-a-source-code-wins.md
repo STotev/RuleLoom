@@ -26,3 +26,14 @@ Schemas defined in code and published scopes don't mix: a scope whose stored eve
 published into without re-assigning it. "Code wins" still holds where the catalog is built: a code-defined event with the
 same scope and type as a published one replaces it there. `SaveAsync` keeps upserting and never deletes or marks
 anything removed.
+
+## Addendum (2026-12-25): only code-defined entries are written back
+
+Building with a store saves only what code defines ([#197](https://github.com/STotev/RuleLoom/issues/197)). Up to 0.9 it
+saved the merged catalog, so a publish between a host's load and its save was overwritten with what the host had loaded.
+"The last write wins" now applies only between hosts that define the same entry in code. A host also still overwrites a
+published event that it defines in code; a producer publishing over a code-defined entry is rejected with
+`ScopeOwnershipException`.
+
+Re-assigning a scope changes the owner of all its events, including removed ones, so a transfer never leaves two.
+`ReassignScopeAsync` does it without publishing.

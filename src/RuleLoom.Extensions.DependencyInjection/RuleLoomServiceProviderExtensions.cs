@@ -12,7 +12,7 @@ public static partial class RuleLoomServiceProviderExtensions
 {
     /// <summary>
     /// Builds the catalog configured in <c>AddRuleLoom</c>: from code, or from code plus the configured
-    /// <see cref="ICatalogStore"/>, which then gets the result saved back. Hosted apps (ASP.NET Core, worker services)
+    /// <see cref="ICatalogStore"/>, which then gets what code defines saved to it. Hosted apps (ASP.NET Core, worker services)
     /// do this at startup automatically; call it yourself in apps without a host. Does nothing once the catalog is
     /// built.
     /// </summary>

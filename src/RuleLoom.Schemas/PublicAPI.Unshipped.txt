@@ -1,1 +1,3 @@
 #nullable enable
+RuleLoom.Schemas.CatalogStoreExtensions
+static RuleLoom.Schemas.CatalogStoreExtensions.ReassignScopeAsync(this RuleLoom.Schemas.ICatalogStore! store, string! scope, string! newSource, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>

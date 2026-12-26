@@ -172,26 +172,7 @@ public sealed class CatalogBuilder
     /// </summary>
     /// <exception cref="InvalidOperationException">A registration is broken (see <see cref="Catalog"/>), a schema
     /// can't be generated, or a type is described twice.</exception>
-    public Catalog Build() => Create(stored: null);
-
-    /// <summary>
-    /// Builds the catalog from what was added plus what <paramref name="store"/> holds (code wins over stored entries of
-    /// the same name), then saves the result back to the store.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">A registration is broken (see <see cref="Catalog"/>), a schema
-    /// can't be generated, or a type is described twice.</exception>
-    public async Task<Catalog> BuildAsync(ICatalogStore store, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-
-        var stored = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var catalog = Create(stored);
-        await store.SaveAsync(catalog.ToDocument(), cancellationToken).ConfigureAwait(false);
-
-        return catalog;
-    }
-
-    private Catalog Create(CatalogDocument? stored)
+    public Catalog Build()
     {
         var events = new SchemaCollection(_options);
         if (_scope is not null)
@@ -211,7 +192,28 @@ public sealed class CatalogBuilder
             return new ActionRegistration(a.Name, a.Type, descriptor?.Label, descriptor?.Description, parameters);
         }).ToList();
 
-        return new Catalog(events.Build().Events, providers, _operators, actions, stored, CreateTemporalRules());
+        return new Catalog(events.Build().Events, providers, _operators, actions, temporalRules: CreateTemporalRules());
+    }
+
+    /// <summary>
+    /// Builds the catalog from what was added plus what <paramref name="store"/> holds (code wins over stored entries of
+    /// the same name), and saves what was added to the store. Entries only the store holds aren't saved back, so a
+    /// producer publishing at the same time isn't overwritten.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A registration is broken (see <see cref="Catalog"/>), a schema
+    /// can't be generated, or a type is described twice.</exception>
+    public async Task<Catalog> BuildAsync(ICatalogStore store, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        var code = Build();
+        var stored = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var catalog = new Catalog(code.Events, code.ContextProviders, code.Operators, code.Actions, stored, code.TemporalRules);
+
+        // Not the merged catalog: what the store contributed may have been published again since it was loaded.
+        await store.SaveAsync(code.ToDocument(), cancellationToken).ConfigureAwait(false);
+
+        return catalog;
     }
 
     private TemporalRules CreateTemporalRules()
