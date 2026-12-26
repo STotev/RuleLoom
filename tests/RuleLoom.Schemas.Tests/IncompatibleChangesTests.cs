@@ -13,7 +13,8 @@ public class IncompatibleChangesTests
         "tags": { "type": "array", "items": { "type": "string" } }
         """;
 
-    private static readonly FieldType[][] InterchangeableTypes = [[FieldType.Integer, FieldType.Number], [FieldType.String, FieldType.Enum]];
+    private static readonly (FieldType From, FieldType To)[] CompatibleTypes =
+        [(FieldType.Integer, FieldType.Number), (FieldType.String, FieldType.Enum), (FieldType.Enum, FieldType.String)];
 
     public static TheoryData<FieldType, FieldType> TypePairs() =>
         [.. from a in Enum.GetValues<FieldType>() from b in Enum.GetValues<FieldType>() select (a, b)];
@@ -22,7 +23,7 @@ public class IncompatibleChangesTests
     [MemberData(nameof(TypePairs))]
     public void ApplyTo_TypeChanged_IsReportedUnlessCompatible(FieldType from, FieldType to)
     {
-        var compatible = from == to || from == FieldType.Any || InterchangeableTypes.Any(types => types.Contains(from) && types.Contains(to));
+        var compatible = from == to || from == FieldType.Any || CompatibleTypes.Contains((from, to));
 
         var changes = Current(Publish(Field(from), Field(to)));
 
@@ -127,12 +128,12 @@ public class IncompatibleChangesTests
     }
 
     [Theory]
-    [InlineData("number")]
-    [InlineData("integer")]   // compatible is enough
+    [InlineData("integer")]
+    [InlineData("number")]   // compatible is enough
     public void ApplyTo_FieldBackWithACompatibleType_ClearsTheChange(string type)
     {
-        var removed = Publish(""" "total": { "type": "number" } """, "", $$""" "total": { "type": "{{type}}" } """);
-        var retyped = Publish(""" "total": { "type": "number" } """, Field(FieldType.String).Replace("field", "total"), $$""" "Total": { "type": "{{type}}" } """);
+        var removed = Publish(""" "total": { "type": "integer" } """, "", $$""" "total": { "type": "{{type}}" } """);
+        var retyped = Publish(""" "total": { "type": "integer" } """, Field(FieldType.String).Replace("field", "total"), $$""" "Total": { "type": "{{type}}" } """);
 
         Assert.Empty(Current(removed));
         Assert.Empty(Current(retyped));
@@ -149,6 +150,31 @@ public class IncompatibleChangesTests
         Assert.Equal([("field", FieldType.String, null, 3)], Current(Publish(text, number, "")));
         Assert.Equal([("field", FieldType.String, FieldType.Integer, 3)], Current(Publish(text, Field(FieldType.Any), number)));
         Assert.Empty(Current(Publish(text, number, flag, text)));
+    }
+
+    // Integer to Number is compatible, but not the other way round.
+    [Theory]
+    [InlineData(new[] { FieldType.Number, FieldType.Integer }, FieldType.Number, FieldType.Integer, 2)]
+    [InlineData(new[] { FieldType.Number, FieldType.Integer, FieldType.Number }, null, null, 0)]
+    [InlineData(new[] { FieldType.Integer, FieldType.Number, FieldType.Integer }, FieldType.Number, FieldType.Integer, 3)]
+    [InlineData(new[] { FieldType.Integer, FieldType.Number, FieldType.Integer, FieldType.Number }, null, null, 0)]
+    [InlineData(new[] { FieldType.Number, FieldType.Any, FieldType.Integer }, FieldType.Number, FieldType.Integer, 3)]
+    [InlineData(new[] { FieldType.Number, FieldType.String, FieldType.Integer }, FieldType.Number, FieldType.Integer, 3)]
+    [InlineData(new[] { FieldType.Integer, FieldType.Any, FieldType.Number }, null, null, 0)]
+    [InlineData(new[] { FieldType.Integer, FieldType.String, FieldType.Number }, null, null, 0)]
+    [InlineData(new[] { FieldType.Integer, FieldType.String, FieldType.Number, FieldType.Integer }, FieldType.Number, FieldType.Integer, 4)]
+    [InlineData(new[] { FieldType.Integer, FieldType.Number, FieldType.String, FieldType.Integer }, FieldType.Number, FieldType.Integer, 4)]
+    public void ApplyTo_NumberTypesInSequence_ReportFromTheLastCompatibleType(FieldType[] types, FieldType? from, FieldType? to, int day)
+    {
+        var changes = Current(Publish([.. types.Select(Field)]));
+
+        Assert.Equal(from is { } type ? [("field", type, to, day)] : [], changes);
+    }
+
+    [Fact]
+    public void ApplyTo_RemovedNumberBackAsInteger_StaysReported()
+    {
+        Assert.Equal([("field", FieldType.Number, FieldType.Integer, 3)], Current(Publish(Field(FieldType.Number), "", Field(FieldType.Integer))));
     }
 
     [Fact]

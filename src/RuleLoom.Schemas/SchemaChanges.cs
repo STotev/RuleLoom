@@ -90,13 +90,14 @@ internal static class SchemaChanges
         [.. changes.Where(change => !changes.Any(above => Explains(above, change)))];
 
     /// <summary>
-    /// Whether rules written for <paramref name="from"/> keep their meaning for every value of <paramref name="to"/>.
-    /// It must stay transitive, or a change made in compatible steps would go unnoticed.
+    /// Whether rules written for <paramref name="from"/> keep their meaning when the field becomes <paramref name="to"/>.
+    /// Not symmetric: a number that becomes whole may have changed its unit (amounts to cents). It must stay transitive,
+    /// or a change made in compatible steps would go unnoticed.
     /// </summary>
     public static bool IsCompatible(FieldType from, FieldType to) =>
         from == to ||
         from == FieldType.Any ||
-        from is FieldType.Integer or FieldType.Number && to is FieldType.Integer or FieldType.Number ||
+        from == FieldType.Integer && to == FieldType.Number ||
         from is FieldType.String or FieldType.Enum && to is FieldType.String or FieldType.Enum;
 
     /// <summary>

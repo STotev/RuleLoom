@@ -352,9 +352,11 @@ don't use the field keep working, and the validator reports the ones that do.
 
 - A change stays until it's reversed, that is until the field is published with a type compatible with the original one.
   Publishing something else doesn't clear it.
-- Rules can't tell `Integer` from `Number` or `Enum` from `String`, so switching between those isn't reported. Neither are
-  added fields, labels, descriptions, enum values, or whether a field is required or nullable. Between text, `Date` and
-  `DateTime` it is reported, because they compare differently.
+- `Integer` to `Number` isn't reported, but `Number` to `Integer` is: rules keep running, but if decimal amounts became
+  integer cents they compare against the wrong amounts. Changes between text, `Date` and `DateTime` are reported too,
+  because they compare differently.
+- Changes between `Enum` and `String` aren't reported, and neither are added fields, labels, descriptions, enum values, or
+  whether a field is required or nullable.
 - If a whole object or list is removed, only that is listed, not every field inside it.
 - What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 

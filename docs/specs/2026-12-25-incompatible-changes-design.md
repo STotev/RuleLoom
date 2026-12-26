@@ -13,16 +13,16 @@ blocks the publish or rewrites rules.
 
 ## What counts as incompatible
 
-A change is compatible when rules written for the old type **keep their meaning for every value of the new type**. Field
-types are compared as rules see them (`ValueComparer`, the validator), not as CLR types.
+A change is compatible when rules written for the old type **keep their meaning with the new type**. It isn't enough that
+they still run. Field types are compared as rules see them in published JSON state, not as CLR types.
 
 | From | To | Reported | Why |
 |---|---|---|---|
 | any type | the same type | no | |
-| `Integer` | `Number` | no | Numbers compare by value |
-| `Number` | `Integer` | no | Whole numbers are numbers; every comparison and binding still works |
-| `Enum` | `String` | no | Both are the same text in JSON. More possible values is an enum-value change, out of scope |
-| `String` | `Enum` | no | The same, with fewer possible values |
+| `Integer` | `Number` | no | The same whole numbers stay valid and numbers compare by value |
+| `Number` | `Integer` | **yes** | Rules keep running but can compare against the wrong amounts, e.g. when decimal amounts become integer cents |
+| `Enum` | `String` | no | The same JSON text names the same thing and compares the same way, with no unit or scale that could change; different values are an enum-value change, out of scope |
+| `String` | `Enum` | no | The same |
 | `Any` | any other type | no | `Any` promised nothing, so no rule loses a promise. The validator now checks rules against the real type |
 | any other type | `Any` | **yes** | The value may now be anything. Without this, `String` → `Any` → `Integer` would hide a change |
 | `Date` | `DateTime` | **yes** | A date compares by day, a date-time as a moment ([ADR 0004](../adr/0004-time-zone-and-calendar-dates.md)): `changed` and comparisons with a date-time give other results |
@@ -31,7 +31,8 @@ types are compared as rules see them (`ValueComparer`, the validator), not as CL
 | `Date`, `DateTime` | `String` | **yes** | The value may be text that isn't a date |
 | anything else | | **yes** | The values never match, or paths into the field stop resolving |
 
-The relation can't be used to hide a change in steps: if A → B and B → C are compatible, so is A → C.
+The relation is transitive, so a change can't be hidden in steps: if A → B and B → C are compatible, so is A → C. It isn't
+symmetric, so undoing a compatible change can itself be incompatible (see [sequences](#sequences)).
 
 - **Removed fields** are reported, at any depth. Objects are compared field by field and arrays by their items.
 - **`IsNullable` and `IsRequired`** are not reported. The type stays, and rules already have defined results for `null` and
@@ -59,7 +60,7 @@ They're stored in the event's document, outside `ContentHash`:
 
 There is **one entry per path**, updated by each publish that stores a new version:
 
-- `From` is the type before the first incompatible change and never moves. It's what the oldest affected rules expect.
+- `From` is the type just before the change that created the entry, and doesn't move while the entry exists.
 - `To` is the current type. When the type changes again, `To`, `Source` and `ChangedAt` follow, so `String` → `Integer` →
   `Boolean` is one entry from `String` to `Boolean`, dated at the second change.
 - The entry is **dropped when the field's type is compatible with `From`** again. Rules written meanwhile for the type in
@@ -75,6 +76,19 @@ dropped with it.
 are ignored, since informational data must not stop a catalog from loading; this also lets later versions add members.
 [#200](https://github.com/STotev/RuleLoom/issues/200) can add the replacement to the entry when it's recorded from the old
 field. An init property and a JSON member are both additive.
+
+### Sequences
+
+Each publish is compared with the version before it, and an existing entry with its `From`, always from old to new:
+
+| Types published | Entry afterwards | Why |
+|---|---|---|
+| `Number` → `Integer` → `Number` | none | Reversed |
+| `Integer` → `Number` → `Integer` | `Number` to `Integer` | Rules may have been written for decimal amounts in between. It clears when the field is `Number` again |
+| `Number` → `Any` → `Integer` | `Number` to `Integer`, dated at the second change | `Integer` isn't compatible with `From`. The same goes for `String` or a removal in the middle |
+| `Integer` → `Any` → `Number` | none | `Number` is compatible with `From`, as if it had changed directly |
+| `Integer` → `String` → `Number` → `Integer` | `Number` to `Integer` | `Number` cleared the first entry; the last step is a new change |
+| `Integer` → `Number` → `String` → `Integer` | `Number` to `Integer` | `From` is the wider type that rules could last rely on |
 
 ## `ApplyTo`
 
@@ -112,7 +126,7 @@ changes, it reports the event as changed and loses them. Upgrade every host that
 
 ## Verification
 
-- Every `FieldType` pair against the table, and that the relation is transitive.
+- Every `FieldType` pair against the table, that the relation is transitive, and the sequences above.
 - `ApplyTo`: removed, retyped, nested and array-item changes; nullable, required, label, case and added fields not reported;
   unchanged retry, unrelated publish, reversal, a type changed twice, an object that returns with another shape, an event
   that returns with another shape, transfers, a producer sending the keyword.
@@ -126,4 +140,5 @@ Listing affected stored rules, acknowledging problems, enum-value changes, revis
 
 ## Deviations
 
-None.
+`Number` to `Integer` was first treated as compatible because rules on it keep running. The maintainer decided on
+2026-12-26 that it's reported, since those rules may compare against the wrong amounts.

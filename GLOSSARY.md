@@ -20,7 +20,7 @@ Something wrong with a store-contributed entry of a catalog, such as a context w
 _Avoid_: Catalog error, warning
 
 **Incompatible change**:
-A field that a producer removed or gave a type that existing rules may not work with. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.
+A field that a producer removed or gave a type with which existing rules may stop working or change meaning. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.
 _Avoid_: Breaking change (that's about RuleLoom's own API)
 
 **Event type**:

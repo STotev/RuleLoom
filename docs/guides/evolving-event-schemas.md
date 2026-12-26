@@ -60,7 +60,8 @@ Account for replayed events before retiring a field.
 Never change a field's type in place. If amounts will be integer cents, add `grossTotalCents` alongside
 `grossTotal`. Define the rounding policy and repeat the rollout above. A threshold of 100 whole currency units
 becomes 10000 cents. Test 9999 and 10000 cents. A rule still comparing to 100 can validate while selecting
-the wrong orders.
+the wrong orders. That's why changing a field from `Number` to `Integer` is reported as an
+[incompatible change](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 ## Check the whole scope before replacing schemas
 
