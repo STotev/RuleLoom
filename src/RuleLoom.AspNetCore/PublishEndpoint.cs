@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +18,9 @@ internal static partial class PublishEndpoint
     // Otherwise a small document could grow to gigabytes there. The EF Core store keeps names of the same length.
     private const int MaxPathLength = 500;
     private const int MaxNameLength = 256;
+
+    // Of the path and the event's name, over all fields. The producer's limit for the answer depends on it.
+    private const int MaxTotalLength = 1_000_000;
 
     private const int MaxReasonLength = 500;
     private const string TooLarge = "The document is too large.";
@@ -125,24 +129,43 @@ internal static partial class PublishEndpoint
         if (document.Events.Count == 0)
             throw new JsonException("The document has no events. A scope can't be emptied by publishing.");
 
-        foreach (var schema in document.Events)
+        CheckNames(document.Events);
+        return document.Events;
+    }
+
+    private static void CheckNames(IReadOnlyList<EventSchemaDefinition> events)
+    {
+        var total = 0;
+
+        foreach (var schema in events)
         {
             if (schema.EventType.Length > MaxNameLength)
                 throw new JsonException($"The name of event '{Shorten(schema.EventType, 100)}' is longer than {MaxNameLength} characters.");
 
-            if (schema.Fields.Select(field => FindLongPath(field, field.Name)).FirstOrDefault(found => found is not null) is { } path)
-                throw new JsonException($"Event '{schema.EventType}' has a field path longer than {MaxPathLength} characters: '{Shorten(path, 100)}'.");
+            foreach (var field in schema.Fields)
+                Check(schema.EventType, field, field.Name);
         }
 
-        return document.Events;
-    }
+        // The path is written as in rules.
+        void Check(string eventType, FieldDefinition field, string path)
+        {
+            if (path.Length > MaxPathLength)
+                throw new JsonException($"Event '{eventType}' has a field path longer than {MaxPathLength} characters: '{Shorten(path, 100)}'.");
 
-    /// <summary>The first path that is longer than <see cref="MaxPathLength"/>, of the field at <paramref name="path"/> and
-    /// those in it. Paths are written as in rules.</summary>
-    private static string? FindLongPath(FieldDefinition field, string path) =>
-        path.Length > MaxPathLength ? path
-        : field.Items is { } items ? FindLongPath(items, $"{path}[]")
-        : field.Fields.Select(nested => FindLongPath(nested, $"{path}.{nested.Name}")).FirstOrDefault(found => found is not null);
+            total += eventType.Length + path.Length;
+            if (total > MaxTotalLength)
+            {
+                throw new JsonException(string.Create(CultureInfo.InvariantCulture,
+                    $"The document has too many fields: their paths, each with its event's name, add up to more than {MaxTotalLength:N0} characters."));
+            }
+
+            if (field.Items is { } items)
+                Check(eventType, items, $"{path}[]");
+
+            foreach (var nested in field.Fields)
+                Check(eventType, nested, $"{path}.{nested.Name}");
+        }
+    }
 
     /// <summary>The body as text; <c>null</c> when it's larger than the endpoint's limit.</summary>
     private static async Task<string?> ReadBodyAsync(HttpContext http)

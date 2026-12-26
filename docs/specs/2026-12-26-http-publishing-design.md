@@ -43,7 +43,7 @@ The scope is stored as the URL spells it. That's the spelling the function has a
 | Status | When |
 |---|---|
 | `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
-| `400` | Not a catalog document, no events, an event of another scope, other sections, an event name over 256 or a field path over 500 characters, or refused by the store (a name that is too long or contains a NUL character) |
+| `400` | Not a catalog document, no events, an event of another scope, other sections, names over [their limits](#receiver), or refused by the store (a name that is too long or contains a NUL character) |
 | `401` | From the app's authentication. Also when the function refuses a caller that isn't authenticated |
 | `403` | The function refuses an authenticated caller |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
@@ -79,11 +79,25 @@ include its message; the receiver's log does.
 changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(5_000_000))` on the
 returned group. No RuleLoom option.
 
-**Name limits.** An event name can have up to 256 characters, as in the EF Core store, and a field path up to 500, written as
-rules write it, with nested names and `[]`. Both are repeated for every field that a publish removes or retypes: in the
-store, the answer and the catalog of every host. Without a limit, 64 KB with one long name became 86 MB in the store. With
-them, 1 MB that renames 88,000 fields with the longest paths took 55 MB there and 1 GB of memory. They aren't options, and
-they apply only to this endpoint: schemas from a host's own code are trusted.
+**Name limits.** An event's name and a field's path are repeated for every field that a publish removes or retypes: in the store,
+the answer and the catalog of every host. Without limits, 64 KB with one long name became 86 MB in the store. So the endpoint
+answers `400` to:
+
+- an event name over 256 characters, as in the EF Core store,
+- a field path over 500 characters, written as rules write it, with nested names and `[]`,
+- a document whose fields add up to more than 1,000,000 characters, each counted with its path and its event's name.
+
+The last one is far from normal schemas. In documents as RuleLoom writes them, 1 MB of realistic events had 80,000 to 680,000
+characters. Compact JSON written by other tools can reach it, with long names and no labels or descriptions.
+
+These aren't options, and raising the size limit doesn't change them. They apply only to this endpoint: schemas from a host's own
+code are trusted.
+
+**Known limit: recorded changes add up.** A field that is removed stays recorded until it's back with a compatible type, as
+[designed](2026-12-25-incompatible-changes-design.md). A producer that renames everything with each publish adds one entry per
+field each time. The most that one publish of the default size added was 16 MB in the store, for 105,000 fields. Five such
+publishes and a sixth that brought fields back with another type left 37 MB and needed 2 GB of memory on the receiver. Only an
+authorized producer can do that to its own scope.
 
 **References.** Fields that have a `$ref` to the same target share what was read from it, such as a long list of enum values. A
 reference isn't expanded: the field gets its target's type but not its fields. So definitions that refer to each other can't
@@ -140,7 +154,7 @@ pipelines print unhandled exceptions.
   applies too.
 - **Redirects aren't followed.** `HttpClient` would send custom headers, such as an API key, to the new address and turn some
   `PUT`s into `GET`s. Cookies aren't kept either.
-- At most 1 GB of an answer is read, and only of a `200` (see [the answer's size](#the-answers-size)). A larger one is a
+- At most 60 MB of an answer is read, and only of a `200` (see [the answer's size](#the-answers-size)). A larger one is a
   permanent failure: it would be as large the next time.
 - **Incompatible changes that can't be read are skipped**, so an older producer accepts the answer of a newer receiver that knows
   more field types. They're informational, and `SchemaChanges` treats stored ones the same way. The five lists are required.
@@ -160,14 +174,15 @@ A permanent failure logs one error and stops until the next start.
 The producer's limit must not turn a stored publish into a failure, so it's above the largest answer that a document of the
 default size can cause:
 
-- Names must differ, so a field takes about 11 bytes in the document (`"abc":true,`), and 1 MB holds at most 95,000.
+- The shortest field takes 7 bytes (`"a":{},`), so 1 MB holds at most 150,000.
 - A publish can change the fields of two versions at once: those that it removes, and those that it brings back with another
-  type. That's 190,000 entries.
-- An entry has a path (500 characters), an event name (256) and about 200 bytes of other text. JSON needs at most 6 bytes for a
-  character, for example for a control character. That's 4.7 KB, and 0.9 GB for all of them.
+  type. That's 300,000 entries. Without names, an entry has about 120 bytes, or 150 with a long source: 45 MB.
+- The paths and event names of each version have at most 1,000,000 characters, and JSON needs at most 6 bytes for one, for example
+  for a control character: 12 MB.
 
-Letters of any alphabet aren't escaped, so real names stay far below that. The limit is only there to stop an answer that never
-ends.
+Together that's 57 MB, so the limit is 60 MB. Fields are the worst use of the document's bytes: event names and
+replacements add less for each. The largest answer in a test was 31 MB. Letters of any alphabet aren't escaped, so real answers are far smaller. The one
+exception is a producer that builds up very long replacements over many publishes; then the error says that the schemas are stored.
 
 ### Delays
 
@@ -200,6 +215,8 @@ Never logged: headers, tokens, bodies.
 - `HttpClient`'s own loggers are removed from the client, because they can write headers. An app can add them again.
 - The address can't contain a user, password, query or fragment; `ToHttp` refuses one, without repeating it.
 - Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
+- The warning about incompatible changes names the first 50 and says how many more there are. The receiver has all of them as
+  catalog problems. Removed events are always all named.
 - An exception is logged by its type. Its message is added only if it's a network error of .NET itself. Others can contain a
   token: a header with a line break fails with a `FormatException` that quotes it.
 - The receiver names removed events too, because the producer never learns of them when the answer is lost: the retry changes

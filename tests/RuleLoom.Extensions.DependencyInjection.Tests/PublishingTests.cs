@@ -162,14 +162,18 @@ public class PublishingTests
         Assert.DoesNotContain("elsewhere.example.com", message);
     }
 
-    [Fact]
-    public async Task AnswerLargerThanTheLimit_LogsOneError_AndStops()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]    // noticed while reading it
+    public async Task AnswerLargerThanTheLimit_LogsOneError_AndStops(bool hasLength)
     {
         await using var producer = new Producer(_ =>
         {
-            var response = Answer(HttpStatusCode.OK);
-            response.Content.Headers.ContentLength = 1024 * 1024 * 1024 + 1;
-            return response;
+            var body = new byte[60 * 1024 * 1024 + 1];
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = hasLength ? new ByteArrayContent(body) : new StreamContent(new StreamOfUnknownLength(body))
+            };
         });
 
         await producer.StartAsync();
@@ -178,7 +182,7 @@ public class PublishingTests
         Assert.Single(producer.Requests);
         var (level, message) = Assert.Single(producer.Logs.Entries);
         Assert.Equal(LogLevel.Error, level);
-        Assert.Contains("the receiver answered 200, but with more than 1 GB", message);
+        Assert.Contains("the receiver answered 200, but with more than 60 MB", message);
     }
 
     [Fact]
@@ -297,6 +301,30 @@ public class PublishingTests
             "Publishing scope 'orders' removed events, so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without having been deprecated: OrderArchived",
             "Publishing scope 'orders' changed fields in ways that existing rules may not work with: OrderPlaced total (Number to String), OrderPlaced customer.tier (String to removed)"
         ], producer.Logs.Entries.Where(e => e.Level == LogLevel.Warning).Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData(50, "OrderPlaced f49 (Number to removed)")]
+    [InlineData(51, "OrderPlaced f49 (Number to removed) and 1 more, which the receiver lists as catalog problems")]
+    public async Task ManyIncompatibleChanges_OnlyFiftyAreLogged_AndRemovedEventsAll(int count, string end)
+    {
+        var events = Enumerable.Range(0, 60).Select(i => $"Event{i}").ToList();
+        await using var producer = new Producer(_ => Answer(HttpStatusCode.OK, new SchemaPublishResult
+        {
+            Added = [], Changed = ["OrderPlaced"], Removed = events, RemovedWithoutDeprecation = events,
+            IncompatibleChanges = [.. Enumerable.Range(0, count).Select(i => new IncompatibleChange
+            {
+                EventType = "OrderPlaced", Path = $"f{i}", From = FieldType.Number, Source = "orders-service", ChangedAt = Now
+            })]
+        }.ToJson()));
+
+        await producer.StartAsync();
+        await producer.Loop;
+
+        var warnings = producer.Logs.Entries.Where(e => e.Level == LogLevel.Warning).Select(e => e.Message).ToList();
+        Assert.EndsWith(string.Join(", ", events), warnings[0]);
+        Assert.EndsWith(end, warnings[1]);
+        Assert.Equal(50, warnings[1].Split("OrderPlaced f").Length - 1);
     }
 
     [Fact]
@@ -634,6 +662,11 @@ public class PublishingTests
         }
 
         public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    private sealed class StreamOfUnknownLength(byte[] content) : MemoryStream(content)
+    {
+        public override bool CanSeek => false;
     }
 
     public sealed record Order(decimal Total);

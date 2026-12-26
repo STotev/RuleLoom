@@ -16,8 +16,10 @@ internal sealed partial class SchemaPublisher(SchemaPublication publication, IHt
     public const string HttpClientName = "RuleLoom.Publishing";
 
     // More than the receiver's default size limit can cause (see the spec's "The answer's size"), so a stored publish isn't
-    // reported as a failure. Only stops an answer that never ends.
-    private const int MaxAnswerLength = 1024 * 1024 * 1024;
+    // reported as a failure.
+    private const int MaxAnswerLength = 60 * 1024 * 1024;
+
+    private const int MaxLoggedChanges = 50;
 
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(2);
@@ -133,7 +135,7 @@ internal sealed partial class SchemaPublisher(SchemaPublication publication, IHt
                 // It would be as large the next time.
                 return new Attempt
                 {
-                    Problem = "the receiver answered 200, but with more than 1 GB. If that was the publishing endpoint, the schemas are stored and its log has what changed",
+                    Problem = "the receiver answered 200, but with more than 60 MB. If that was the publishing endpoint, the schemas are stored and its log has what changed",
                     Status = status
                 };
             }
@@ -187,8 +189,10 @@ internal sealed partial class SchemaPublisher(SchemaPublication publication, IHt
 
         if (result.IncompatibleChanges.Count > 0)
         {
-            LogIncompatible(_logger, request.Scope, string.Join(", ", result.IncompatibleChanges.Select(change =>
-                $"{change.EventType} {change.Path} ({change.From} to {change.To?.ToString() ?? "removed"})")));
+            var changes = string.Join(", ", result.IncompatibleChanges.Take(MaxLoggedChanges).Select(change =>
+                $"{change.EventType} {change.Path} ({change.From} to {change.To?.ToString() ?? "removed"})"));
+            var others = result.IncompatibleChanges.Count - MaxLoggedChanges;
+            LogIncompatible(_logger, request.Scope, others > 0 ? $"{changes} and {others} more, which the receiver lists as catalog problems" : changes);
         }
     }
 

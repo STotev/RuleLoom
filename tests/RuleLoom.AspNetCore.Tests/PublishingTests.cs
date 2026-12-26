@@ -358,6 +358,26 @@ public class PublishingTests
         Assert.InRange(detail!.Length, 150, 200);
     }
 
+    // Two events with 1000 fields each. The event's name and the field's path have 250 characters each.
+    [Theory]
+    [InlineData("true", HttpStatusCode.OK)]                                                 // exactly 1,000,000
+    [InlineData("""{ "type": "array", "items": true }""", HttpStatusCode.BadRequest)]
+    [InlineData("""{ "type": "object", "properties": { "a": true } }""", HttpStatusCode.BadRequest)]
+    public async Task FieldPathsWithEventNames_CanAddUpToAMillionCharacters(string lastField, HttpStatusCode status)
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+        string Event(string name, string last) => $$"""
+            { "x-ruleloom-event": "{{name.PadRight(250, 'x')}}", "properties": { {{string.Join(",", Enumerable.Range(0, 999).Select(i => $"\"{i:D250}\":true"))}}, "{{999:D250}}": {{last}} } }
+            """;
+
+        using var response = await receiver.PutAsync("orders", $$"""{ "events": [{{Event("OrderPlaced", "true")}}, {{Event("OrderPaid", lastField)}}] }""", "orders-service");
+
+        Assert.Equal((status, status == HttpStatusCode.OK ? "1" : "0"), (response.StatusCode, await store.GetVersionAsync(Ct)));
+        if (status == HttpStatusCode.BadRequest)
+            Assert.Contains("more than 1,000,000 characters", (string?)(await JsonAsync(response))["detail"]);
+    }
+
     [Fact]
     public async Task EventName_LongerThan256Characters_IsABadRequest_AndNothingIsStored()
     {
