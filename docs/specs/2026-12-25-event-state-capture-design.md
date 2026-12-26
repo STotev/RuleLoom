@@ -17,6 +17,7 @@ namespace RuleLoom.Abstractions;
 public static class EventState
 {
     public static JsonElement Capture(object state, JsonSerializerOptions? options = null);
+    public static JsonElement New();
 }
 ```
 
@@ -32,7 +33,7 @@ var paid = new RuleEvent("OrderPaid", EventState.Capture(order), before) { Scope
 | Format | The same as `RuleEvent.ToJson()`: the runtime type, with `JsonSerializerDefaults.Web`. Both use one options instance, so they can't drift apart |
 | Custom options | For producers whose schemas are built with custom options. `ToJson()` writes captured state as it is, so the names survive |
 | Failures | `null` is an `ArgumentNullException`. Serializer exceptions reach the caller at the capture; RuleLoom doesn't wrap them |
-| New objects | No special API. Without a previous state `changed` is false; a producer that means "new" passes an empty one, `EventState.Capture(new { })` (see [changed without a previous state](2026-11-29-changed-without-previous-design.md)) |
+| New objects | Without a previous state `changed` is false. A producer that means "new" passes `EventState.New()`, an empty state (`{}`) (see [changed without a previous state](2026-11-29-changed-without-previous-design.md)) |
 
 Captured state is JSON state, with the existing [JSON path rules](2026-10-09-json-state-paths-design.md). With the
 default options an enum is therefore a number, as it already is after `ToJson()`.
@@ -55,4 +56,4 @@ confirms compatibility with 0.9.
 
 ## Deviations
 
-None.
+`EventState.New()` was added in PR review at the maintainer's request, in place of `EventState.Capture(new { })`.

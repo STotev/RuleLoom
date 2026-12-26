@@ -85,9 +85,9 @@ public class EventStateTests
     [InlineData("captured", "Address.City", RuleExecutionStatus.Matched)]
     [InlineData("captured", "TotalAmount", RuleExecutionStatus.NotMatched)]
     [InlineData("absent", "Status", RuleExecutionStatus.NotMatched)]
-    [InlineData("empty", "Status", RuleExecutionStatus.Matched)]
-    [InlineData("empty", "TotalAmount", RuleExecutionStatus.Matched)]
-    [InlineData("empty", "Missing", RuleExecutionStatus.NotMatched)]
+    [InlineData("new", "Status", RuleExecutionStatus.Matched)]
+    [InlineData("new", "TotalAmount", RuleExecutionStatus.Matched)]
+    [InlineData("new", "Missing", RuleExecutionStatus.NotMatched)]
     public async Task Changed_OnCapturedState_IsTheSameAfterARoundTrip(string previous, string path, RuleExecutionStatus expected)
     {
         var order = new Order();
@@ -96,7 +96,7 @@ public class EventStateTests
         object? previousState = previous switch
         {
             "captured" => before,
-            "empty" => EventState.Capture(new { }),
+            "new" => EventState.New(),
             _ => null
         };
         var paid = new RuleEvent("OrderPaid", EventState.Capture(order), previousState);

@@ -15,6 +15,19 @@ public static class EventState
     /// <summary>How state is written unless the producer says otherwise; shared with <see cref="RuleEvent.ToJson"/>.</summary>
     internal static JsonSerializerOptions DefaultJsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
+    // Immutable and backed by no disposable document, so every caller can share it.
+    private static JsonElement Empty { get; } = JsonElement.Parse("{}");
+
+    /// <summary>
+    /// The previous state of a new object: an empty one (<c>{}</c>), so <c>changed</c> is true for every field that is
+    /// set. Without a previous state <c>changed</c> is false.
+    /// <code>
+    /// var placed = new RuleEvent("OrderPlaced", EventState.Capture(order), EventState.New());
+    /// </code>
+    /// </summary>
+    /// <returns>An empty JSON object, for <see cref="RuleEvent.Previous"/>.</returns>
+    public static JsonElement New() => Empty;
+
     /// <summary>
     /// Captures <paramref name="state"/> as it is now. Later changes to the object, nested values included, don't affect
     /// the result.

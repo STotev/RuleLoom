@@ -489,8 +489,9 @@ Nothing that happens to `order` afterwards, nested values included, changes eith
 - **Failures surface at the capture**, before the event exists: `null` throws `ArgumentNullException`, a reference cycle
   or too deep nesting `JsonException`, an unsupported type `NotSupportedException`. Other serializer exceptions reach you
   too, e.g. `ArgumentException` for `double.NaN`.
-- **For a new object**, pass an empty previous state, `EventState.Capture(new { })`, if every field that is set should
-  count as changed. Without a previous state `changed` is false.
+- **For a new object**, pass `EventState.New()` as the previous state if every field that is set should count as changed:
+  `new RuleEvent("OrderPlaced", EventState.Capture(order), EventState.New())`. Without a previous state `changed` is
+  false.
 
 ### Sending only the changed fields
 
