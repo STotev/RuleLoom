@@ -8,8 +8,8 @@ namespace RuleLoom.Schemas;
 /// (<see cref="GetVersionAsync"/>).
 /// </summary>
 /// <remarks>
-/// Implementations must honour cancellation in every method: a store that ignores its token blocks further refreshes, and
-/// the app's shutdown, until its call returns. Keep each schema's JSON as it's written, including the order of its
+/// Implementations must honour cancellation in every method: a store that ignores its token blocks further refreshes until
+/// its call returns, and delays the app's shutdown up to the host's timeout. Keep each schema's JSON as it's written, including the order of its
 /// properties, which <see cref="EventSchemaDefinition.ContentHash"/> and <see cref="SchemaDefinition.ToJson"/> depend on.
 /// </remarks>
 public interface ICatalogStore

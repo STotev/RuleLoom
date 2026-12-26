@@ -390,13 +390,16 @@ The version is any string that tells one state of the store from another. The us
 same database as the entries:
 
 - **Compare before writing.** Every app saves its entries when it starts, usually unchanged. If that changed the version,
-  a rolling restart would make every instance load the catalog again. Compare each entry's `ToJson()` with the stored one.
+  a rolling restart would make every instance load the catalog again. Compare events and contexts by `ToJson()`, operators
+  with `==`, and actions by their name, label, description and `Parameters?.ToJson()` (`==` compares the parameters by
+  reference).
   `ScopeReplacement`'s `Added`, `Changed` and `Removed` aren't enough: they're all empty when a scope only gets another
   owner.
 - **Change it with every write that changes stored data, whoever makes it.** That includes a script or a migration that
   edits the entries directly.
 - **Change it in the transaction that writes the entries**, atomically: `UPDATE ... SET version = version + 1`. Two
-  writers that read the counter and write it back can both store the same number for different contents.
+  writers that read the counter and write it back can both store the same number for different contents. Update it before
+  reading the entries, so that it also makes writers take turns, and roll back when nothing changed.
 - **Never reuse a value**, so don't use a hash of the content: when a schema changes and changes back while an instance is
   loading, the hash is the same again and the instance keeps the schema it loaded in between.
 - **After restoring a backup** a counter can reach a number that running instances have already seen. Restart them, or
