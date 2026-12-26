@@ -16,7 +16,7 @@ namespace RuleLoom;
 /// Descriptions are found next to what they describe: an action's <see cref="ActionDescriptor{TAction}"/> in the action's
 /// assembly, the <see cref="ContextSchema{T}"/> of what a provider loads in the provider's or that type's assembly, and
 /// in assemblies added with <see cref="AddFromAssemblyOf{T}"/>. Registering the same thing twice is harmless;
-/// conflicting registrations fail <see cref="Build"/>.
+/// conflicting registrations fail <see cref="Build()"/>.
 /// </summary>
 public sealed class CatalogBuilder
 {
@@ -49,7 +49,7 @@ public sealed class CatalogBuilder
     /// <summary>
     /// The time zone date-times without an offset are read in: wall-clock time there (e.g. what a database returns as
     /// <see cref="DateTimeKind.Unspecified"/>). An IANA id such as <c>Europe/Sofia</c>; UTC when not set. A time zone
-    /// this machine doesn't know fails <see cref="Build"/>.
+    /// this machine doesn't know fails <see cref="Build()"/>.
     /// </summary>
     public CatalogBuilder UseTimeZone(string timeZoneId)
     {
@@ -196,6 +196,19 @@ public sealed class CatalogBuilder
     }
 
     /// <summary>
+    /// Builds the catalog from what was added plus <paramref name="stored"/>, what a catalog store holds (code wins over
+    /// stored entries of the same name). Unlike <see cref="BuildAsync"/> it saves nothing, e.g. to refresh a running app's
+    /// catalog.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A registration is broken (see <see cref="Catalog"/>), a schema
+    /// can't be generated, or a type is described twice.</exception>
+    public Catalog Build(CatalogDocument stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        return Merge(Build(), stored);
+    }
+
+    /// <summary>
     /// Builds the catalog from what was added plus what <paramref name="store"/> holds (code wins over stored entries of
     /// the same name), and saves what was added to the store. Entries only the store holds aren't saved back, so a
     /// producer publishing at the same time isn't overwritten.
@@ -207,14 +220,16 @@ public sealed class CatalogBuilder
         ArgumentNullException.ThrowIfNull(store);
 
         var code = Build();
-        var stored = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var catalog = new Catalog(code.Events, code.ContextProviders, code.Operators, code.Actions, stored, code.TemporalRules);
+        var catalog = Merge(code, await store.LoadAsync(cancellationToken).ConfigureAwait(false));
 
         // Not the merged catalog: what the store contributed may have been published again since it was loaded.
         await store.SaveAsync(code.ToDocument(), cancellationToken).ConfigureAwait(false);
 
         return catalog;
     }
+
+    private static Catalog Merge(Catalog code, CatalogDocument stored) =>
+        new(code.Events, code.ContextProviders, code.Operators, code.Actions, stored, code.TemporalRules);
 
     private TemporalRules CreateTemporalRules()
     {

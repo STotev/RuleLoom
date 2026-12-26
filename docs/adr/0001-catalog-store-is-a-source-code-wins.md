@@ -37,3 +37,8 @@ published event that it defines in code; a producer publishing over a code-defin
 
 Re-assigning a scope changes the owner of all its events, including removed ones, so a transfer never leaves two.
 `ReassignScopeAsync` does it without publishing.
+
+## Addendum (2026-12-25): refreshed while running
+
+The store is no longer read only at startup: [ADR 0006](0006-catalog-is-refreshed-from-its-store.md) supersedes that part
+([#198](https://github.com/STotev/RuleLoom/issues/198)).

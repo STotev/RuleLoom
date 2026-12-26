@@ -320,7 +320,8 @@ A catalog store keeps the catalog document outside the app, in a database for ex
 (implement `ICatalogStore`). At startup the catalog is built from your code plus the event and context schemas the
 store holds (code wins), and what your code defines is saved to the store. Entries only the store holds aren't saved
 back, so starting an app doesn't undo what a producer publishes, unless the app defines the same event in code. Saves
-add or update entries and never delete.
+add or update entries and never delete. While the app runs, it picks up what others change in the store
+([below](#11-several-instances-and-hosts)).
 
 You need one when something other than the running app reads the catalog, such as an authoring UI deployed on its own,
 or when schemas come from outside your code. An app that serves its own UI, like the sample, doesn't. Stored entries
@@ -357,3 +358,91 @@ publishes the scope and `orders-service` gets the `ScopeOwnershipException`. Pas
 code, remove its events from the code first: an app that still defines them saves them without a source when it starts.
 
 The catalog document carries `formatVersion` (currently 1), so stores can migrate documents if the format ever changes.
+
+## 11. Several instances and hosts
+
+A publish changes only the store. Every running instance asks the store for its version every 10 seconds (plus up to 10%
+at random). When it changed, the instance builds a new catalog from its code and the store, and uses it from the next DI
+scope on; a request or message already being handled finishes on the catalog it started with. So for about one interval,
+instances may work with different catalogs: publish a new event before raising it, and expect a rule on it to validate on
+one instance slightly earlier than on another.
+
+```csharp
+builder.Services.AddRuleLoom(rules => rules
+    .UseCatalogStore<MyStore>()
+    .UseCatalogRefresh(TimeSpan.FromMinutes(1)));   // from a second to a day; null turns it off
+```
+
+`await serviceProvider.RefreshRuleLoomAsync()` checks right away and returns whether the catalog was replaced. Use it in
+apps without a host, where nothing checks regularly, or with the interval off.
+
+- **Refreshing never saves.** Only starting an app saves what its code defines, so instances with different code (during
+  a rolling deployment, for example) don't keep changing the store for each other.
+- **Failures keep the last good catalog.** The failure is logged as a warning and the next check tries again.
+  `RefreshRuleLoomAsync` also throws it. A regular check that takes longer than 30 seconds is cancelled and counts as
+  failed; `RefreshRuleLoomAsync` is limited only by the token you pass.
+- **The store has to report a version.** `InMemoryCatalogStore` does. A custom store implements
+  `ICatalogStore.GetVersionAsync` ([below](#versions-in-a-custom-store)). A store without it is read only at startup.
+
+### Versions in a custom store
+
+The version is any string that tells one state of the store from another. The usual implementation is a counter in the
+same database as the entries:
+
+- **Compare before writing.** Every app saves its entries when it starts, usually unchanged. If that changed the version,
+  a rolling restart would make every instance load the catalog again. Compare events and contexts by `ToJson()`, operators
+  with `==`, and actions by their name, label, description and `Parameters?.ToJson()` (`==` compares the parameters by
+  reference).
+  `ScopeReplacement`'s `Added`, `Changed` and `Removed` aren't enough: they're all empty when a scope only gets another
+  owner.
+- **Change it with every write that changes stored data, whoever makes it.** That includes a script or a migration that
+  edits the entries directly.
+- **Change it in the transaction that writes the entries**, atomically: `UPDATE ... SET version = version + 1`. Two
+  writers that read the counter and write it back can both store the same number for different contents. Update it before
+  reading the entries, so that it also makes writers take turns, and roll back when nothing changed.
+- **Never reuse a value**, so don't use a hash of the content: when a schema changes and changes back while an instance is
+  loading, the hash is the same again and the instance keeps the schema it loaded in between.
+- **After restoring a backup** a counter can reach a number that running instances have already seen. Restart them, or
+  store a new unique value (a GUID) with each change instead of counting.
+- **Read the version and the entries from the same place**, not one of them from a replica that may lag behind.
+- **Keep the schemas' text as it's written.** `ContentHash` and `ToJson()` depend on the order of properties, which
+  PostgreSQL's `jsonb` doesn't keep, so unchanged schemas would look changed. Use a text or `json` column.
+- **Pass the cancellation token on** to every database call. A store that ignores it can't be timed out: refreshes stop
+  until its call returns.
+
+### Separate hosts
+
+One application can do everything, or these roles can be deployed separately, on the same store:
+
+| Host | Needs |
+|---|---|
+| Rule runner: receives events and runs the rules | `AddRuleLoom` with the store and every action, operator and context provider |
+| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so `AddRuleLoom` is optional |
+| Authoring API: serves the catalog and validates rules (`MapRuleLoom`) | `AddRuleLoom` with the store and **the same actions, operators and context providers as the runner** |
+
+Actions and operators only ever come from code: the store keeps their descriptions, but a catalog doesn't read them back.
+An authoring host that doesn't register an action rejects rules that use it, though the runner could run them. Put the
+registrations in one method in a shared project and call it from both hosts:
+
+```csharp
+public static CatalogBuilder AddOrderRules(this CatalogBuilder catalog) => catalog
+    .AddAction<SendEmailAction>()
+    .AddOperator<ContainsOperator>()
+    .AddContextProvider<CustomerProvider>("customer");
+```
+
+### Readiness
+
+`RuleLoom.AspNetCore` has a health check for the catalog, named `ruleloom` and tagged `ready`:
+
+```csharp
+builder.Services.AddHealthChecks().AddRuleLoom();
+
+app.MapHealthChecks("/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+```
+
+It's unhealthy until the catalog is built, then healthy. Catalog problems and a failed refresh don't take an instance out
+of service, because its other rules still run; they're in the check's data (`problems`, `refreshFailure`,
+`refreshFailedAt`). The failure is the exception's message, which can name hosts, databases or users, so don't write the
+data to a public endpoint. The check never queries the store. In an app without ASP.NET Core, the singleton
+`CatalogStatus` tells the same: `IsBuilt` and `LastRefreshFailure`.
