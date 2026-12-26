@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace RuleLoom.EntityFrameworkCore.Tests;
 
-public sealed class Order
+// Not sealed: lazy-loading proxies derive from it.
+public class Order
 {
     public int Id { get; set; }
 }

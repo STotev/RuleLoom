@@ -317,6 +317,21 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
     }
 
     [Fact]
+    public async Task LazyLoadingProxies_WorkWithTheCatalogInTheModel()
+    {
+        await CreateTablesAsync<ShopContext>();
+        var store = Store(Host<ShopContext>(options: o => o.UseLazyLoadingProxies()));
+
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: Ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced", "GrandTotal")), cancellationToken: Ct);
+
+        var stored = Assert.Single((await store.LoadAsync(Ct)).Events);
+        Assert.Equal(["GrandTotal"], stored.Fields.Select(f => f.Name));
+        Assert.Equal("2", await store.GetVersionAsync(Ct));
+        Assert.Equal(2, (await RevisionsAsync()).Count);
+    }
+
+    [Fact]
     public async Task Revisions_TellWhatEachChangeDid()
     {
         var store = await CreateStoreAsync();

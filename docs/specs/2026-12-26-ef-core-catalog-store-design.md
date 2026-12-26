@@ -125,8 +125,8 @@ Against PostgreSQL 15 and 19 with Testcontainers. Without Docker the tests are s
 - Pending changes, the application's transaction, an ambient one, and each way to register the context.
 - A failure while writing, cancellation while waiting, a transient failure before and after the commit.
 - Revisions, with SQL. The create script with default and custom names and with the consumer's conventions.
-- Query filters on every entity type; a deleted version row, inserted again as the error says.
-- Outside the repository: `UseLazyLoadingProxies` against PostgreSQL, and a migration generated with `dotnet ef`, with default and custom names, applied as SQL and
+- Lazy-loading proxies. Query filters on every entity type; a deleted version row, inserted again as the error says.
+- Outside the repository: a migration generated with `dotnet ef`, with default and custom names, applied as SQL and
   used by a role with only read and write access.
 
 ## Not in this slice
