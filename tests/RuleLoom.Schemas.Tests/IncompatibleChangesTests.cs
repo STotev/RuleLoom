@@ -279,6 +279,56 @@ public class IncompatibleChangesTests
     }
 
     [Fact]
+    public void ApplyTo_DeprecatedField_IsChangedButNotReported()
+    {
+        var replacement = Publish(Total, Deprecated);
+
+        Assert.Equal(["OrderPlaced"], replacement.Changed);
+        Assert.Empty(replacement.IncompatibleChanges);
+    }
+
+    [Fact]
+    public void ApplyTo_DeprecatedFieldRemoved_KeepsItsReplacementAcrossPublishes()
+    {
+        var published = Publish(Total, Deprecated, GrossTotal);
+        var republished = Publish(Total, Deprecated, GrossTotal, $"{GrossTotal}, {Field(FieldType.String)}");
+        var returnedAsText = Publish(Total, Deprecated, GrossTotal, TextTotal, GrossTotal);
+
+        Assert.Equal([("total", "grossTotal")], Replacements(published.IncompatibleChanges));
+        Assert.Equal([("total", "grossTotal")], Replacements(republished));
+        Assert.Equal([("total", "grossTotal")], Replacements(returnedAsText));
+        Assert.Empty(Current(Publish(Total, Deprecated, GrossTotal, Total)));   // the field is back
+    }
+
+    [Fact]
+    public void ApplyTo_RetypedField_NamesTheLastDeclaredReplacement()
+    {
+        var deprecatedText = Deprecated.Replace("number\", \"dep", "string\", \"dep");
+
+        Assert.Equal([("total", "grossTotal")], Replacements(Publish(Deprecated, TextTotal)));
+        Assert.Equal([("total", "grossTotal")], Replacements(Publish(Total, deprecatedText)));
+
+        // Retyped first, deprecated later: that publish changes no field, but the entry gets the replacement.
+        var later = Publish(Total, TextTotal, deprecatedText);
+        Assert.Empty(later.IncompatibleChanges);
+        Assert.Equal([("total", "grossTotal")], Replacements(later));
+        Assert.Equal([("total", FieldType.Number, FieldType.String, 2)], Current(later));
+        Assert.Equal([("total", "netTotal")], Replacements(Publish(Total, deprecatedText, deprecatedText.Replace("by\": \"grossTotal", "by\": \"netTotal"), GrossTotal)));
+    }
+
+    [Fact]
+    public void ApplyTo_RemovedObject_AlsoListsItsFieldsWithTheirOwnReplacement()
+    {
+        var customer = """ "customer": { "type": "object", "properties": { "email": { "type": "string" }, "tier": { "type": "string", "deprecated": true, "x-ruleloom-replaced-by": "customerTier" } } } """;
+
+        var removed = Publish(customer, """ "customerTier": { "type": "string" } """);
+
+        Assert.Equal([("customer", null), ("customer.tier", "customerTier")], Replacements(removed));
+        Assert.Equal(["customer", "customer.tier"], removed.IncompatibleChanges.Select(c => c.Path));
+        Assert.Empty(Current(Publish(customer, "", customer)));
+    }
+
+    [Fact]
     public async Task Transfers_KeepTheChangeAndWhoMadeIt()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -315,6 +365,15 @@ public class IncompatibleChangesTests
         Assert.Empty(Snapshot(3, stored).Events[0].IncompatibleChanges);
         Assert.Empty(Current(Snapshot(3, claimed).ApplyTo([])));
         Assert.Equal([("total", FieldType.Number, null, 2)], Current(Snapshot(3, claimed, Event("", "OrderPaid")).ApplyTo([stored])));
+    }
+
+    [Fact]
+    public void Document_RoundTripsTheReplacement_AndIgnoresOneItCantRead()
+    {
+        var json = Publish(Deprecated, GrossTotal).Events[0].ToJson();
+
+        Assert.Equal([("total", "grossTotal")], Replacements(EventSchemaDefinition.Parse(json).IncompatibleChanges));
+        Assert.Equal([("total", null)], Replacements(EventSchemaDefinition.Parse(json.Replace("\"replacedBy\": \"grossTotal\"", "\"replacedBy\": 5")).IncompatibleChanges));
     }
 
     [Fact]
@@ -371,6 +430,15 @@ public class IncompatibleChangesTests
         Assert.Empty(EventSchemaDefinition.Parse(schema.ToJson()).IncompatibleChanges);
         Assert.Equal(Event("").Fields, schema.Fields);
     }
+
+    private const string Total = """ "total": { "type": "number" }, "grossTotal": { "type": "number" } """;
+    private const string TextTotal = """ "total": { "type": "string" }, "grossTotal": { "type": "number" } """;
+    private const string GrossTotal = """ "grossTotal": { "type": "number" } """;
+    private const string Deprecated = """ "total": { "type": "number", "deprecated": true, "x-ruleloom-replaced-by": "grossTotal" }, "grossTotal": { "type": "number" } """;
+
+    private static IEnumerable<(string Path, string? ReplacedBy)> Replacements(ScopeReplacement replacement) => Replacements(replacement.Events[0].IncompatibleChanges);
+
+    private static IEnumerable<(string Path, string? ReplacedBy)> Replacements(IEnumerable<IncompatibleChange> changes) => changes.Select(c => (c.Path, c.ReplacedBy));
 
     // The last of these versions of OrderPlaced, published one day after another from December 1st.
     private static ScopeReplacement Publish(params string[] versions) => Apply([.. versions.Select(fields => Event(fields))]);

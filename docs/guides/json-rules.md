@@ -252,7 +252,8 @@ conditions, `$path` parameters and schedule `referencePath`s is checked against 
 - **Warnings** (the rule stays valid; `IsValid` only looks at errors): `eq`, `gt`, `gte`, `lt` and `lte` comparing types
   that can never match (a number field with `"100"`, a boolean with `"yes"`, a date with text that isn't ISO 8601,
   `gt` on a list or object), and paths into a context whose provider has no schema (an untyped provider), which can't
-  be checked. Enum fields aren't checked.
+  be checked. Enum fields aren't checked. A [deprecated](evolving-event-schemas.md#deprecate-a-field-or-an-event) event
+  (at `$.eventType`) or field is a warning too, with its reason and replacement.
 - Paths below untyped fields (`object`, JSON), dictionaries and repeated types aren't checked.
 
 A typed action's parameters (`IAction<TParameters>`) are checked against its parameters schema; untyped actions'
@@ -264,6 +265,7 @@ parameters aren't:
   `…tags[1]`); `null` only where the parameter is nullable. Names ignore case, as when the action reads them.
 - **Warnings:** a `$path` whose field the action can't read as the parameter's type (`"attempts": { "$path": "Email" }`
   for a number), reported at `…parameters.attempts.$path`. JSON state may still convert, so it doesn't block the rule.
+  A deprecated parameter, reported at the parameter.
 - Rules on an event type that isn't in the catalog get an error at `$.eventType`, and their paths aren't checked.
 
 ## Type Inference Rules

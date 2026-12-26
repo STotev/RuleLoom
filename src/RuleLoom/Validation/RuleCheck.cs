@@ -3,6 +3,7 @@ using RuleLoom.Abstractions.Action;
 using RuleLoom.Abstractions.Condition;
 using RuleLoom.Abstractions.Rule;
 using RuleLoom.Abstractions.Scheduling;
+using RuleLoom.Schemas;
 
 namespace RuleLoom.Validation;
 
@@ -70,11 +71,26 @@ internal sealed record PathNode(string Text, RulePath? Parsed, string? Error, st
 /// </summary>
 internal sealed class ValidationProblems
 {
+    private readonly HashSet<string> _deprecatedPaths = [];
+
     public List<RuleValidationError> Errors { get; } = [];
     public List<RuleValidationError> Warnings { get; } = [];
 
     public void Error(string location, string message) => Errors.Add(new(location, message));
     public void Warning(string location, string message) => Warnings.Add(new(location, message));
+
+    /// <summary>
+    /// Warns that a path uses the deprecated <paramref name="field"/>, once per path: a scheduled action's paths are
+    /// resolved on the event's schema and again on its loaded subject's.
+    /// </summary>
+    public void Deprecated(PathNode path, string what, FieldDefinition field)
+    {
+        if (_deprecatedPaths.Add(path.Location))
+            Deprecated(path.Location, what, field.DeprecationReason, field.ReplacedBy);
+    }
+
+    public void Deprecated(string location, string what, string? reason, string? replacedBy = null) => Warning(location,
+        $"{what} is deprecated{(replacedBy is null ? "." : $"; use '{replacedBy}' instead.")}{(reason is null ? "" : $" {reason}")}");
 
     public RuleValidationResult ToResult() => new(Errors) { Warnings = Warnings };
 }

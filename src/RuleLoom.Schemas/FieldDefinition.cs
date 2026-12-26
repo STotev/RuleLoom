@@ -23,6 +23,16 @@ public sealed record FieldDefinition
     /// <summary>An optional longer explanation.</summary>
     public string? Description { get; init; }
 
+    /// <summary>Whether the field is going away (<c>deprecated</c>): rules can still use it, with a warning.</summary>
+    public bool IsDeprecated { get; init; }
+
+    /// <summary>Why it's deprecated, if given (<c>x-ruleloom-deprecation-reason</c>).</summary>
+    public string? DeprecationReason { get; init; }
+
+    /// <summary>The path of the field to use instead, if given (<c>x-ruleloom-replaced-by</c>), from the root of the schema:
+    /// <c>customer.tier</c>.</summary>
+    public string? ReplacedBy { get; init; }
+
     /// <summary>The allowed values when <see cref="Type"/> is <see cref="FieldType.Enum"/>.</summary>
     public IReadOnlyList<string> EnumValues { get; init; } = [];
 
@@ -35,14 +45,16 @@ public sealed record FieldDefinition
     /// <summary>Compares every member, including the contents of <see cref="EnumValues"/> and <see cref="Fields"/>.</summary>
     public bool Equals(FieldDefinition? other) =>
         other is not null &&
-        (Name, Type, IsNullable, IsRequired, Label, Description) ==
-        (other.Name, other.Type, other.IsNullable, other.IsRequired, other.Label, other.Description) &&
+        (Name, Type, IsNullable, IsRequired, Label, Description, IsDeprecated, DeprecationReason, ReplacedBy) ==
+        (other.Name, other.Type, other.IsNullable, other.IsRequired, other.Label, other.Description, other.IsDeprecated, other.DeprecationReason, other.ReplacedBy) &&
         EnumValues.SequenceEqual(other.EnumValues) &&
         Fields.SequenceEqual(other.Fields) &&
         Equals(Items, other.Items);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Name, Type, IsNullable, IsRequired, Label, Description, EnumValues.Count, Fields.Count);
+    public override int GetHashCode() => HashCode.Combine(
+        HashCode.Combine(Name, Type, IsNullable, IsRequired, Label, Description, EnumValues.Count, Fields.Count),
+        IsDeprecated, DeprecationReason, ReplacedBy);
 
     /// <summary>
     /// Finds the field a path segment names, like property paths do: an exact-case match wins; otherwise a single

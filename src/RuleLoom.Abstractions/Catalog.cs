@@ -259,8 +259,10 @@ public sealed class Catalog
         var what = change.To is { } to ? $"was changed from {change.From} to {to}" : "was removed";
         var date = change.ChangedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+        var advice = change.ReplacedBy is { } replacement ? $"Use '{replacement}' instead in the rules that use it" : "Change the rules that use it";
+
         return $"Field '{change.Path}' of event '{@event}' {what} by '{change.Source}' on {date}. " +
-               $"Change the rules that use it, or publish it as {change.From} again.";
+               $"{advice}, or publish it as {change.From} again.";
     }
 
     private string? FindBrokenLink(EventSchemaDefinition schema, ContextDefinition context)
