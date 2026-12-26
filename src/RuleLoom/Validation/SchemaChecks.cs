@@ -67,33 +67,47 @@ internal sealed class SchemaPaths(Catalog catalog, EventSchemaDefinition @event)
 
     /// <summary>
     /// The field <paramref name="parsed"/>'s property names among <paramref name="fields"/> (of <paramref name="owner"/>),
-    /// reporting a field that doesn't exist or can't be gone into; <c>null</c> then, or when it can't be checked.
+    /// reporting a field that doesn't exist or can't be gone into; <c>null</c> then, or when it can't be checked. A path
+    /// that uses a deprecated field gets a warning about the innermost one.
     /// </summary>
     public static FieldDefinition? Walk(IReadOnlyList<FieldDefinition> fields, string owner, RulePath parsed, PathNode path,
         ValidationProblems problems)
     {
         var segments = parsed.Segments;
+        var root = owner;
+        (string Path, FieldDefinition Field)? deprecated = null;
+
         for (var index = 0; ; index++)
         {
             if (FieldDefinition.Find(fields, segments[index]) is not { } field)
                 return Report(problems, path, $"'{segments[index]}' is not a field of {owner}.");
 
-            if (index == segments.Count - 1)
-                return field;
-
             var prefix = $"'{string.Join('.', segments.Take(index + 1))}'";
+            if (field.IsDeprecated)
+                deprecated = (prefix, field);
+
+            if (index == segments.Count - 1)
+                return Resolved(field);
+
             switch (field.Type)
             {
                 case FieldType.Object when field.Fields.Count > 0:
                     (fields, owner) = (field.Fields, prefix);
                     break;
                 case FieldType.Object or FieldType.Any:
-                    return null;   // untyped, a dictionary or a repeated type: no declared fields to check
+                    return Resolved(null);   // untyped, a dictionary or a repeated type: no declared fields to check
                 case FieldType.Array:
                     return Report(problems, path, $"{prefix} is a list; paths can't go into its items ('{path.Text}').");
                 default:
                     return Report(problems, path, $"{prefix} is {FieldTypes.Describe(field.Type)} and has no fields ('{path.Text}').");
             }
+        }
+
+        FieldDefinition? Resolved(FieldDefinition? field)
+        {
+            if (deprecated is { } used)
+                problems.Deprecated(path, $"Field {used.Path} of {root}", used.Field);
+            return field;
         }
     }
 

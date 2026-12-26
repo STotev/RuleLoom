@@ -30,16 +30,18 @@ internal static class SchemaChanges
         {
             var now = Find(after.Fields, change.Path);
             var isReversed = now is not null && IsCompatible(change.From, now.Type);
+            var field = Find(before.Fields, change.Path);
+            var replacedBy = now?.ReplacedBy ?? field?.ReplacedBy ?? change.ReplacedBy;   // the last one declared
 
-            if (Find(before.Fields, change.Path) is { } field)
+            if (field is not null)
                 (isReversed ? restored : recorded).Add(field);
 
             if (isReversed)
                 reversed.Add(change);
             else if (now?.Type == change.To)
-                changes.Add(change);
+                changes.Add(change with { ReplacedBy = replacedBy });
             else
-                Record(change.Path, change.From, now);
+                Record(change.Path, change.From, now, replacedBy);
         }
 
         // What a field held while it had another type is over; what its original object or list lost isn't.
@@ -58,7 +60,7 @@ internal static class SchemaChanges
             if (now is null || !IsCompatible(old.Type, now.Type))
             {
                 if (!recorded.Contains(old))
-                    Record(path, old.Type, now);
+                    Record(path, old.Type, now, now?.ReplacedBy ?? old.ReplacedBy);
 
                 now = null;   // nothing inside it is left
             }
@@ -70,7 +72,7 @@ internal static class SchemaChanges
                 CompareField($"{path}[]", items, now is null ? null : ItemsOf(now));
         }
 
-        void Record(string path, FieldType from, FieldDefinition? now)
+        void Record(string path, FieldType from, FieldDefinition? now, string? replacedBy)
         {
             changedNow.Add(path);
             changes.Add(new IncompatibleChange
@@ -79,6 +81,7 @@ internal static class SchemaChanges
                 Path = path,
                 From = from,
                 To = now?.Type,
+                ReplacedBy = replacedBy,
                 Source = after.Source!,
                 ChangedAt = after.PublishedAt!.Value
             });
@@ -86,9 +89,11 @@ internal static class SchemaChanges
     }
 
     /// <summary>The changes to show: without those inside a field that is gone or no longer the object or list they were
-    /// in, whose own change explains them.</summary>
+    /// in, whose own change explains them. It doesn't explain a replacement elsewhere, so a field with one stays, unless the
+    /// replacement was inside too and is gone with it.</summary>
     public static IReadOnlyList<IncompatibleChange> Reported(IReadOnlyList<IncompatibleChange> changes) =>
-        [.. changes.Where(change => !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above)))];
+        [.. changes.Where(change => !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above) &&
+            (change.ReplacedBy is not { } replacement || IsAtOrInside(replacement, above.Path))))];
 
     /// <summary>
     /// Whether rules written for <paramref name="from"/> keep their meaning when the field becomes <paramref name="to"/>.
@@ -115,6 +120,8 @@ internal static class SchemaChanges
         var entry = new JsonObject { ["path"] = change.Path, ["from"] = TypeName(change.From) };
         if (change.To is { } to)
             entry["to"] = TypeName(to);
+        if (change.ReplacedBy is { } replacement)
+            entry["replacedBy"] = replacement;
         entry["source"] = change.Source;
         entry["changedAt"] = EventSchemaDefinition.WriteInstant(change.ChangedAt);
         return (JsonNode)entry;
@@ -140,7 +147,16 @@ internal static class SchemaChanges
         var to = ReadType(SchemaReader.String(entry, "to"));
         return to is null && entry.ContainsKey("to")
             ? null
-            : new IncompatibleChange { EventType = eventType, Path = path, From = from, To = to, Source = source, ChangedAt = changedAt };
+            : new IncompatibleChange
+            {
+                EventType = eventType,
+                Path = path,
+                From = from,
+                To = to,
+                ReplacedBy = SchemaReader.Text(entry, "replacedBy"),
+                Source = source,
+                ChangedAt = changedAt
+            };
     }
 
     private static string TypeName(FieldType type) => JsonNamingPolicy.CamelCase.ConvertName(type.ToString());
@@ -148,8 +164,7 @@ internal static class SchemaChanges
     private static FieldType? ReadType(string? name) =>
         Enum.GetValues<FieldType>().Cast<FieldType?>().FirstOrDefault(type => TypeName(type!.Value) == name);
 
-    // Rule paths split at dots and reserve brackets, so no rule can use another name.
-    private static bool IsAddressable(FieldDefinition field) => field.Name.Length > 0 && field.Name.AsSpan().IndexOfAny('.', '[', ']') < 0;
+    private static bool IsAddressable(FieldDefinition field) => FieldDefinition.IsAddressable(field.Name);
 
     private static FieldDefinition? Find(IReadOnlyList<FieldDefinition> fields, string path)
     {
@@ -175,9 +190,11 @@ internal static class SchemaChanges
         : field.Items ?? new FieldDefinition { Name = string.Empty, Type = FieldType.Any, IsNullable = true };
 
     private static bool IsInside(IncompatibleChange change, IncompatibleChange above) =>
-        change.Path.Length > above.Path.Length &&
-        change.Path.StartsWith(above.Path, StringComparison.OrdinalIgnoreCase) &&
-        change.Path[above.Path.Length] is '.' or '[';
+        change.Path.Length > above.Path.Length && IsAtOrInside(change.Path, above.Path);
+
+    private static bool IsAtOrInside(string path, string above) =>
+        path.StartsWith(above, StringComparison.OrdinalIgnoreCase) &&
+        (path.Length == above.Length || path[above.Length] is '.' or '[');
 
     // Whether a change inside the field above it can be in a field of this type: ".tier" in an object, "[]" in a list.
     private static bool FitsIn(FieldType? type, IncompatibleChange change, IncompatibleChange above) =>

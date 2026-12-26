@@ -23,6 +23,8 @@ public sealed class EventSchemaDefinition : SchemaDefinition
             : null;
         PublishedAt = ReadInstant(document, SchemaGenerator.PublishedAtKeyword);
         RemovedAt = ReadInstant(document, SchemaGenerator.RemovedAtKeyword);
+        IsDeprecated = SchemaReader.IsDeprecated(document);
+        DeprecationReason = IsDeprecated ? SchemaReader.Text(document, SchemaGenerator.DeprecationReasonKeyword) : null;
         RecordedChanges = SchemaChanges.Read(document, EventType);
         IncompatibleChanges = SchemaChanges.Reported(RecordedChanges);
         ContentHash = HashContent(document);
@@ -53,10 +55,18 @@ public sealed class EventSchemaDefinition : SchemaDefinition
     /// </summary>
     public DateTimeOffset? RemovedAt { get; }
 
+    /// <summary>Whether the event is going away (<c>deprecated</c>): rules on it stay valid, with a warning. A removed event
+    /// keeps it, so it tells whether the removal was announced.</summary>
+    public bool IsDeprecated { get; }
+
+    /// <summary>Why it's deprecated, if given (<c>x-ruleloom-deprecation-reason</c>).</summary>
+    public string? DeprecationReason { get; }
+
     /// <summary>
     /// The fields that publishes removed or gave another type, in ways that existing rules may not work with, and that
     /// aren't back yet (<c>x-ruleloom-incompatible-changes</c>). <see cref="CatalogScopeSnapshot.ApplyTo"/> records them.
-    /// While an object or list is gone or has another type, the fields that were inside it aren't listed separately.
+    /// While an object or list is gone or has another type, the fields that were inside it aren't listed separately, except
+    /// those with a replacement outside it.
     /// </summary>
     public IReadOnlyList<IncompatibleChange> IncompatibleChanges { get; }
 

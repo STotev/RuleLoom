@@ -12,7 +12,26 @@ internal sealed class FieldConfigurations
 
     public IEnumerable<(IReadOnlyList<PropertyInfo> Properties, FieldConfiguration Configuration)> All => _fields.Values;
 
-    public FieldBuilder Field(LambdaExpression property)
+    public FieldBuilder Field(LambdaExpression property) => new(Configure(property));
+
+    /// <summary>Configures a field that replaces another one, which becomes deprecated.</summary>
+    public FieldBuilder Field(LambdaExpression property, LambdaExpression deprecates)
+    {
+        var field = Configure(property);
+        var old = Configure(deprecates);
+
+        if (old.ReplacedBy is not null && old.ReplacedBy != field)
+        {
+            throw new InvalidOperationException(
+                $"Field '{PropertyChains.Describe(PropertyChains.FromProperty(deprecates))}' already has another replacement; " +
+                "name one and explain the others with Deprecated(reason).");
+        }
+
+        (old.IsDeprecated, old.ReplacedBy) = (true, field);
+        return new FieldBuilder(field);
+    }
+
+    private FieldConfiguration Configure(LambdaExpression property)
     {
         var properties = PropertyChains.FromProperty(property);
         var key = PropertyChains.Describe(properties);
@@ -20,9 +39,8 @@ internal sealed class FieldConfigurations
         if (!_fields.TryGetValue(key, out var entry))
             _fields[key] = entry = (properties, new FieldConfiguration());
 
-        return new FieldBuilder(entry.Configuration);
+        return entry.Configuration;
     }
-
 }
 
 /// <summary>
@@ -77,4 +95,7 @@ internal sealed class FieldConfiguration
     public string? Label { get; set; }
     public string? Description { get; set; }
     public bool Ignored { get; set; }
+    public bool IsDeprecated { get; set; }
+    public string? DeprecationReason { get; set; }
+    public FieldConfiguration? ReplacedBy { get; set; }
 }

@@ -9,8 +9,8 @@ namespace RuleLoom.Validation;
 
 /// <summary>
 /// A typed action's parameters must match its parameters schema: no unknown parameters, every required one, values of
-/// their fields' types (errors); a path whose field can't be read as its parameter is a warning. Actions without a
-/// parameters schema aren't checked.
+/// their fields' types (errors); a path whose field can't be read as its parameter and a deprecated parameter are
+/// warnings. Actions without a parameters schema aren't checked.
 /// </summary>
 internal sealed class ParameterCheck(Catalog catalog, SchemaPaths? schemaPaths) : RuleCheck
 {
@@ -33,8 +33,8 @@ internal sealed class ParameterCheck(Catalog catalog, SchemaPaths? schemaPaths) 
     }
 
     /// <summary>
-    /// Reports names that aren't fields and required fields that aren't named (both ignoring case, as binding does);
-    /// returns the named fields.
+    /// Reports names that aren't fields and required fields that aren't named (both ignoring case, as binding does),
+    /// and warns about deprecated ones; returns the named fields.
     /// </summary>
     private static List<(string Name, FieldDefinition Field)> Match(IEnumerable<string> names, IReadOnlyList<FieldDefinition> fields,
         string member, string owner, string location, ValidationProblems problems)
@@ -43,10 +43,15 @@ internal sealed class ParameterCheck(Catalog catalog, SchemaPaths? schemaPaths) 
 
         foreach (var name in names)
         {
-            if (FieldDefinition.Find(fields, name) is { } field)
-                matched.Add((name, field));
-            else
+            if (FieldDefinition.Find(fields, name) is not { } field)
+            {
                 problems.Error($"{location}.{name}", $"{owner} has no {member} '{name}'.");
+                continue;
+            }
+
+            matched.Add((name, field));
+            if (field.IsDeprecated)
+                problems.Deprecated($"{location}.{name}", $"'{name}'", field.DeprecationReason, field.ReplacedBy);
         }
 
         foreach (var field in fields.Where(f => f.IsRequired))

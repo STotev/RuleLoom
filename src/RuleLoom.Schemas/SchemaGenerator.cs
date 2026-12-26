@@ -29,6 +29,10 @@ internal static class SchemaGenerator
     public const string SubjectKeyword = "x-ruleloom-subject";
     public const string IdentityKeyword = "x-ruleloom-identity";
 
+    public const string DeprecatedKeyword = "deprecated";
+    public const string DeprecationReasonKeyword = "x-ruleloom-deprecation-reason";
+    public const string ReplacedByKeyword = "x-ruleloom-replaced-by";
+
     private static readonly JsonSerializerOptions WebDefaults = Freeze(new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     // Prepared once per read-only options instance, so System.Text.Json's metadata cache is shared by every schema built
@@ -59,6 +63,8 @@ internal static class SchemaGenerator
     {
         var serializer = Serializer(options);
         var document = Document(EventKeyword, @event.EventType, @event.ConfiguredLabel, @event.ConfiguredDescription);
+        if (@event.IsDeprecated)
+            Deprecate(document, @event.DeprecationReason);
 
         MoveMembers(GenerateType(subjectType, fields, serializer, subjectType.Name), document);
 
@@ -185,25 +191,54 @@ internal static class SchemaGenerator
         InlineSiblingReferences(schema);
 
         var configured = fields.All
-            .Select(entry => (Path: JsonPath(type, entry.Properties, serializer, owner), entry.Properties, entry.Configuration))
+            .Select(entry => new ConfiguredField(JsonPath(type, entry.Properties, serializer, owner), entry.Properties, entry.Configuration))
             .ToList();
 
         var ignored = configured.Where(entry => entry.Configuration.Ignored).ToList();
         foreach (var entry in configured)
         {
-            var parent = ignored.FirstOrDefault(i => i.Path.Count < entry.Path.Count && i.Path.SequenceEqual(entry.Path.Take(i.Path.Count)));
-            if (parent.Path is not null)
-            {
-                throw new InvalidOperationException(
-                    $"Field '{PropertyChains.Describe(entry.Properties)}' of {owner} is inside ignored field '{PropertyChains.Describe(parent.Properties)}'.");
-            }
+            if (ignored.FirstOrDefault(i => i != entry && entry.IsAtOrInside(i)) is { } parent)
+                throw new InvalidOperationException($"Field '{entry.Name}' of {owner} is inside ignored field '{parent.Name}'.");
         }
+
+        // An ignored field isn't in the schema, so its replacement doesn't matter.
+        var replacements = configured.Where(entry => entry.Configuration is { ReplacedBy: not null, Ignored: false })
+            .ToDictionary(entry => entry, entry => configured.Single(other => other.Configuration == entry.Configuration.ReplacedBy));
+
+        foreach (var entry in replacements.Keys)
+            CheckReplacement(entry, replacements, owner);
 
         // Labels and descriptions first, then removals, so the order of configuration calls doesn't matter.
         foreach (var entry in configured.OrderBy(entry => entry.Configuration.Ignored))
-            Apply(schema, entry.Path, entry.Configuration, entry.Properties, owner);
+            Apply(schema, entry, replacements.GetValueOrDefault(entry), owner);
 
         return schema;
+    }
+
+    /// <summary>Rules must be able to move to a deprecated field's replacement, and it must outlive that field.</summary>
+    private static void CheckReplacement(ConfiguredField field, Dictionary<ConfiguredField, ConfiguredField> replacements, string owner)
+    {
+        var replacement = replacements[field];
+        var problem = replacement == field ? "a field can't replace itself"
+            : replacement.Configuration.Ignored ? "it's ignored, so rules can't use it"
+            : replacement.Path.FirstOrDefault(name => !FieldDefinition.IsAddressable(name)) is { } name ? $"no rule path can contain its JSON name '{name}'"
+            : LeadsBack() ? "it's inside that field or is itself replaced by it"
+            : null;
+
+        if (problem is not null)
+            throw new InvalidOperationException($"Field '{replacement.Name}' of {owner} can't replace '{field.Name}': {problem}.");
+
+        bool LeadsBack()
+        {
+            var visited = new HashSet<ConfiguredField>();   // a loop further on is reported for its own fields
+            for (var next = replacement; next is not null && visited.Add(next); next = replacements.GetValueOrDefault(next))
+            {
+                if (next.IsAtOrInside(field))
+                    return true;
+            }
+
+            return false;
+        }
     }
 
     /// <summary>
@@ -280,9 +315,9 @@ internal static class SchemaGenerator
         return node;
     }
 
-    private static void Apply(JsonObject schema, IReadOnlyList<string> path, FieldConfiguration configuration,
-        IReadOnlyList<PropertyInfo> properties, string owner)
+    private static void Apply(JsonObject schema, ConfiguredField configured, ConfiguredField? replacement, string owner)
     {
+        var (path, configuration) = (configured.Path, configured.Configuration);
         var parent = schema;
         JsonObject? field = null;
 
@@ -299,7 +334,7 @@ internal static class SchemaGenerator
             if (reason is not null)
             {
                 throw new InvalidOperationException(
-                    $"Field '{PropertyChains.Describe(properties)}' of {owner} has no place in the schema: {reason}.");
+                    $"Field '{configured.Name}' of {owner} has no place in the schema: {reason}.");
             }
 
             // An untyped property (object, JsonElement) is the schema `true`: make it an object to describe it.
@@ -323,6 +358,17 @@ internal static class SchemaGenerator
             field!["title"] = label;
         if (configuration.Description is { } description)
             field!["description"] = description;
+        if (configuration.IsDeprecated)
+            Deprecate(field!, configuration.DeprecationReason, replacement?.Path);
+    }
+
+    private static void Deprecate(JsonObject node, string? reason, IReadOnlyList<string>? replacement = null)
+    {
+        node[DeprecatedKeyword] = true;
+        if (reason is not null)
+            node[DeprecationReasonKeyword] = reason;
+        if (replacement is not null)
+            node[ReplacedByKeyword] = string.Join('.', replacement);
     }
 
     /// <summary>
@@ -381,6 +427,21 @@ internal static class SchemaGenerator
         prepared.MakeReadOnly();
         return prepared;
     }
+}
+
+/// <summary>
+/// A configured field of the type being described: its JSON path, its property chain and its configuration.
+/// </summary>
+internal sealed class ConfiguredField(IReadOnlyList<string> path, IReadOnlyList<PropertyInfo> properties, FieldConfiguration configuration)
+{
+    public IReadOnlyList<string> Path => path;
+
+    /// <summary>The C# property chain, for messages.</summary>
+    public string Name { get; } = PropertyChains.Describe(properties);
+
+    public FieldConfiguration Configuration => configuration;
+
+    public bool IsAtOrInside(ConfiguredField other) => Path.Take(other.Path.Count).SequenceEqual(other.Path);
 }
 
 /// <summary>

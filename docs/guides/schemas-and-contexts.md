@@ -251,7 +251,8 @@ The validator checks the rule against the catalog:
   `$.actions[0].parameters.subjet: Action 'send-email' has no parameter 'subjet'.` and the missing `subject`;
 - paths are fields of the event or of the contexts it declares. In the sample, a typo in a context path is reported
   with its location: `$.condition.operands[0].path: 'Teir' is not a field of '@customer'.`;
-- comparisons that can never match (a number against text) are `Warnings`, which don't make a rule invalid.
+- comparisons that can never match (a number against text) are `Warnings`, which don't make a rule invalid. So is using
+  an event, field or parameter that's [deprecated](evolving-event-schemas.md#deprecate-a-field-or-an-event).
 
 ## 9. Show the catalog to rule authors
 
@@ -366,7 +367,10 @@ What is reported, and for how long:
   because they compare differently.
 - Changes between `Enum` and `String` aren't reported, and neither are added fields, labels, descriptions, enum values, or
   whether a field is required or nullable.
-- If a whole object or list is removed, only that is listed, not every field inside it.
+- If a field was [deprecated](evolving-event-schemas.md#deprecate-a-field-or-an-event) with a replacement, the change keeps
+  it (`ReplacedBy`) and the problem names it.
+- If a whole object or list is removed, only that is listed, not every field inside it, except fields whose
+  replacement is somewhere else.
 - What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 
 **Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an

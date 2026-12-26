@@ -118,6 +118,7 @@ internal static class SchemaReader
         var enumValues = described["enum"] is JsonArray values ? values.Where(v => v is not null).Select(v => v!.ToString()).ToList() : [];
         var type = enumValues.Count > 0 ? FieldType.Enum : ReadType(types, String(described, "format"), name);
         var isNullable = type == FieldType.Any || types.Contains("null") || described["enum"] is JsonArray all && all.Any(v => v is null);
+        var isDeprecated = IsDeprecated(field);   // not the target's, which may be the whole event
 
         return new FieldDefinition
         {
@@ -127,6 +128,9 @@ internal static class SchemaReader
             IsRequired = isRequired,
             Label = String(field, "title"),
             Description = String(field, "description"),
+            IsDeprecated = isDeprecated,
+            DeprecationReason = isDeprecated ? Text(field, SchemaGenerator.DeprecationReasonKeyword) : null,
+            ReplacedBy = isDeprecated ? Text(field, SchemaGenerator.ReplacedByKeyword) : null,
             EnumValues = enumValues,
             Fields = type == FieldType.Object && !isCycle ? ReadFields(described, root) : [],
             Items = type == FieldType.Array && !isCycle ? ReadField(string.Empty, described["items"] ?? JsonValue.Create(true), false, root) : null
@@ -186,6 +190,13 @@ internal static class SchemaReader
 
     public static string? String(JsonObject node, string name) =>
         node[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>A text for people to read; <c>null</c> when it's missing, blank or not text.</summary>
+    public static string? Text(JsonObject node, string name) => String(node, name) is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    // Other tools write this standard keyword too, so any other value than `true` just means it isn't deprecated.
+    public static bool IsDeprecated(JsonObject node) =>
+        node[SchemaGenerator.DeprecatedKeyword] is JsonValue value && value.TryGetValue<bool>(out var deprecated) && deprecated;
 
     private static JsonObject Object(JsonNode? node, string name) =>
         node as JsonObject ?? throw new JsonException($"'{name}' must be a JSON object.");

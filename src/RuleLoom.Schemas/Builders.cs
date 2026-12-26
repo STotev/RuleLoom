@@ -9,6 +9,8 @@ public sealed class EventBuilder
 {
     internal string? ConfiguredLabel { get; private set; }
     internal string? ConfiguredDescription { get; private set; }
+    internal bool IsDeprecated { get; private set; }
+    internal string? DeprecationReason { get; private set; }
 
     internal EventBuilder(string eventType) => EventType = eventType;
 
@@ -27,6 +29,20 @@ public sealed class EventBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ConfiguredDescription = description;
+        return this;
+    }
+
+    /// <summary>
+    /// Announces that the event is going away (written as <c>deprecated</c>): rules on it stay valid, with a warning.
+    /// </summary>
+    /// <param name="reason">Why, or what to use instead; shown to rule authors.</param>
+    public EventBuilder Deprecated(string? reason = null)
+    {
+        if (reason is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        IsDeprecated = true;
+        DeprecationReason = reason ?? DeprecationReason;
         return this;
     }
 }
@@ -53,6 +69,22 @@ public sealed class FieldBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         _configuration.Description = description;
+        return this;
+    }
+
+    /// <summary>
+    /// Announces that the field is going away (written as <c>deprecated</c>): rules that use it stay valid, with a
+    /// warning. To name the field that replaces it, use <c>Field(o =&gt; o.New, deprecates: o =&gt; o.Old)</c> in the event's
+    /// schema, alone or together with this.
+    /// </summary>
+    /// <param name="reason">Why, or what to use instead; shown to rule authors.</param>
+    public FieldBuilder Deprecated(string? reason = null)
+    {
+        if (reason is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        _configuration.IsDeprecated = true;
+        _configuration.DeprecationReason = reason ?? _configuration.DeprecationReason;
         return this;
     }
 
