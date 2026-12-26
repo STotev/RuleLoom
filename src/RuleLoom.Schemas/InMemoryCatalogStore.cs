@@ -27,6 +27,10 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // Checked first, so a document is stored completely or not at all. Schemas always have a name.
+        if (document.Operators.Any(o => o.Name is null) || document.Actions.Any(a => a.Name is null))
+            throw new ArgumentException("Every operator and action needs a name.", nameof(document));
+
         lock (_lock)
         {
             var changed = Upsert(_events, document.Events, e => e.Key, SameSchema);

@@ -2,7 +2,7 @@
 
 Supersedes "read only at startup" in [ADR 0001](0001-catalog-store-is-a-source-code-wins.md); the rest of it stands: the store is a source, code wins, and a catalog is immutable.
 
-A publish changes only the store. Every instance asks the store for its version every 10 seconds or so. When it changed, the instance builds a new catalog from its code and the store and swaps it for the current one. Work in progress keeps the catalog it started with. A failed refresh keeps the last good catalog. A refresh never writes to the store.
+A publish changes only the store. Every instance asks the store for its version every 10 seconds or so. When it changed, the instance builds a new catalog from its code and the store and swaps it for the current one. Work in progress keeps the catalog it started with. A failed or timed-out refresh keeps the last good catalog. A refresh never writes to the store.
 
 The version is the store's: an opaque value that changes atomically with the data, only when the data really changes, and never repeats. A store that doesn't report one is read only at startup, as before.
 

@@ -1,3 +1,9 @@
 #nullable enable
 static Microsoft.Extensions.DependencyInjection.RuleLoomServiceProviderExtensions.RefreshRuleLoomAsync(this System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseCatalogRefresh(System.TimeSpan? interval) -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure.At.get -> System.DateTimeOffset
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure.Message.get -> string!
+RuleLoom.Extensions.DependencyInjection.CatalogStatus
+RuleLoom.Extensions.DependencyInjection.CatalogStatus.IsBuilt.get -> bool
+RuleLoom.Extensions.DependencyInjection.CatalogStatus.LastRefreshFailure.get -> RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure?

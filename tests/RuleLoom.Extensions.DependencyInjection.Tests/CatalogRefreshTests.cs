@@ -150,7 +150,7 @@ public class CatalogRefreshTests
     {
         var store = new InterleavedStore(new InMemoryCatalogStore());
         await using var instance = await Instance.StartAsync(store);
-        var wait = await instance.Clock.NextTimerAsync();
+        var wait = await instance.NextWaitAsync();
 
         await instance.StopAsync();
         wait.Elapse();
@@ -160,24 +160,86 @@ public class CatalogRefreshTests
         Assert.Equal(1, store.Loads);
     }
 
-    [Fact]
-    public async Task HostStop_DuringACheck_CancelsIt_AndLogsNoFailure()
+    [Theory]
+    [InlineData(false)]   // while the version is read
+    [InlineData(true)]    // while the entries are loaded
+    public async Task HostStop_DuringACheck_CancelsIt_AndLogsNoFailure(bool onLoad)
     {
-        var checking = new TaskCompletionSource();
         var store = new InterleavedStore(new InMemoryCatalogStore());
         await using var instance = await Instance.StartAsync(store);
-        store.BeforeVersion = async token =>
-        {
-            checking.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
-        };
-        (await instance.Clock.NextTimerAsync()).Elapse();
-        await checking.Task.WaitAsync(Ct);
+        var hanging = Hang(store, onLoad);
+        (await instance.NextWaitAsync()).Elapse();
+        await hanging.WaitAsync(TimeSpan.FromSeconds(30), Ct);
 
         await instance.StopAsync();
 
         Assert.True(instance.Loop!.IsCompletedSuccessfully);
         Assert.Empty(instance.Warnings);
+        Assert.Null(instance.Status.LastRefreshFailure);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HangingStore_TimesOut_WarnsAndRecovers(bool onLoad)
+    {
+        var shared = new InMemoryCatalogStore();
+        var store = new InterleavedStore(shared);
+        await using var instance = await Instance.StartAsync(store);
+        await PublishAsync(shared, "PaymentTaken");
+        var hanging = Hang(store, onLoad);
+        (await instance.NextWaitAsync()).Elapse();
+        await hanging.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        var timeout = await instance.Clock.NextTimerAsync();
+        Assert.Equal(TimeSpan.FromSeconds(30), timeout.DueTime);
+        timeout.Elapse();
+        var next = await instance.NextWaitAsync();
+
+        Assert.Contains("couldn't be refreshed", Assert.Single(instance.Warnings));
+        Assert.Equal((Now, "The catalog store wasn't checked within 30 seconds."),
+            (instance.Status.LastRefreshFailure!.At, instance.Status.LastRefreshFailure.Message));
+        Assert.Equal(["OrderPlaced"], instance.Events);
+
+        (store.BeforeVersion, store.BeforeLoad) = (null, null);
+        next.Elapse();
+        await instance.NextWaitAsync();
+
+        Assert.Equal(["OrderPlaced", "PaymentTaken"], instance.Events);
+        Assert.Null(instance.Status.LastRefreshFailure);
+    }
+
+    [Fact]
+    public async Task TimedCheck_BehindAHangingOnDemandRefresh_TimesOutToo()
+    {
+        var store = new InterleavedStore(new InMemoryCatalogStore());
+        await using var instance = await Instance.StartAsync(store);
+        var hanging = Hang(store, onLoad: false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var onDemand = instance.Services.RefreshRuleLoomAsync(cancellation.Token);
+        await hanging.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        (await instance.NextWaitAsync()).Elapse();
+        (await instance.Clock.NextTimerAsync()).Elapse();
+        await instance.NextWaitAsync();
+
+        Assert.Single(instance.Warnings);
+        Assert.False(onDemand.IsCompleted);   // only its own token limits it
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => onDemand);
+        store.BeforeVersion = null;
+        Assert.True(await instance.Services.RefreshRuleLoomAsync(Ct));   // the wait that timed out released nothing it didn't hold
+    }
+
+    [Fact]
+    public async Task HostStart_VersionCannotBeRead_Throws()
+    {
+        var store = new InterleavedStore(new InMemoryCatalogStore()) { BeforeVersion = _ => throw new TimeoutException("The database is down.") };
+        await using var provider = AddRuleLoomTests.Build(new ServiceCollection().AddRuleLoom(r => r.UseCatalogStore(store)));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => Assert.Single(provider.GetServices<IHostedService>()).StartAsync(Ct));
+
+        Assert.False(provider.GetRequiredService<CatalogStatus>().IsBuilt);
     }
 
     [Theory]
@@ -188,12 +250,16 @@ public class CatalogRefreshTests
         await using var instance = await Instance.StartAsync(new InMemoryCatalogStore(),
             r => { if (configured is { } seconds) r.UseCatalogRefresh(TimeSpan.FromSeconds(seconds)); });
 
+        var intervals = new HashSet<TimeSpan>();
         for (var i = 0; i < 20; i++)
         {
-            var wait = await instance.Clock.NextTimerAsync();
+            var wait = await instance.NextWaitAsync();
+            intervals.Add(wait.DueTime);
             Assert.InRange(wait.DueTime, TimeSpan.FromSeconds(expected), TimeSpan.FromSeconds(expected * 1.1));
             wait.Elapse();
         }
+
+        Assert.True(intervals.Count > 1, "Every interval was the same, so instances started together would stay together.");
     }
 
     [Fact]
@@ -353,6 +419,22 @@ public class CatalogRefreshTests
         Assert.Contains("PaymentRefunded", instance.Warnings[1]);
     }
 
+    // Makes the store wait until its token is cancelled. The task completes when it's called.
+    private static Task Hang(InterleavedStore store, bool onLoad)
+    {
+        var called = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<CancellationToken, Task> hang = async token =>
+        {
+            called.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+        };
+        if (onLoad)
+            store.BeforeLoad = hang;
+        else
+            store.BeforeVersion = hang;
+        return called.Task;
+    }
+
     private static async Task PublishAsync(InMemoryCatalogStore store, params string[] eventTypes) =>
         await store.ReplaceScopeAsync(new CatalogScopeSnapshot("payments", "payments-service", Now, eventTypes.Select(type =>
             EventSchemaDefinition.Parse($$"""{ "x-ruleloom-event": "{{type}}", "type": "object", "properties": { "total": { "type": "number" } } }"""))),
@@ -370,6 +452,8 @@ public class CatalogRefreshTests
         public TestLoggerFactory Logs => logs;
 
         public List<string> Warnings => [.. logs.Entries.Where(e => e.Level == LogLevel.Warning).Select(e => e.Message)];
+
+        public CatalogStatus Status => services.GetRequiredService<CatalogStatus>();
 
         public Task? Loop => Hosted.ExecuteTask;
 
@@ -411,8 +495,15 @@ public class CatalogRefreshTests
         // Lets the interval pass, and waits until the check is done: the loop then waits again.
         public async Task CheckAsync()
         {
-            (_wait ?? await clock.NextTimerAsync()).Elapse();
-            _wait = await clock.NextTimerAsync();
+            (_wait ?? await NextWaitAsync()).Elapse();
+            _wait = await NextWaitAsync();
+        }
+
+        // The loop's next interval; each check also starts a timer for its timeout.
+        public async Task<ManualClock.ManualTimer> NextWaitAsync()
+        {
+            var timer = await clock.NextTimerAsync();
+            return timer.DueTime == TimeSpan.FromSeconds(30) ? await NextWaitAsync() : timer;
         }
 
         public Task StopAsync() => Hosted.StopAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);

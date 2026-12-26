@@ -379,13 +379,37 @@ apps without a host, where nothing checks regularly, or with the interval off.
 - **Refreshing never saves.** Only starting an app saves what its code defines, so instances with different code (during
   a rolling deployment, for example) don't keep changing the store for each other.
 - **Failures keep the last good catalog.** The failure is logged as a warning and the next check tries again.
-  `RefreshRuleLoomAsync` also throws it.
+  `RefreshRuleLoomAsync` also throws it. A regular check that takes longer than 30 seconds is cancelled and counts as
+  failed; `RefreshRuleLoomAsync` is limited only by the token you pass.
 - **The store has to report a version.** `InMemoryCatalogStore` does. A custom store implements
-  `ICatalogStore.GetVersionAsync`, for example with a counter in the same database, incremented in the transaction that
-  changes the entries and only when they really change. The method's documentation has the full contract. A store without
-  it is read only at startup.
+  `ICatalogStore.GetVersionAsync` ([below](#versions-in-a-custom-store)). A store without it is read only at startup.
 
-**Separate hosts.** One application can do everything, or these roles can be deployed separately, on the same store:
+### Versions in a custom store
+
+The version is any string that tells one state of the store from another. The usual implementation is a counter in the
+same database as the entries:
+
+- **Compare before writing.** Every app saves its entries when it starts, usually unchanged. If that changed the version,
+  a rolling restart would make every instance load the catalog again. Compare each entry's `ToJson()` with the stored one.
+  `ScopeReplacement`'s `Added`, `Changed` and `Removed` aren't enough: they're all empty when a scope only gets another
+  owner.
+- **Change it with every write that changes stored data, whoever makes it.** That includes a script or a migration that
+  edits the entries directly.
+- **Change it in the transaction that writes the entries**, atomically: `UPDATE ... SET version = version + 1`. Two
+  writers that read the counter and write it back can both store the same number for different contents.
+- **Never reuse a value**, so don't use a hash of the content: when a schema changes and changes back while an instance is
+  loading, the hash is the same again and the instance keeps the schema it loaded in between.
+- **After restoring a backup** a counter can reach a number that running instances have already seen. Restart them, or
+  store a new unique value (a GUID) with each change instead of counting.
+- **Read the version and the entries from the same place**, not one of them from a replica that may lag behind.
+- **Keep the schemas' text as it's written.** `ContentHash` and `ToJson()` depend on the order of properties, which
+  PostgreSQL's `jsonb` doesn't keep, so unchanged schemas would look changed. Use a text or `json` column.
+- **Pass the cancellation token on** to every database call. A store that ignores it can't be timed out: refreshes stop
+  until its call returns.
+
+### Separate hosts
+
+One application can do everything, or these roles can be deployed separately, on the same store:
 
 | Host | Needs |
 |---|---|
@@ -404,7 +428,9 @@ public static CatalogBuilder AddOrderRules(this CatalogBuilder catalog) => catal
     .AddContextProvider<CustomerProvider>("customer");
 ```
 
-**Readiness.** `RuleLoom.AspNetCore` has a health check for the catalog, named `ruleloom` and tagged `ready`:
+### Readiness
+
+`RuleLoom.AspNetCore` has a health check for the catalog, named `ruleloom` and tagged `ready`:
 
 ```csharp
 builder.Services.AddHealthChecks().AddRuleLoom();
@@ -414,5 +440,6 @@ app.MapHealthChecks("/ready", new HealthCheckOptions { Predicate = check => chec
 
 It's unhealthy until the catalog is built, then healthy. Catalog problems and a failed refresh don't take an instance out
 of service, because its other rules still run; they're in the check's data (`problems`, `refreshFailure`,
-`refreshFailedAt`). The failure is the exception's message, so don't write the data to a public endpoint. The check never
-queries the store.
+`refreshFailedAt`). The failure is the exception's message, which can name hosts, databases or users, so don't write the
+data to a public endpoint. The check never queries the store. In an app without ASP.NET Core, the singleton
+`CatalogStatus` tells the same: `IsBuilt` and `LastRefreshFailure`.

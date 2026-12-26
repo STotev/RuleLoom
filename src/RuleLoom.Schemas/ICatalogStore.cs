@@ -7,6 +7,11 @@ namespace RuleLoom.Schemas;
 /// their scope's events with <see cref="ReplaceScopeAsync"/>. Running apps read the store again when its version changes
 /// (<see cref="GetVersionAsync"/>).
 /// </summary>
+/// <remarks>
+/// Implementations must honour cancellation in every method: a store that ignores its token blocks further refreshes, and
+/// the app's shutdown, until its call returns. Keep each schema's JSON as it's written, including the order of its
+/// properties, which <see cref="EventSchemaDefinition.ContentHash"/> and <see cref="SchemaDefinition.ToJson"/> depend on.
+/// </remarks>
 public interface ICatalogStore
 {
     /// <summary>
@@ -43,20 +48,20 @@ public interface ICatalogStore
     /// doesn't support versions: its changes are then picked up only at startup.
     /// </summary>
     /// <remarks>
-    /// <para>The version is an opaque string, compared ordinally and only for equality. A store that supports versions
-    /// never returns <c>null</c>, not even when it's empty.</para>
-    /// <para><b>It changes</b> with every <see cref="SaveAsync"/> or <see cref="ReplaceScopeAsync"/> that changes anything
-    /// <see cref="LoadAsync"/> returns, including only a source, a publish time or a removal. Compare the entries
-    /// themselves: <see cref="ScopeReplacement.Added"/>, <see cref="ScopeReplacement.Changed"/> and
-    /// <see cref="ScopeReplacement.Removed"/> are all empty when a scope only gets another owner.</para>
-    /// <para><b>It doesn't change</b> when a write stores what is already stored (the same
-    /// <see cref="SchemaDefinition.ToJson"/>), or is rejected. Every app saves its entries when it starts, usually
-    /// unchanged; a new version each time would make every running app load the store again.</para>
-    /// <para><b>It never repeats</b>, even when the content returns to what it was: use a counter or a unique value, not a
-    /// hash of the content.</para>
-    /// <para><b>It changes atomically with the data</b>: a <see cref="LoadAsync"/> that starts after a version was read
-    /// returns that version's content or newer. Don't read one of them from a replica that may lag behind.</para>
-    /// <para>A store that wraps another one has to forward this method, or its changes aren't picked up.</para>
+    /// An opaque string, compared ordinally and only for equality; never <c>null</c> in a store that supports versions, even
+    /// an empty one. The contract:
+    /// <list type="bullet">
+    /// <item>It changes with every write that changes anything <see cref="LoadAsync"/> returns, whoever makes the write,
+    /// even when only a source, a publish time or a removal changes.</item>
+    /// <item>It doesn't change when a write stores what is already stored (the same <see cref="SchemaDefinition.ToJson"/>)
+    /// or is rejected. Every app saves its entries when it starts, usually unchanged.</item>
+    /// <item>It never repeats, even when the content returns to what it was, and concurrent writes never produce the same
+    /// one for different contents.</item>
+    /// <item>It changes atomically with the data: a <see cref="LoadAsync"/> that starts after a version was read returns
+    /// that version's content or newer.</item>
+    /// </list>
+    /// A store that wraps another one has to forward this method. The guide "Schemas and contexts" explains how to
+    /// implement it in a database.
     /// </remarks>
     ValueTask<string?> GetVersionAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult<string?>(null);
 }

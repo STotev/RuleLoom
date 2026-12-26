@@ -8,13 +8,13 @@ namespace RuleLoom.Extensions.DependencyInjection;
 /// <summary>
 /// The service collection's catalog: the builder <c>AddCatalog</c> configures, and the catalog built from it at startup,
 /// which a refresh replaces. Scopes resolve <see cref="Catalog"/> from <see cref="Current"/> and keep it. Also the
-/// engine's options, which <c>Configure</c> sets. <c>RuleLoom.AspNetCore</c>'s readiness check reads
-/// <see cref="Current"/> and <see cref="LastRefreshFailure"/>.
+/// engine's options, which <c>Configure</c> sets. <see cref="CatalogStatus"/>
+/// is its public view.
 /// </summary>
 internal sealed class CatalogHolder
 {
     private Catalog? _current;
-    private RefreshFailure? _lastRefreshFailure;
+    private CatalogRefreshFailure? _lastRefreshFailure;
 
     public CatalogBuilder Builder { get; } = new();
 
@@ -35,7 +35,7 @@ internal sealed class CatalogHolder
     public string? StoreVersion { get; private set; }
 
     /// <summary>Why the last check or reload failed; <c>null</c> when it didn't.</summary>
-    public RefreshFailure? LastRefreshFailure
+    public CatalogRefreshFailure? LastRefreshFailure
     {
         get => Volatile.Read(ref _lastRefreshFailure);
         set => Volatile.Write(ref _lastRefreshFailure, value);
@@ -48,9 +48,6 @@ internal sealed class CatalogHolder
         Volatile.Write(ref _current, catalog);
     }
 }
-
-/// <summary>A failed refresh: when, and the exception's message.</summary>
-internal sealed record RefreshFailure(DateTimeOffset At, string Message);
 
 /// <summary>
 /// Builds the catalog when the host starts, then checks its store for changes until the host stops.
@@ -79,7 +76,7 @@ internal sealed class CatalogHostedService(IServiceProvider services, CatalogHol
 
             try
             {
-                await services.RefreshRuleLoomAsync(stoppingToken).ConfigureAwait(false);
+                await RuleLoomServiceProviderExtensions.CheckStoreAsync(services, stoppingToken).ConfigureAwait(false);
             }
             catch (Exception)
             {

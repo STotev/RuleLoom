@@ -108,6 +108,30 @@ public class CatalogStoreTests
         Assert.Distinct(versions);
     }
 
+    [Fact]
+    public async Task SaveAsync_EntryWithoutAName_StoresNothing()
+    {
+        var store = new InMemoryCatalogStore();
+        var ct = TestContext.Current.CancellationToken;
+        var version = await store.GetVersionAsync(ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            store.SaveAsync(new CatalogDocument { Events = [Order], Actions = [new CatalogAction(null!, null, null)] }, ct).AsTask());
+
+        Assert.Empty((await store.LoadAsync(ct)).Events);
+        Assert.Equal(version, await store.GetVersionAsync(ct));
+    }
+
+    // What makes checking names enough in SaveAsync: a document can't hold null entries.
+    [Fact]
+    public void Document_NullEntry_CannotBeCreated()
+    {
+        Assert.ThrowsAny<Exception>(() => new CatalogDocument { Events = [null!] });
+        Assert.ThrowsAny<Exception>(() => new CatalogDocument { Contexts = [null!] });
+        Assert.ThrowsAny<Exception>(() => new CatalogDocument { Operators = [null!] });
+        Assert.ThrowsAny<Exception>(() => new CatalogDocument { Actions = [null!] });
+    }
+
     private static CatalogAction Action(string parameterType) => new("send-email", "Send email", null,
         ParametersSchemaDefinition.Parse($$"""{ "type": "object", "properties": { "to": { "type": "{{parameterType}}" } } }"""));
 

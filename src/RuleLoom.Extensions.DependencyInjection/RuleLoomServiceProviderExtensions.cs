@@ -11,6 +11,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// </summary>
 public static partial class RuleLoomServiceProviderExtensions
 {
+    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Builds the catalog configured in <c>AddRuleLoom</c>: from code, or from code plus the configured
     /// <see cref="ICatalogStore"/>, which then gets what code defines saved to it. Hosted apps (ASP.NET Core, worker services)
@@ -71,12 +73,27 @@ public static partial class RuleLoomServiceProviderExtensions
     /// </summary>
     /// <remarks>
     /// Runs in its own scope. Refreshes run one at a time: a call during another one waits for it, then does its own check.
-    /// When it fails, the current catalog stays in use.
+    /// When it fails, the current catalog stays in use. Only <paramref name="cancellationToken"/> limits how long it takes.
     /// </remarks>
     /// <returns>Whether a new catalog replaced the current one; <c>false</c> when the store hasn't changed, doesn't report
     /// a version (<see cref="ICatalogStore.GetVersionAsync"/>) or isn't configured.</returns>
     /// <exception cref="InvalidOperationException"><c>AddRuleLoom</c> wasn't called, or RuleLoom hasn't started.</exception>
-    public static async Task<bool> RefreshRuleLoomAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    public static Task<bool> RefreshRuleLoomAsync(this IServiceProvider services, CancellationToken cancellationToken = default) =>
+        RefreshAsync(services, cancellationToken, cancellationToken);
+
+    /// <summary>
+    /// The refresh a host does regularly: like <see cref="RefreshRuleLoomAsync"/>, but it fails after
+    /// <see cref="CheckTimeout"/>, so a store that hangs is reported and tried again instead of stopping refreshes silently.
+    /// </summary>
+    internal static async Task CheckStoreAsync(IServiceProvider services, CancellationToken stoppingToken)
+    {
+        using var timeout = new CancellationTokenSource(CheckTimeout, services.GetRequiredService<TimeProvider>());
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token);
+        await RefreshAsync(services, either.Token, stoppingToken).ConfigureAwait(false);
+    }
+
+    // When only cancellationToken is cancelled, and not the caller's, the check timed out.
+    private static async Task<bool> RefreshAsync(IServiceProvider services, CancellationToken cancellationToken, CancellationToken callerToken)
     {
         var holder = GetHolder(services);
 
@@ -86,26 +103,33 @@ public static partial class RuleLoomServiceProviderExtensions
                 "RuleLoom hasn't started, so there's no catalog to refresh: it's built when the host starts, or by StartRuleLoomAsync() in apps without a host.");
         }
 
-        await holder.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var entered = false;
         try
         {
-            var replaced = await RefreshAsync(services, holder, cancellationToken).ConfigureAwait(false);
+            await holder.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            entered = true;
+
+            var replaced = await ReplaceIfChangedAsync(services, holder, cancellationToken).ConfigureAwait(false);
             holder.LastRefreshFailure = null;
             return replaced;
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (!callerToken.IsCancellationRequested)
         {
-            holder.LastRefreshFailure = new RefreshFailure(services.GetRequiredService<TimeProvider>().GetUtcNow(), ex.Message);
-            LogRefreshFailed(GetLogger(services), ex);
+            var failure = cancellationToken.IsCancellationRequested
+                ? new TimeoutException($"The catalog store wasn't checked within {CheckTimeout.TotalSeconds:0} seconds.", ex)
+                : ex;
+            holder.LastRefreshFailure = new CatalogRefreshFailure(services.GetRequiredService<TimeProvider>().GetUtcNow(), failure.Message);
+            LogRefreshFailed(GetLogger(services), failure);
             throw;
         }
         finally
         {
-            holder.Gate.Release();
+            if (entered)
+                holder.Gate.Release();
         }
     }
 
-    private static async Task<bool> RefreshAsync(IServiceProvider services, CatalogHolder holder, CancellationToken cancellationToken)
+    private static async Task<bool> ReplaceIfChangedAsync(IServiceProvider services, CatalogHolder holder, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
 

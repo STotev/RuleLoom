@@ -26,7 +26,7 @@ public static class RuleLoomServiceCollectionExtensions
     /// Lifetimes: <see cref="Catalog"/>, <see cref="IActionFactory"/>, <see cref="IContextProviderFactory"/>,
     /// <see cref="RuleEngine"/> and <see cref="RuleValidator"/> are Scoped. Actions and context providers are created in
     /// the scope: as registered when their type is registered, otherwise with their dependencies from the scope.
-    /// <see cref="TimeProvider.System"/> is registered if no <see cref="TimeProvider"/> is.
+    /// <see cref="CatalogStatus"/> is a singleton. <see cref="TimeProvider.System"/> is registered if no <see cref="TimeProvider"/> is.
     /// </remarks>
     public static IServiceCollection AddRuleLoom(this IServiceCollection services, Action<RuleLoomBuilder>? configure = null)
     {
@@ -36,6 +36,7 @@ public static class RuleLoomServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CatalogHostedService>());
+        services.TryAddSingleton(sp => new CatalogStatus(sp.GetRequiredService<CatalogHolder>()));
         services.TryAddScoped(sp => sp.GetRequiredService<CatalogHolder>().Current ?? throw new InvalidOperationException(
             "RuleLoom hasn't started: the catalog is built when the host starts, or by StartRuleLoomAsync() in apps without a host."));
         services.TryAddScoped<IActionFactory>(sp => new ServiceProviderActionFactory(sp));

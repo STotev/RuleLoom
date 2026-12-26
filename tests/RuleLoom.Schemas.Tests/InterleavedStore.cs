@@ -10,12 +10,21 @@ internal sealed class InterleavedStore(InMemoryCatalogStore inner, Func<InMemory
 
     public int Loads { get; private set; }
 
+    /// <summary>Calls of any method.</summary>
+    public int Calls { get; private set; }
+
     /// <summary>Runs before the version is read, e.g. to fail or to wait.</summary>
     public Func<CancellationToken, Task>? BeforeVersion { get; set; }
 
+    /// <summary>Runs before the entries are loaded.</summary>
+    public Func<CancellationToken, Task>? BeforeLoad { get; set; }
+
     public async ValueTask<CatalogDocument> LoadAsync(CancellationToken cancellationToken = default)
     {
+        Calls++;
         Loads++;
+        if (BeforeLoad is not null)
+            await BeforeLoad(cancellationToken);
         var document = await inner.LoadAsync(cancellationToken);
         if (afterLoad is not null)
             await afterLoad(inner);
@@ -24,15 +33,21 @@ internal sealed class InterleavedStore(InMemoryCatalogStore inner, Func<InMemory
 
     public ValueTask SaveAsync(CatalogDocument document, CancellationToken cancellationToken = default)
     {
+        Calls++;
         Saved.Add(document);
         return inner.SaveAsync(document, cancellationToken);
     }
 
     public ValueTask<ScopeReplacement> ReplaceScopeAsync(CatalogScopeSnapshot snapshot, bool reassignOwner = false,
-        CancellationToken cancellationToken = default) => inner.ReplaceScopeAsync(snapshot, reassignOwner, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        Calls++;
+        return inner.ReplaceScopeAsync(snapshot, reassignOwner, cancellationToken);
+    }
 
     public async ValueTask<string?> GetVersionAsync(CancellationToken cancellationToken = default)
     {
+        Calls++;
         if (BeforeVersion is not null)
             await BeforeVersion(cancellationToken);
         return await inner.GetVersionAsync(cancellationToken);

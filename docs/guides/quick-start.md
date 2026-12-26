@@ -72,7 +72,9 @@ if (result.HasFailures) { /* log or alert */ }
 Failures are reported in the result, not thrown: one broken rule or action doesn't stop the others.
 
 The **catalog** is the vocabulary rules are written in: event types (with their schemas), context providers,
-operators and actions. It's built once and fixed afterwards; the engine and the validator run on it, and
+operators and actions. A catalog never changes once it's built (an app with a
+[catalog store](schemas-and-contexts.md#11-several-instances-and-hosts) replaces it with a new one when the store
+changes); the engine and the validator run on it, and
 `catalog.ToJson()` describes it for an authoring UI.
 
 ## Rules in JSON

@@ -54,7 +54,9 @@ public class HealthCheckTests
         store.BeforeVersion = _ => throw new TimeoutException("The database is down.");
         await Assert.ThrowsAsync<TimeoutException>(() => app.Services.RefreshRuleLoomAsync(Ct));
 
-        var failed = await CheckAsync(app);   // would fail if it asked the store
+        var calls = store.Calls;
+        var failed = await CheckAsync(app);
+        Assert.Equal(calls, store.Calls);
         store.BeforeVersion = null;
         await app.Services.RefreshRuleLoomAsync(Ct);
         var recovered = await CheckAsync(app);
