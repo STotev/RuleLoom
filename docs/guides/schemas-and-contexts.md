@@ -351,8 +351,9 @@ the ones this publish made. When the catalog is built, each becomes one of its `
 don't use the field keep working. For the rules that do:
 
 - The validator reports those whose paths or types no longer fit: the field was removed, or a number became text.
-- **Check the others by hand.** After `Number` to `Integer`, `Date` to `DateTime` (or back) or any type to `Any`, a rule such
-  as `total gte 100` passes validation without a warning but may select the wrong events.
+- **Check the others by hand:** any rule on a changed field that the validator says nothing about. After `Number` to
+  `Integer`, for example, `total gte 100` passes validation without a warning but may select the wrong events. The same goes
+  for `Date` to `DateTime` or a type that becomes `Any`.
 
 What is reported, and for how long:
 
