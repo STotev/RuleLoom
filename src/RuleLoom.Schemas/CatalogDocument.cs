@@ -36,7 +36,7 @@ public sealed class CatalogDocument
     /// <summary>The actions rules can run.</summary>
     public IReadOnlyList<CatalogAction> Actions { get; init => field = Distinct(value, a => a.Name, "Action"); } = [];
 
-    /// <summary>The broken links found in store-contributed entries when the catalog was built.</summary>
+    /// <summary>The problems found in store-contributed entries when the catalog was built.</summary>
     public IReadOnlyList<CatalogProblem> Problems { get; init => field = [.. value]; } = [];
 
     /// <summary>The variables rule paths can start with (<c>$current</c>, <c>$previous</c>, <c>$event</c>).</summary>

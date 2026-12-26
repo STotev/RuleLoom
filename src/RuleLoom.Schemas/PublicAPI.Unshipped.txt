@@ -1,5 +1,29 @@
 #nullable enable
 RuleLoom.Schemas.CatalogStoreExtensions
-static RuleLoom.Schemas.CatalogStoreExtensions.ReassignScopeAsync(this RuleLoom.Schemas.ICatalogStore! store, string! scope, string! newSource, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
+RuleLoom.Schemas.EventSchemaDefinition.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
 RuleLoom.Schemas.ICatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.InMemoryCatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+RuleLoom.Schemas.IncompatibleChange
+RuleLoom.Schemas.IncompatibleChange.<Clone>$() -> RuleLoom.Schemas.IncompatibleChange!
+RuleLoom.Schemas.IncompatibleChange.ChangedAt.get -> System.DateTimeOffset
+RuleLoom.Schemas.IncompatibleChange.ChangedAt.init -> void
+RuleLoom.Schemas.IncompatibleChange.Equals(RuleLoom.Schemas.IncompatibleChange? other) -> bool
+RuleLoom.Schemas.IncompatibleChange.EventType.get -> string!
+RuleLoom.Schemas.IncompatibleChange.EventType.init -> void
+RuleLoom.Schemas.IncompatibleChange.From.get -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.IncompatibleChange.From.init -> void
+RuleLoom.Schemas.IncompatibleChange.IncompatibleChange() -> void
+RuleLoom.Schemas.IncompatibleChange.Path.get -> string!
+RuleLoom.Schemas.IncompatibleChange.Path.init -> void
+RuleLoom.Schemas.IncompatibleChange.Source.get -> string!
+RuleLoom.Schemas.IncompatibleChange.Source.init -> void
+RuleLoom.Schemas.IncompatibleChange.To.get -> RuleLoom.Schemas.FieldType?
+RuleLoom.Schemas.IncompatibleChange.To.init -> void
+RuleLoom.Schemas.ScopeReplacement.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.ScopeReplacement.IncompatibleChanges.init -> void
+override RuleLoom.Schemas.IncompatibleChange.Equals(object? obj) -> bool
+override RuleLoom.Schemas.IncompatibleChange.GetHashCode() -> int
+override RuleLoom.Schemas.IncompatibleChange.ToString() -> string!
+static RuleLoom.Schemas.CatalogStoreExtensions.ReassignScopeAsync(this RuleLoom.Schemas.ICatalogStore! store, string! scope, string! newSource, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
+static RuleLoom.Schemas.IncompatibleChange.operator !=(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool
+static RuleLoom.Schemas.IncompatibleChange.operator ==(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool

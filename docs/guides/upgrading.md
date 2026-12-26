@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.9 → 0.10](#09--010): building with a store saves only what code defines; transferring a scope changes the owner of all its events; running apps pick up changes in the catalog store; optionally, the catalog in PostgreSQL
+- [0.9 → 0.10](#09--010): building with a store saves only what code defines; transferring a scope changes the owner of all its events; running apps pick up changes in the catalog store; removed and retyped fields are catalog problems; optionally, the catalog in PostgreSQL
 - [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `CatalogProblem` has a scope; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
@@ -49,6 +49,15 @@ A hosted app now asks its catalog store for changes every 10 seconds and replace
 The new package `RuleLoom.EntityFrameworkCore` keeps the catalog in your database with EF Core and your own migrations
 ([guide](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core)). It can replace a store you wrote: each app
 saves its code's entries when it starts, and producers publish their scopes again.
+
+### Removed and retyped fields are catalog problems
+
+`Catalog.Problems` and the catalog document now also list fields that a producer removed or retyped
+([incompatible changes](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store)). They fail no rule by themselves, so
+don't treat every problem as fatal. To tell them apart, use `IncompatibleChanges` on the catalog's `Events`: each is exactly
+one problem, so if `Problems` has more entries than those lists together, something else is wrong. They're also logged as
+warnings each time a host starts, until they're reversed. Upgrade every host that publishes into a store: a 0.9 host drops the recorded
+changes of the events it publishes.
 
 ---
 
