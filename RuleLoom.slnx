@@ -15,8 +15,10 @@
     <Project Path="src/RuleLoom/RuleLoom.csproj" />
     <Project Path="src/RuleLoom.Extensions.DependencyInjection/RuleLoom.Extensions.DependencyInjection.csproj" />
     <Project Path="src/RuleLoom.AspNetCore/RuleLoom.AspNetCore.csproj" />
+    <Project Path="src/RuleLoom.EntityFrameworkCore/RuleLoom.EntityFrameworkCore.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/RuleLoom.EntityFrameworkCore.Tests/RuleLoom.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/RuleLoom.Tests.Integration/RuleLoom.Tests.Integration.csproj" />
     <Project Path="tests/RuleLoom.Extensions.DependencyInjection.Tests/RuleLoom.Extensions.DependencyInjection.Tests.csproj" />
     <Project Path="tests/RuleLoom.AspNetCore.Tests/RuleLoom.AspNetCore.Tests.csproj" />

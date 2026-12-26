@@ -39,6 +39,7 @@ and runs or schedules their actions.
 dotnet add package RuleLoom
 dotnet add package RuleLoom.Extensions.DependencyInjection   # optional: services.AddRuleLoom(...)
 dotnet add package RuleLoom.AspNetCore                        # optional: app.MapRuleLoom("/rules")
+dotnet add package RuleLoom.EntityFrameworkCore               # optional: the catalog in PostgreSQL
 ```
 
 | Package | Use it for |
@@ -47,6 +48,7 @@ dotnet add package RuleLoom.AspNetCore                        # optional: app.Ma
 | `RuleLoom.Abstractions` | Contracts and models only, e.g. for projects that write actions or operators |
 | `RuleLoom.Extensions.DependencyInjection` | Registration with `Microsoft.Extensions.DependencyInjection` |
 | `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: endpoints serving the catalog and validating rules, for your authoring UI |
+| `RuleLoom.EntityFrameworkCore` | Keeping the catalog in your PostgreSQL database with EF Core and your own migrations |
 | `RuleLoom.Schemas` | Describing events (fields, labels, contexts) as JSON Schema, for the services that raise events and those that run rules |
 
 Requires .NET 10.

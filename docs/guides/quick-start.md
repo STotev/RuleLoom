@@ -13,6 +13,7 @@ schedule **actions**. Rules can be written in code or as JSON, so end users can 
 dotnet add package RuleLoom
 dotnet add package RuleLoom.Extensions.DependencyInjection   # optional: services.AddRuleLoom(...)
 dotnet add package RuleLoom.AspNetCore                        # optional: app.MapRuleLoom("/rules")
+dotnet add package RuleLoom.EntityFrameworkCore               # optional: the catalog in PostgreSQL
 ```
 
 | Package | Use it for |
@@ -22,6 +23,7 @@ dotnet add package RuleLoom.AspNetCore                        # optional: app.Ma
 | `RuleLoom` | The engine, `CatalogBuilder`, built-in operators, `ConsoleLogAction`, `RuleValidator` |
 | `RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(...)` |
 | `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: the catalog and validation endpoints for an authoring UI |
+| `RuleLoom.EntityFrameworkCore` | `UseEntityFrameworkCatalogStore<AppDbContext>()`: the catalog in your PostgreSQL database, with your migrations |
 
 ## Your first rule
 
@@ -274,8 +276,9 @@ public sealed class AccountSchema : ContextSchema<AccountDto>
 }
 ```
 
-For a collection, derive from `CollectionContextProvider<TItem>`. To keep the catalog in a database, implement
-`ICatalogStore` and add `.UseCatalogStore<MyStore>()`: the catalog is built from your code plus what the store holds (code
+For a collection, derive from `CollectionContextProvider<TItem>`. To keep the catalog in PostgreSQL, use
+[`RuleLoom.EntityFrameworkCore`](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core); for another database,
+implement `ICatalogStore` and add `.UseCatalogStore<MyStore>()`. The catalog is built from your code plus what the store holds (code
 wins), and what your code defines is saved to the store, at startup. A running app also
 [picks up the store's changes](schemas-and-contexts.md#11-several-instances-and-hosts). `catalog.ToJson()` writes everything as
 one document for an authoring UI.
