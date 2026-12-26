@@ -38,7 +38,8 @@ public static class EventState
     /// when omitted, as in <see cref="RuleEvent.ToJson"/>. The first capture makes them read-only, as any use by
     /// System.Text.Json does.</param>
     /// <returns>The state as JSON, for <see cref="RuleEvent.Current"/> or <see cref="RuleEvent.Previous"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <c>null</c>. For a new object, use
+    /// <see cref="New"/> as the previous state.</exception>
     /// <exception cref="JsonException">The state contains a reference cycle or is nested too deeply.</exception>
     /// <exception cref="NotSupportedException">The state contains a type System.Text.Json doesn't support.</exception>
     /// <remarks>Any other exception from the serializer, a property getter or a converter reaches the caller too, e.g. an
@@ -46,7 +47,11 @@ public static class EventState
     /// properties whose JSON names collide. RuleLoom doesn't wrap them.</remarks>
     public static JsonElement Capture(object state, JsonSerializerOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(state);
+        if (state is null)
+        {
+            throw new ArgumentNullException(nameof(state),
+                "There is no state to capture. For a new object, use EventState.New() as the previous state.");
+        }
 
         return JsonSerializer.SerializeToElement(state, state.GetType(), options ?? DefaultJsonOptions);
     }

@@ -136,9 +136,11 @@ public class EventStateTests
     }
 
     [Fact]
-    public void Capture_Null_Throws()
+    public void Capture_Null_ThrowsAndPointsToNew()
     {
-        Assert.Equal("state", Assert.Throws<ArgumentNullException>(() => EventState.Capture(null!)).ParamName);
+        var exception = Assert.Throws<ArgumentNullException>("state", () => EventState.Capture(null!));
+
+        Assert.Contains("EventState.New()", exception.Message);
     }
 
     [Fact]
