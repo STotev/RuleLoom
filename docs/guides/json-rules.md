@@ -265,7 +265,7 @@ parameters aren't:
   `…tags[1]`); `null` only where the parameter is nullable. Names ignore case, as when the action reads them.
 - **Warnings:** a `$path` whose field the action can't read as the parameter's type (`"attempts": { "$path": "Email" }`
   for a number), reported at `…parameters.attempts.$path`. JSON state may still convert, so it doesn't block the rule.
-  A deprecated parameter, reported at the parameter.
+  A deprecated parameter is a warning too, reported at the parameter.
 - Rules on an event type that isn't in the catalog get an error at `$.eventType`, and their paths aren't checked.
 
 ## Type Inference Rules

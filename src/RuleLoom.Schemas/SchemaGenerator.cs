@@ -201,7 +201,8 @@ internal static class SchemaGenerator
                 throw new InvalidOperationException($"Field '{entry.Name}' of {owner} is inside ignored field '{parent.Name}'.");
         }
 
-        var replacements = configured.Where(entry => entry.Configuration.ReplacedBy is not null)
+        // An ignored field isn't in the schema, so its replacement doesn't matter.
+        var replacements = configured.Where(entry => entry.Configuration is { ReplacedBy: not null, Ignored: false })
             .ToDictionary(entry => entry, entry => configured.Single(other => other.Configuration == entry.Configuration.ReplacedBy));
 
         foreach (var entry in replacements.Keys)
@@ -220,6 +221,7 @@ internal static class SchemaGenerator
         var replacement = replacements[field];
         var problem = replacement == field ? "a field can't replace itself"
             : replacement.Configuration.Ignored ? "it's ignored, so rules can't use it"
+            : replacement.Path.FirstOrDefault(name => !FieldDefinition.IsAddressable(name)) is { } name ? $"no rule path can contain its JSON name '{name}'"
             : LeadsBack() ? "it's inside that field or is itself replaced by it"
             : null;
 

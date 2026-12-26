@@ -56,6 +56,9 @@ public sealed record FieldDefinition
         HashCode.Combine(Name, Type, IsNullable, IsRequired, Label, Description, EnumValues.Count, Fields.Count),
         IsDeprecated, DeprecationReason, ReplacedBy);
 
+    // Whether a rule path can contain the name: paths split at dots and reserve brackets.
+    internal static bool IsAddressable(string name) => name.Length > 0 && name.AsSpan().IndexOfAny('.', '[', ']') < 0;
+
     /// <summary>
     /// Finds the field a path segment names, like property paths do: an exact-case match wins; otherwise a single
     /// match ignoring case; an ambiguous match is <c>null</c>.

@@ -81,12 +81,16 @@ internal sealed class ValidationProblems
 
     /// <summary>
     /// Warns that a path uses the deprecated <paramref name="field"/>, once per path: a scheduled action's paths are
-    /// resolved on the event's schema and again on its loaded subject's.
+    /// resolved on the event's schema and again on its loaded subject's. The replacement is named as the rule would write
+    /// it, with the path's own <c>@customer.</c> or <c>$previous.</c>.
     /// </summary>
     public void Deprecated(PathNode path, string what, FieldDefinition field)
     {
-        if (_deprecatedPaths.Add(path.Location))
-            Deprecated(path.Location, what, field.DeprecationReason, field.ReplacedBy);
+        if (!_deprecatedPaths.Add(path.Location))
+            return;
+
+        var root = path.Text[..^path.Parsed!.Property.Length];
+        Deprecated(path.Location, what, field.DeprecationReason, field.ReplacedBy is { } replacement ? root + replacement : null);
     }
 
     public void Deprecated(string location, string what, string? reason, string? replacedBy = null) => Warning(location,

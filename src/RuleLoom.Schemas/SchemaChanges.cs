@@ -89,9 +89,11 @@ internal static class SchemaChanges
     }
 
     /// <summary>The changes to show: without those inside a field that is gone or no longer the object or list they were
-    /// in, whose own change explains them. It doesn't explain where a field with its own replacement went, so those stay.</summary>
+    /// in, whose own change explains them. It doesn't explain a replacement elsewhere, so a field with one stays, unless the
+    /// replacement was inside too and is gone with it.</summary>
     public static IReadOnlyList<IncompatibleChange> Reported(IReadOnlyList<IncompatibleChange> changes) =>
-        [.. changes.Where(change => change.ReplacedBy is not null || !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above)))];
+        [.. changes.Where(change => !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above) &&
+            (change.ReplacedBy is not { } replacement || IsAtOrInside(replacement, above.Path))))];
 
     /// <summary>
     /// Whether rules written for <paramref name="from"/> keep their meaning when the field becomes <paramref name="to"/>.
@@ -162,8 +164,7 @@ internal static class SchemaChanges
     private static FieldType? ReadType(string? name) =>
         Enum.GetValues<FieldType>().Cast<FieldType?>().FirstOrDefault(type => TypeName(type!.Value) == name);
 
-    // Rule paths split at dots and reserve brackets, so no rule can use another name.
-    private static bool IsAddressable(FieldDefinition field) => field.Name.Length > 0 && field.Name.AsSpan().IndexOfAny('.', '[', ']') < 0;
+    private static bool IsAddressable(FieldDefinition field) => FieldDefinition.IsAddressable(field.Name);
 
     private static FieldDefinition? Find(IReadOnlyList<FieldDefinition> fields, string path)
     {
@@ -189,9 +190,11 @@ internal static class SchemaChanges
         : field.Items ?? new FieldDefinition { Name = string.Empty, Type = FieldType.Any, IsNullable = true };
 
     private static bool IsInside(IncompatibleChange change, IncompatibleChange above) =>
-        change.Path.Length > above.Path.Length &&
-        change.Path.StartsWith(above.Path, StringComparison.OrdinalIgnoreCase) &&
-        change.Path[above.Path.Length] is '.' or '[';
+        change.Path.Length > above.Path.Length && IsAtOrInside(change.Path, above.Path);
+
+    private static bool IsAtOrInside(string path, string above) =>
+        path.StartsWith(above, StringComparison.OrdinalIgnoreCase) &&
+        (path.Length == above.Length || path[above.Length] is '.' or '[');
 
     // Whether a change inside the field above it can be in a field of this type: ".tier" in an object, "[]" in a list.
     private static bool FitsIn(FieldType? type, IncompatibleChange change, IncompatibleChange above) =>

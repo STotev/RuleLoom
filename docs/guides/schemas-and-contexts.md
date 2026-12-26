@@ -367,8 +367,8 @@ What is reported, and for how long:
   whether a field is required or nullable.
 - If a field was [deprecated](evolving-event-schemas.md#deprecate-a-field-or-an-event) with a replacement, the change keeps
   it (`ReplacedBy`) and the problem names it.
-- If a whole object or list is removed, only that is listed, not every field inside it, except fields with their own
-  replacement.
+- If a whole object or list is removed, only that is listed, not every field inside it, except fields whose
+  replacement is somewhere else.
 - What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 
 **Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an

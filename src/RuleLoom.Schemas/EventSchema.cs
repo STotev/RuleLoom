@@ -104,7 +104,7 @@ public abstract class EventSchema<T> : IEventSchema
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">The event wasn't named, a configured field isn't part of the
-    /// serialized form, or a deprecated field's replacement is ignored, inside it or leads back to it.</exception>
+    /// serialized form, or rules can't use a deprecated field's replacement or would lose it with that field.</exception>
     public EventSchemaDefinition Build(JsonSerializerOptions? options = null)
     {
         if (_event is null)

@@ -19,6 +19,7 @@ public class RuleValidatorDeprecationTests
             { "x-ruleloom-context": "order", "type": "object", "properties": {
                 "number": { "type": "string" }, "grossTotal": { "type": "number" },
                 "total": { "type": "number", "deprecated": true, "x-ruleloom-deprecation-reason": "Not loaded for long" },
+                "level": { "type": "string" }, "tier": { "type": "string", "deprecated": true, "x-ruleloom-replaced-by": "level" },
                 "status": { "type": "string", "deprecated": true } } }
             """))
         .Event(EventSchemaDefinition.Parse("""
@@ -37,12 +38,14 @@ public class RuleValidatorDeprecationTests
 
     [Theory]
     [InlineData("total", $"Field 'total' of OrderPlaced {Total}")]
-    [InlineData("$previous.Total", $"Field 'Total' of OrderPlaced {Total}")]
+    [InlineData("$current.total", "Field 'total' of OrderPlaced is deprecated; use '$current.grossTotal' instead. Excludes tax")]
+    [InlineData("$previous.Total", "Field 'Total' of OrderPlaced is deprecated; use '$previous.grossTotal' instead. Excludes tax")]
     [InlineData("customer", "Field 'customer' of OrderPlaced is deprecated; use 'buyer' instead.")]
     [InlineData("customer.email", "Field 'customer' of OrderPlaced is deprecated; use 'buyer' instead.")]
     [InlineData("customer.tier", "Field 'customer.tier' of OrderPlaced is deprecated; use 'buyer.level' instead.")]   // once, about the innermost
     [InlineData("attributes.colour", "Field 'attributes' of OrderPlaced is deprecated.")]                              // below an untyped object
     [InlineData("@order.status", "Field 'status' of '@order' is deprecated.")]
+    [InlineData("@order.tier", "Field 'tier' of '@order' is deprecated; use '@order.level' instead.")]
     public void Validate_DeprecatedField_IsOneWarningAtThePath(string path, string message)
     {
         var result = Validate(Rule(Op("and", Op("eq", Path("number"), Value("SO-1")), Op("eq", Path(path), Value(null)))));
@@ -70,7 +73,7 @@ public class RuleValidatorDeprecationTests
             "$.condition.operands[0].path", "$.actions[0].condition.operands[0].path", "$.actions[0].condition.operands[1].path",
             "$.actions[0].parameters.amount.$path", "$.actions[0].schedule.referencePath"
         ], result.Warnings.Select(w => w.Path));
-        Assert.All(result.Warnings.Take(4), w => Assert.EndsWith(Total, w.Message));   // the event's advice, not the loaded subject's
+        Assert.All(result.Warnings.Take(4), w => Assert.EndsWith("Excludes tax", w.Message));   // the event's advice, not the loaded subject's
     }
 
     [Fact]

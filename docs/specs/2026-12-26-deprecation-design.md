@@ -25,11 +25,17 @@ Field(o => o.NewPrice, deprecates: o => o.OldPrice);
 - An event has no `deprecates:`. Its replacement goes in the reason.
 - As with labels, `.Ignore()` wins: an ignored field isn't in the schema, so its deprecation isn't either.
 
-**Invalid replacements.** `Build` throws an `InvalidOperationException` naming both fields when the replacement:
+**Invalid replacements.** `Build` throws an `InvalidOperationException` when the replacement:
 
-- isn't serialized, is ignored, or has no place in the schema (the existing checks for configured fields cover the first and last);
+- isn't serialized, is inside an ignored field, or has no place in the schema. The existing checks for configured fields
+  cover these, and their messages don't name the deprecated field. The messages for the cases below name both fields;
+- is ignored itself;
+- has a JSON name in its path that no rule path can contain (with `.`, `[` or `]`, as in #199);
 - is the deprecated field itself, or is inside it, since it goes away with it;
 - leads back to the deprecated field through other replacements (`A` → `B` → `A`). Chains that end (`A` → `B` → `C`) are fine.
+
+A deprecated field that is ignored isn't in the schema, so its replacement isn't checked: a retired chain can ignore both
+`A` and `B`. Configuring a field inside an ignored one still throws, as in 0.9, and that includes deprecating it.
 
 Naming a second replacement for a field throws at once, like naming the event twice. Otherwise the result would depend on
 the order of the calls.
@@ -75,11 +81,14 @@ A rule that uses something deprecated stays valid and gets a warning at the plac
 |---|---|---|
 | Event | `$.eventType` | `Event 'orders/OrderPlaced' is deprecated. Use OrderConfirmed` |
 | Field | the path | `Field 'oldPrice' of OrderPlaced is deprecated; use 'newPrice' instead. Excludes tax` |
-| Context field | the path | `Field 'tier' of '@customer' is deprecated.` |
+| Context field | the path | `Field 'tier' of '@customer' is deprecated; use '@customer.level' instead.` |
 | Action parameter | the parameter | `'to' is deprecated. Use recipients` |
 
 - Every path the validator resolves is covered: conditions, action conditions, `$path` parameters and schedule reference
   paths, in the current and the previous state.
+- The replacement is named as the rule would write it, with the root of the path it replaces: `$previous.oldPrice` becomes
+  `$previous.newPrice`, and `@customer.tier` becomes `@customer.level`. Without the root, following the advice would read
+  the event's current state. A context's replacement can only come from a hand-written schema.
 - **One warning per path.** The path `customer.tier` uses `customer` too. If both are deprecated, the warning is about the
   innermost one, which has the most specific advice. A path below an untyped or repeated type still gets the warning of a
   deprecated field above it.
@@ -99,9 +108,10 @@ is recorded. Deprecating a field isn't an incompatible change itself. The catalo
   retyped first and deprecated afterwards gets its replacement when that is published.
 - A retyped field that had a replacement names it too.
 - If the replacement is itself removed later, the old entry still names it, and its own entry names the next one.
-- #199 lists a removed object as one change, because it explains the fields inside it. It doesn't explain where a field with
-  its own replacement went, so **those are listed as well**: if `customer.tier` was replaced by `customerTier` and `customer`
-  is removed, both `customer` and `customer.tier` are reported.
+- #199 lists a removed object as one change, because it explains the fields inside it. It doesn't explain a field whose
+  replacement is elsewhere, so **those are listed as well**: if `customer.tier` was replaced by `customerTier` and `customer`
+  is removed, both `customer` and `customer.tier` are reported. If the replacement was `customer.level`, it's gone too, so
+  only `customer` is reported.
 - The reason isn't recorded, only the replacement.
 
 ## Compatibility

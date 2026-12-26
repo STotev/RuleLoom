@@ -328,6 +328,63 @@ public class IncompatibleChangesTests
         Assert.Empty(Current(Publish(customer, "", customer)));
     }
 
+    [Theory]
+    [InlineData("customer.level", "")]
+    [InlineData("Customer.Level", "")]   // paths ignore case
+    [InlineData("customer", "")]
+    [InlineData("customer.level", """ "customer": { "type": "string" } """)]
+    public void ApplyTo_ReplacementGoneWithTheSameObject_ListsOnlyTheObject(string replacement, string after)
+    {
+        Assert.Equal([("customer", null)], Replacements(Publish(Customer(replacement), after)));
+        Assert.Equal(["customer"], Publish(Customer(replacement), after).IncompatibleChanges.Select(c => c.Path));
+    }
+
+    [Fact]
+    public void ApplyTo_RemovedObjectWithItsOwnReplacement_ListsOnlyFieldsReplacedElsewhere()
+    {
+        const string objectReplaced = """ "deprecated": true, "x-ruleloom-replaced-by": "buyer", """;
+
+        Assert.Equal([("customer", "buyer")], Replacements(Publish(Customer("customer.level", objectReplaced), "")));
+        Assert.Equal([("customer", "buyer"), ("customer.tier", "buyer.level")], Replacements(Publish(Customer("buyer.level", objectReplaced), "")));
+    }
+
+    [Fact]
+    public void ApplyTo_RemovedObjects_AtSeveralLevels_ListAFieldWhenItsReplacementIsOutsideThem()
+    {
+        string Order(string replacement) => $$""" "order": { "type": "object", "properties": { "level": { "type": "string" }, {{Customer(replacement)}} } } """;
+        const string withoutCustomer = """ "order": { "type": "object", "properties": { "level": { "type": "string" } } } """;
+
+        Assert.Equal([("order.customer", null), ("order.customer.tier", "order.level")], Replacements(Publish(Order("order.level"), withoutCustomer)));
+        Assert.Equal([("order", null)], Replacements(Publish(Order("order.level"), "")));
+        Assert.Equal([("order", null)], Replacements(Publish(Order("order.level"), withoutCustomer, "")));
+        Assert.Equal([("order", null), ("order.customer.tier", "orderLevel")], Replacements(Publish(Order("orderLevel"), "")));   // not inside "order"
+    }
+
+    [Fact]
+    public void ApplyTo_RemovedList_ListsAnItemFieldOnlyWhenItsReplacementIsOutside()
+    {
+        string Lines(string replacement) => $$""" "lines": { "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string", "deprecated": true, "x-ruleloom-replaced-by": "{{replacement}}" } } } } """;
+
+        Assert.Equal([("lines", null)], Replacements(Publish(Lines("lines[].code"), "")));
+        Assert.Equal([("lines", null), ("lines[].sku", "skus")], Replacements(Publish(Lines("skus"), "")));
+    }
+
+    [Fact]
+    public async Task Transfers_KeepTheReplacement()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.ReplaceScopeAsync(Snapshot(1, Event(Deprecated)), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot(2, Event(GrossTotal)), cancellationToken: ct);
+
+        var reassigned = await store.ReassignScopeAsync("orders", "sales-service", ct);
+        var published = await store.ReplaceScopeAsync(new CatalogScopeSnapshot("orders", "billing-service", Day(4),
+            [Event($"{GrossTotal}, {Field(FieldType.String)}")]), reassignOwner: true, ct);
+
+        Assert.Equal([("total", "grossTotal")], Replacements(reassigned));
+        Assert.Equal([("total", "grossTotal")], Replacements(published));
+    }
+
     [Fact]
     public async Task Transfers_KeepTheChangeAndWhoMadeIt()
     {
@@ -435,6 +492,12 @@ public class IncompatibleChangesTests
     private const string TextTotal = """ "total": { "type": "string" }, "grossTotal": { "type": "number" } """;
     private const string GrossTotal = """ "grossTotal": { "type": "number" } """;
     private const string Deprecated = """ "total": { "type": "number", "deprecated": true, "x-ruleloom-replaced-by": "grossTotal" }, "grossTotal": { "type": "number" } """;
+
+    // A customer whose tier is replaced by another field.
+    private static string Customer(string replacement, string keywords = "") => $$"""
+        "customer": { "type": "object", {{keywords}} "properties": {
+          "level": { "type": "string" }, "tier": { "type": "string", "deprecated": true, "x-ruleloom-replaced-by": "{{replacement}}" } } }
+        """;
 
     private static IEnumerable<(string Path, string? ReplacedBy)> Replacements(ScopeReplacement replacement) => Replacements(replacement.Events[0].IncompatibleChanges);
 

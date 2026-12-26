@@ -57,6 +57,29 @@ public class DeprecationTests
     }
 
     [Fact]
+    public void Build_RetiredChain_CanIgnoreEveryReplacedField()
+    {
+        var schema = Schema(s =>
+        {
+            s.Replace(p => p.OldPrice, p => p.Note);
+            s.Replace(p => p.NewPrice, p => p.OldPrice);
+            s.Set(p => p.Note).Ignore();
+            s.Set(p => p.OldPrice).Ignore();
+        });
+
+        Assert.DoesNotContain(schema.Fields, f => f.Name is "note" or "oldPrice" || f.IsDeprecated);
+    }
+
+    // Configuring a field inside an ignored one was always rejected; deprecating it is no different.
+    [Fact]
+    public void Build_DeprecatedFieldInsideAnIgnoredOne_Throws()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Schema(s => { s.Replace(p => p.Note, p => p.Payer.Mail); s.Set(p => p.Payer).Ignore(); }));
+
+        Assert.Equal("Field 'Payer.Mail' of Payment is inside ignored field 'Payer'.", error.Message);
+    }
+
+    [Fact]
     public void ContentHash_ChangesOnlyWithDeprecation()
     {
         var plain = Schema(_ => { });
@@ -158,6 +181,15 @@ public class DeprecationTests
     }
 
     [Fact]
+    public void Build_ReplacementNoRulePathCanName_Throws()
+    {
+        Assert.Equal("Field 'Price' of Dotted can't replace 'Old': no rule path can contain its JSON name 'net.price'.",
+            Assert.Throws<InvalidOperationException>(() => new DottedSchema().Build()).Message);
+        Assert.Equal("Field 'Payer.Mail' of Bracketed can't replace 'Old': no rule path can contain its JSON name 'payers[]'.",
+            Assert.Throws<InvalidOperationException>(() => new BracketedSchema().Build()).Message);
+    }
+
+    [Fact]
     public void Build_ChainOfReplacements_IsAllowed()
     {
         var schema = Schema(s => { s.Set(p => p.Note); s.Replace(p => p.OldPrice, p => p.Note); s.Replace(p => p.NewPrice, p => p.OldPrice); });
@@ -216,6 +248,28 @@ public class DeprecationTests
             Field(p => p.NewPrice, deprecates: p => p.OldPrice);
             Field(p => p.Payer.Contact.EmailAddress, deprecates: p => p.Payer.Mail);
             Field(p => p.Payer.Fax).Deprecated();
+        }
+    }
+
+    private sealed record Dotted(decimal Old, [property: JsonPropertyName("net.price")] decimal Price);
+
+    private sealed class DottedSchema : EventSchema<Dotted>
+    {
+        public DottedSchema()
+        {
+            Event("Dotted");
+            Field(d => d.Price, deprecates: d => d.Old);
+        }
+    }
+
+    private sealed record Bracketed(string Old, [property: JsonPropertyName("payers[]")] Payer Payer);
+
+    private sealed class BracketedSchema : EventSchema<Bracketed>
+    {
+        public BracketedSchema()
+        {
+            Event("Bracketed");
+            Field(b => b.Payer.Mail, deprecates: b => b.Old);
         }
     }
 

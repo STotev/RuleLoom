@@ -80,8 +80,8 @@ warning where it's used:
 
 - Both the reason and the replacement are optional, and can be given in any order. Fields can be nested
   (`o => o.Customer.Tier`).
-- `Build` fails when the replacement isn't serialized, is ignored, is the deprecated field itself or inside it, or is in turn
-  replaced by it.
+- `Build` fails when rules couldn't use the replacement (it isn't serialized, it's ignored, or its JSON name contains `.`,
+  `[` or `]`), and when it's the deprecated field itself, is inside it, or is in turn replaced by it.
 - Fields of a `ContextSchema<T>` and action parameters can be `.Deprecated(...)` too. Only event schemas have `deprecates:`.
 - In the schema's JSON it's the standard `deprecated` keyword, with `x-ruleloom-deprecation-reason` and
   `x-ruleloom-replaced-by`. Authoring UIs can read `IsDeprecated`, `DeprecationReason` and `ReplacedBy` on the field.
@@ -89,9 +89,9 @@ warning where it's used:
 ## Change a type or unit
 
 Never change a field's type in place. If amounts will be integer cents, add `grossTotalCents` alongside
-`grossTotal` and deprecate `grossTotal`. Define the rounding policy and repeat the rollout above. A threshold of 100 whole currency units
-becomes 10000 cents. Test 9999 and 10000 cents. A rule still comparing to 100 can validate while selecting
-the wrong orders. That's why changing a field from `Number` to `Integer` is reported as an
+`grossTotal` and deprecate `grossTotal`. Define the rounding policy and repeat the rollout above. A threshold
+of 100 whole currency units becomes 10000 cents. Test 9999 and 10000 cents. A rule still comparing to 100 can
+validate while selecting the wrong orders. That's why changing a field from `Number` to `Integer` is reported as an
 [incompatible change](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 ## Check the whole scope before replacing schemas

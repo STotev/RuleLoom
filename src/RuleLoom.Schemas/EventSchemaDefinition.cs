@@ -66,7 +66,7 @@ public sealed class EventSchemaDefinition : SchemaDefinition
     /// The fields that publishes removed or gave another type, in ways that existing rules may not work with, and that
     /// aren't back yet (<c>x-ruleloom-incompatible-changes</c>). <see cref="CatalogScopeSnapshot.ApplyTo"/> records them.
     /// While an object or list is gone or has another type, the fields that were inside it aren't listed separately, except
-    /// those with a replacement of their own.
+    /// those with a replacement outside it.
     /// </summary>
     public IReadOnlyList<IncompatibleChange> IncompatibleChanges { get; }
 
