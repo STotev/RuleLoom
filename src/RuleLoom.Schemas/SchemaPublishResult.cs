@@ -13,6 +13,7 @@ public sealed class SchemaPublishResult
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         RespectNullableAnnotations = true,
+        Encoder = SchemaJson.WriterOptions.Encoder,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase), new ReadableChangesConverter() }
     };
 

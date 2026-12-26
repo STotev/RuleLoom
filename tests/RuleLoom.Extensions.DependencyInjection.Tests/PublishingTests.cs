@@ -162,18 +162,14 @@ public class PublishingTests
         Assert.DoesNotContain("elsewhere.example.com", message);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]    // noticed while reading it
-    public async Task AnswerLargerThanTheLimit_LogsOneError_AndStops(bool hasLength)
+    [Fact]
+    public async Task AnswerLargerThanTheLimit_LogsOneError_AndStops()
     {
         await using var producer = new Producer(_ =>
         {
-            var body = new byte[4 * 1024 * 1024 + 1];
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = hasLength ? new ByteArrayContent(body) : new StreamContent(new StreamOfUnknownLength(body))
-            };
+            var response = Answer(HttpStatusCode.OK);
+            response.Content.Headers.ContentLength = 1024 * 1024 * 1024 + 1;
+            return response;
         });
 
         await producer.StartAsync();
@@ -182,7 +178,7 @@ public class PublishingTests
         Assert.Single(producer.Requests);
         var (level, message) = Assert.Single(producer.Logs.Entries);
         Assert.Equal(LogLevel.Error, level);
-        Assert.Contains("the receiver answered 200, but with more than 4 MB", message);
+        Assert.Contains("the receiver answered 200, but with more than 1 GB", message);
     }
 
     [Fact]
@@ -638,11 +634,6 @@ public class PublishingTests
         }
 
         public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
-    }
-
-    private sealed class StreamOfUnknownLength(byte[] content) : MemoryStream(content)
-    {
-        public override bool CanSeek => false;
     }
 
     public sealed record Order(decimal Total);

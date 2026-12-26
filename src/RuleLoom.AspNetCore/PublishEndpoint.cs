@@ -13,6 +13,11 @@ internal static partial class PublishEndpoint
 {
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
+    // Both are repeated for every field that a publish removes or retypes: in the store, the answer and the hosts' catalogs.
+    // Otherwise a small document could grow to gigabytes there. The EF Core store keeps names of the same length.
+    private const int MaxPathLength = 500;
+    private const int MaxNameLength = 256;
+
     private const int MaxReasonLength = 500;
     private const string TooLarge = "The document is too large.";
 
@@ -102,7 +107,7 @@ internal static partial class PublishEndpoint
     }
 
     // A message can quote a name as long as the document.
-    private static string Shorten(string reason) => reason.Length <= MaxReasonLength ? reason : $"{reason[..MaxReasonLength]}...";
+    private static string Shorten(string text, int length = MaxReasonLength) => text.Length <= length ? text : $"{text[..length]}...";
 
     private static DateTimeOffset Now(HttpContext http) =>
         (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
@@ -117,10 +122,27 @@ internal static partial class PublishEndpoint
             throw new JsonException("Only events can be published: the document's other sections must be empty.");
         }
 
-        return document.Events.Count > 0
-            ? document.Events
-            : throw new JsonException("The document has no events. A scope can't be emptied by publishing.");
+        if (document.Events.Count == 0)
+            throw new JsonException("The document has no events. A scope can't be emptied by publishing.");
+
+        foreach (var schema in document.Events)
+        {
+            if (schema.EventType.Length > MaxNameLength)
+                throw new JsonException($"The name of event '{Shorten(schema.EventType, 100)}' is longer than {MaxNameLength} characters.");
+
+            if (schema.Fields.Select(field => FindLongPath(field, field.Name)).FirstOrDefault(found => found is not null) is { } path)
+                throw new JsonException($"Event '{schema.EventType}' has a field path longer than {MaxPathLength} characters: '{Shorten(path, 100)}'.");
+        }
+
+        return document.Events;
     }
+
+    /// <summary>The first path that is longer than <see cref="MaxPathLength"/>, of the field at <paramref name="path"/> and
+    /// those in it. Paths are written as in rules.</summary>
+    private static string? FindLongPath(FieldDefinition field, string path) =>
+        path.Length > MaxPathLength ? path
+        : field.Items is { } items ? FindLongPath(items, $"{path}[]")
+        : field.Fields.Select(nested => FindLongPath(nested, $"{path}.{nested.Name}")).FirstOrDefault(found => found is not null);
 
     /// <summary>The body as text; <c>null</c> when it's larger than the endpoint's limit.</summary>
     private static async Task<string?> ReadBodyAsync(HttpContext http)
@@ -170,6 +192,6 @@ internal static partial class PublishEndpoint
     /// <summary>The endpoint's size limit unless the application sets another one.</summary>
     internal sealed class DefaultSizeLimit : IRequestSizeLimitMetadata
     {
-        public long? MaxRequestBodySize => 4 * 1024 * 1024;
+        public long? MaxRequestBodySize => 1024 * 1024;
     }
 }

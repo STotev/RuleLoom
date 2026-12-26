@@ -50,7 +50,7 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     /// <remarks>
     /// The first source that publishes a scope owns it. Others get a <c>409</c>, and so does everyone when a host's code
     /// defines events in the scope. Handing a scope over and removing all of its events are possible only in code. A document
-    /// can have up to 4 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
+    /// can have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
     /// </remarks>
     /// <param name="endpoints">The route builder, usually the application.</param>
     /// <param name="prefix">The path before <c>/scopes</c>. <see cref="MapRuleLoom"/> can use the same one.</param>

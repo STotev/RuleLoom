@@ -216,6 +216,27 @@ public class PublishingTests
         Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.StartsWith("'orders-service' couldn't publish scope 'orders'"));
     }
 
+    // 1 KB that would be 2^40 fields if references were expanded, at any step until a host uses it.
+    [Fact]
+    public async Task ReferencesInAChain_AreNotExpanded_InTheStoreOrAHost()
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store, services: s => s.AddRuleLoom(r => r.UseCatalogStore(store)), app: app => app.MapRuleLoom("/rules"));
+        string Chain(string field) => $$"""
+            { "events": [{ "x-ruleloom-event": "OrderPlaced", "properties": { "{{field}}": { "$ref": "#/$defs/d0" } }, "$defs": {
+              {{string.Join(",", Enumerable.Range(0, 40).Select(i => $$""" "d{{i}}": { "type": "object", "properties": { "a": { "$ref": "#/$defs/d{{i + 1}}" }, "b": { "$ref": "#/$defs/d{{i + 1}}" } } } """))}},
+              "d40": { "type": "string" } } }] }
+            """;
+
+        using var first = await receiver.PutAsync("orders", Chain("order"), "orders-service");
+        using var second = await receiver.PutAsync("orders", Chain("renamed"), "orders-service");
+        await receiver.Services.RefreshRuleLoomAsync(Ct);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (first.StatusCode, second.StatusCode));
+        Assert.Equal("order", Assert.Single(SchemaPublishResult.Parse(await second.Content.ReadAsStringAsync(Ct)).IncompatibleChanges).Path);
+        Assert.InRange((await receiver.Client.GetStringAsync("/rules/catalog?scope=orders", Ct)).Length, 1000, 50_000);
+    }
+
     [Fact]
     public async Task InvalidUtf8_IsABadRequest()
     {
@@ -254,12 +275,12 @@ public class PublishingTests
     }
 
     [Fact]
-    public async Task DefaultLimit_IsFourMegabytes()
+    public async Task DefaultLimit_IsOneMegabyte()
     {
         await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore());
 
-        using var largest = await receiver.PutAsync("orders", Document("OrderPlaced").PadRight(4 * 1024 * 1024), "orders-service");
-        using var larger = await receiver.PutAsync("orders", Document("OrderPlaced").PadRight(4 * 1024 * 1024 + 1), "orders-service");
+        using var largest = await receiver.PutAsync("orders", Document("OrderPlaced").PadRight(1024 * 1024), "orders-service");
+        using var larger = await receiver.PutAsync("orders", Document("OrderPlaced").PadRight(1024 * 1024 + 1), "orders-service");
 
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.RequestEntityTooLarge), (largest.StatusCode, larger.StatusCode));
     }
@@ -304,7 +325,7 @@ public class PublishingTests
         await using var receiver = await Receiver.StartAsync(new FailingStore(new ArgumentException($"'{name}' is too long.")));
 
         using var twice = await receiver.PutAsync("orders", $$"""{ "events": [{ "x-ruleloom-event": "{{name}}" }, { "x-ruleloom-event": "{{name}}" }] }""", "orders-service");
-        using var refused = await receiver.PutAsync("orders", Document(name), "orders-service");
+        using var refused = await receiver.PutAsync("orders", Document("OrderPlaced"), "orders-service");
 
         var detail = (string?)(await JsonAsync(twice))["detail"];
         Assert.StartsWith("Event 'xxx", detail);
@@ -312,6 +333,43 @@ public class PublishingTests
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal(2, receiver.Logs.Entries.Count(e => e.Message.Contains("'xxx")));
         Assert.All(receiver.Logs.Entries, e => Assert.InRange(e.Message.Length, 1, 1000));
+    }
+
+    // They're repeated for every field that a later publish removes.
+    [Theory]
+    [InlineData(500, """{ "NAME": true }""")]
+    [InlineData(496, """{ "NAME": { "type": "object", "properties": { "abc": true } } }""")]
+    [InlineData(498, """{ "NAME": { "type": "array", "items": { "type": "string" } } }""")]
+    [InlineData(492, """{ "NAME": { "type": "array", "items": { "type": "array", "items": { "type": "object", "properties": { "abc": true } } } } }""")]
+    [InlineData(491, """{ "ab": { "type": "object", "properties": { "short": true, "NAME": { "type": "array", "items": { "type": "object", "properties": { "abc": true } } } } } }""")]
+    public async Task FieldPath_LongerThan500Characters_IsABadRequest_AndNothingIsStored(int longest, string properties)
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+        string Body(int length) => $$"""{ "events": [{ "x-ruleloom-event": "OrderPlaced" }, { "x-ruleloom-event": "OrderPaid", "properties": {{properties.Replace("NAME", new string('x', length))}} }] }""";
+
+        using var refused = await receiver.PutAsync("orders", Body(longest + 1), "orders-service");
+        var version = await store.GetVersionAsync(Ct);
+        using var accepted = await receiver.PutAsync("orders", Body(longest), "orders-service");
+
+        Assert.Equal((HttpStatusCode.BadRequest, "0", HttpStatusCode.OK), (refused.StatusCode, version, accepted.StatusCode));
+        var detail = (string?)(await JsonAsync(refused))["detail"];
+        Assert.StartsWith("Event 'OrderPaid' has a field path longer than 500 characters: '", detail);
+        Assert.InRange(detail!.Length, 150, 200);
+    }
+
+    [Fact]
+    public async Task EventName_LongerThan256Characters_IsABadRequest_AndNothingIsStored()
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+
+        using var refused = await receiver.PutAsync("orders", Document(new string('x', 257)), "orders-service");
+        var version = await store.GetVersionAsync(Ct);
+        using var accepted = await receiver.PutAsync("orders", Document(new string('x', 256)), "orders-service");
+
+        Assert.Equal((HttpStatusCode.BadRequest, "0", HttpStatusCode.OK), (refused.StatusCode, version, accepted.StatusCode));
+        Assert.Contains("is longer than 256 characters", (string?)(await JsonAsync(refused))["detail"]);
     }
 
     // The answer with them can be lost, and the retry changes nothing.

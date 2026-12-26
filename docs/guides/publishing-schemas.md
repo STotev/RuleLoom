@@ -30,11 +30,16 @@ The endpoint only needs a catalog store, which it gets from the request's DI sco
 register one without `AddRuleLoom`: `services.AddScoped<ICatalogStore, MyStore>()`. The
 [EF Core store](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core) needs `AddRuleLoom`.
 
-Documents can have up to 4 MB. To change that:
+Documents can have up to 1 MB, event names up to 256 characters, and field paths as rules write them (`customer.address.city`,
+`lines[].sku`) up to 500. Only the document's size can be changed:
 
 ```csharp
-app.MapRuleLoomPublishing("/rules", GetSource).WithMetadata(new RequestSizeLimitAttribute(20_000_000));
+app.MapRuleLoomPublishing("/rules", GetSource).WithMetadata(new RequestSizeLimitAttribute(5_000_000));
 ```
+
+A higher limit also raises the memory that a publish can need, on the receiver and on every host that loads the catalog. The
+path of every removed or retyped field is stored, so a large document that renames all of its fields needs many times its own
+size.
 
 ## 2. Publish schemas
 
@@ -71,7 +76,7 @@ publishing affects it.
 | Failure | What happens |
 |---|---|
 | No connection, no answer within 30 seconds, `408`, `429`, `5xx`, an exception from your own handler | A warning, and another attempt after 2, 4, 8 seconds and so on, up to every 5 minutes. A longer `Retry-After` is respected, up to an hour |
-| `400`, `401`, `403`, `409` or another `4xx`, a redirect, a `200` that doesn't come from the endpoint or has more than 4 MB | One error. There's no other attempt until the application starts again |
+| `400`, `401`, `403`, `409` or another `4xx`, a redirect, a `200` that doesn't come from the endpoint or has more than 1 GB | One error. There's no other attempt until the application starts again |
 
 Logs are in the category `RuleLoom.Publishing`. They name the status but not the reason in the answer; the receiver's log has it.
 They never contain headers, tokens or bodies.
@@ -163,7 +168,7 @@ publish time or removal in the body is ignored.
 | Status | Meaning |
 |---|---|
 | `200` | Stored. The answer lists what changed; every list is empty when nothing did |
-| `400` | Not a catalog document, no events, an event of another scope, other sections with content, or a name the store can't keep |
+| `400` | Not a catalog document, no events, an event of another scope, other sections with content, a name or field path that is too long, or a name the store can't keep |
 | `401`, `403` | Not authenticated; refused by your function |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
 | `413` | The document is too large |

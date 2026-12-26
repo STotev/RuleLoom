@@ -43,7 +43,7 @@ The scope is stored as the URL spells it. That's the spelling the function has a
 | Status | When |
 |---|---|
 | `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
-| `400` | Not a catalog document, no events, an event of another scope, other sections, or refused by the store (a name that is too long or contains a NUL character) |
+| `400` | Not a catalog document, no events, an event of another scope, other sections, an event name over 256 or a field path over 500 characters, or refused by the store (a name that is too long or contains a NUL character) |
 | `401` | From the app's authentication. Also when the function refuses a caller that isn't authenticated |
 | `403` | The function refuses an authenticated caller |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
@@ -74,15 +74,25 @@ An `ArgumentException` from the store is a `400`, because that's how the EF Core
 names with a NUL character, which PostgreSQL can't store. A `500` would make producers retry forever. The answer doesn't
 include its message; the receiver's log does.
 
-**Size limit.** 4 MB, hundreds of large events. The endpoint counts the bytes itself, so it also holds for requests without a
+**Size limit.** 1 MB, hundreds of events. The endpoint counts the bytes itself, so it also holds for requests without a
 `Content-Length` and on every server. A `413` that the server itself raises gets the same answer and log entry. An app
-changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(20_000_000))` on the
+changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(5_000_000))` on the
 returned group. No RuleLoom option.
 
-**Large scopes.** 4 MB can hold 140,000 minimal events, or one event with 300,000 fields. Comparing every pair would hold the
-store's lock for minutes and slow down every host that loads the result. So the snapshot, its comparison with the stored events
-and the answer look events up by `EventKey`, and `SchemaChanges` looks up fields by name and recorded changes by the paths above
-them. The results are the same.
+**Name limits.** An event name can have up to 256 characters, as in the EF Core store, and a field path up to 500, written as
+rules write it, with nested names and `[]`. Both are repeated for every field that a publish removes or retypes: in the
+store, the answer and the catalog of every host. Without a limit, 64 KB with one long name became 86 MB in the store. With
+them, 1 MB that renames 88,000 fields with the longest paths took 55 MB there and 1 GB of memory. They aren't options, and
+they apply only to this endpoint: schemas from a host's own code are trusted.
+
+**References.** Fields that have a `$ref` to the same target share what was read from it, such as a long list of enum values. A
+reference isn't expanded: the field gets its target's type but not its fields. So definitions that refer to each other can't
+grow, and the number of fields needs no limit of its own.
+
+**Large scopes.** 1 MB can hold 35,000 minimal events, or one event with 90,000 fields. Comparing every pair would hold the
+store's lock for a long time and slow down every host that loads the result. So the snapshot, its comparison with the stored
+events and the answer look events up by `EventKey`, and `SchemaChanges` looks up fields by name and recorded changes by the
+paths above them. The results are the same.
 
 **Two callers at once.** The store applies one after the other. Two sources that claim the same new scope: the first one
 owns it and the other gets `409`.
@@ -130,8 +140,8 @@ pipelines print unhandled exceptions.
   applies too.
 - **Redirects aren't followed.** `HttpClient` would send custom headers, such as an API key, to the new address and turn some
   `PUT`s into `GET`s. Cookies aren't kept either.
-- At most 4 MB of an answer is read, and only of a `200`. A larger one is a permanent failure: it would be as large the next
-  time.
+- At most 1 GB of an answer is read, and only of a `200` (see [the answer's size](#the-answers-size)). A larger one is a
+  permanent failure: it would be as large the next time.
 - **Incompatible changes that can't be read are skipped**, so an older producer accepts the answer of a newer receiver that knows
   more field types. They're informational, and `SchemaChanges` treats stored ones the same way. The five lists are required.
 
@@ -144,6 +154,20 @@ pipelines print unhandled exceptions.
 | Another `2xx`, or a `200` with anything else in it | Permanent: a proxy or another application answered, so nothing proves that the schemas were stored |
 
 A permanent failure logs one error and stops until the next start.
+
+### The answer's size
+
+The producer's limit must not turn a stored publish into a failure, so it's above the largest answer that a document of the
+default size can cause:
+
+- Names must differ, so a field takes about 11 bytes in the document (`"abc":true,`), and 1 MB holds at most 95,000.
+- A publish can change the fields of two versions at once: those that it removes, and those that it brings back with another
+  type. That's 190,000 entries.
+- An entry has a path (500 characters), an event name (256) and about 200 bytes of other text. JSON needs at most 6 bytes for a
+  character, for example for a control character. That's 4.7 KB, and 0.9 GB for all of them.
+
+Letters of any alphabet aren't escaped, so real names stay far below that. The limit is only there to stop an answer that never
+ends.
 
 ### Delays
 

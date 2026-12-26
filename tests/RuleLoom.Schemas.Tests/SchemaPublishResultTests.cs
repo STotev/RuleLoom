@@ -38,6 +38,14 @@ public class SchemaPublishResultTests
         Assert.Equal("dueOn", Assert.Single(result.IncompatibleChanges).Path);
     }
 
+    // Escaped, every letter would take six bytes, and the names are repeated for every changed field.
+    [Fact]
+    public void ToJson_WritesOtherAlphabetsAsTheyAre() =>
+        Assert.Contains("\"added\":[\"ПоръчкаПлатена\"]", new SchemaPublishResult
+        {
+            Added = ["ПоръчкаПлатена"], Changed = [], Removed = [], RemovedWithoutDeprecation = [], IncompatibleChanges = []
+        }.ToJson());
+
     [Theory]
     [InlineData("")]
     [InlineData("null")]

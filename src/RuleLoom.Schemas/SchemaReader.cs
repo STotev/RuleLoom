@@ -82,7 +82,9 @@ internal static class SchemaReader
         return new ContextDefinition(name, String(node, "title"), String(node, "description"), reference, provider);
     }
 
-    public static List<FieldDefinition> ReadFields(JsonObject schema, JsonObject root)
+    public static List<FieldDefinition> ReadFields(JsonObject schema, JsonObject root) => ReadFields(schema, new References(root));
+
+    private static List<FieldDefinition> ReadFields(JsonObject schema, References references)
     {
         var required = schema["required"] switch
         {
@@ -96,12 +98,12 @@ internal static class SchemaReader
         return schema["properties"] switch
         {
             null => [],
-            JsonObject properties => properties.Select(pair => ReadField(pair.Key, pair.Value, required.Contains(pair.Key), root)).ToList(),
+            JsonObject properties => properties.Select(pair => ReadField(pair.Key, pair.Value, required.Contains(pair.Key), references)).ToList(),
             _ => throw new JsonException("'properties' must be an object.")
         };
     }
 
-    private static FieldDefinition ReadField(string name, JsonNode? node, bool isRequired, JsonObject root)
+    private static FieldDefinition ReadField(string name, JsonNode? node, bool isRequired, References references)
     {
         // The schema `true` (any value): what the exporter writes for object, JsonElement and JsonNode.
         if (node is JsonValue any && any.TryGetValue<bool>(out var accepted) && accepted)
@@ -112,12 +114,7 @@ internal static class SchemaReader
 
         // A remaining $ref points at an ancestor (a repeated type): describe it by its target, without its fields.
         var isCycle = field["$ref"] is not null;
-        var described = isCycle ? Target(field, root, name) : field;
-
-        var types = Types(described);
-        var enumValues = described["enum"] is JsonArray values ? values.Where(v => v is not null).Select(v => v!.ToString()).ToList() : [];
-        var type = enumValues.Count > 0 ? FieldType.Enum : ReadType(types, String(described, "format"), name);
-        var isNullable = type == FieldType.Any || types.Contains("null") || described["enum"] is JsonArray all && all.Any(v => v is null);
+        var (type, isNullable, enumValues) = isCycle ? references.Read(field, name) : ReadValue(field, name);
         var isDeprecated = IsDeprecated(field);   // not the target's, which may be the whole event
 
         return new FieldDefinition
@@ -132,16 +129,45 @@ internal static class SchemaReader
             DeprecationReason = isDeprecated ? Text(field, SchemaGenerator.DeprecationReasonKeyword) : null,
             ReplacedBy = isDeprecated ? Text(field, SchemaGenerator.ReplacedByKeyword) : null,
             EnumValues = enumValues,
-            Fields = type == FieldType.Object && !isCycle ? ReadFields(described, root) : [],
-            Items = type == FieldType.Array && !isCycle ? ReadField(string.Empty, described["items"] ?? JsonValue.Create(true), false, root) : null
+            Fields = type == FieldType.Object && !isCycle ? ReadFields(field, references) : [],
+            Items = type == FieldType.Array && !isCycle ? ReadField(string.Empty, field["items"] ?? JsonValue.Create(true), false, references) : null
         };
     }
 
-    private static JsonObject Target(JsonObject field, JsonObject root, string name) =>
-        field["$ref"] is JsonValue reference && reference.TryGetValue<string>(out var pointer) &&
-        SchemaGenerator.Resolve(root, pointer) is JsonObject target
-            ? target
-            : throw new JsonException($"Field '{name}' has a '$ref' that doesn't point inside the document.");
+    private static FieldValue ReadValue(JsonObject described, string name)
+    {
+        var types = Types(described);
+        var enumValues = described["enum"] is JsonArray values ? values.Where(v => v is not null).Select(v => v!.ToString()).ToList() : [];
+        var type = enumValues.Count > 0 ? FieldType.Enum : ReadType(types, String(described, "format"), name);
+        var isNullable = type == FieldType.Any || types.Contains("null") || described["enum"] is JsonArray all && all.Any(v => v is null);
+
+        return new FieldValue(type, isNullable, enumValues);
+    }
+
+    /// <summary>What a field can hold, apart from nested fields and items.</summary>
+    private sealed record FieldValue(FieldType Type, bool IsNullable, IReadOnlyList<string> EnumValues);
+
+    /// <summary>
+    /// The targets of a document's <c>$ref</c>s, each read once: many fields can refer to the same long list of enum values.
+    /// </summary>
+    private sealed class References(JsonObject root)
+    {
+        private readonly Dictionary<JsonObject, FieldValue> _values = new(ReferenceEqualityComparer.Instance);
+
+        public FieldValue Read(JsonObject field, string name)
+        {
+            if (field["$ref"] is not JsonValue reference || !reference.TryGetValue<string>(out var pointer) ||
+                SchemaGenerator.Resolve(root, pointer) is not JsonObject target)
+            {
+                throw new JsonException($"Field '{name}' has a '$ref' that doesn't point inside the document.");
+            }
+
+            if (!_values.TryGetValue(target, out var value))
+                _values.Add(target, value = ReadValue(target, name));
+
+            return value;
+        }
+    }
 
     /// <summary>
     /// The first non-null type wins. A number that may also be a string is sent as a string (WriteAsString); numbers
