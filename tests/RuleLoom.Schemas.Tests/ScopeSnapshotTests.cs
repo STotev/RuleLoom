@@ -358,6 +358,32 @@ public class ScopeSnapshotTests
     }
 
     [Fact]
+    public async Task InMemoryStore_Version_ChangesOnlyWhenAReplacementChangesWhatIsStored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        async Task<bool> ChangesAsync(Func<Task> write)
+        {
+            var before = await store.GetVersionAsync(ct);
+            await write();
+            return before != await store.GetVersionAsync(ct);
+        }
+        Task Publish(DateTimeOffset at, params EventSchemaDefinition[] events) =>
+            store.ReplaceScopeAsync(Snapshot("orders-service", at, events), cancellationToken: ct).AsTask();
+
+        Assert.True(await ChangesAsync(() => Publish(Monday, Event("OrderPlaced"), Event("OrderDraftSaved"))));
+        Assert.False(await ChangesAsync(() => Publish(Tuesday, Event("OrderPlaced"), Event("OrderDraftSaved"))));   // a retry
+        Assert.True(await ChangesAsync(() => Publish(Tuesday, Event("OrderPlaced"))));                              // a removal
+        Assert.False(await ChangesAsync(() => Publish(Wednesday, Event("OrderPlaced"))));                           // still removed
+        Assert.True(await ChangesAsync(() => Publish(Wednesday, Event("OrderPlaced", "GrandTotal"))));
+        Assert.False(await ChangesAsync(() => Assert.ThrowsAsync<ScopeOwnershipException>(() =>
+            store.ReplaceScopeAsync(Snapshot("billing-service", Wednesday), cancellationToken: ct).AsTask())));
+        // A transfer lists nothing as added, changed or removed, but the stored sources change.
+        Assert.True(await ChangesAsync(() => store.ReassignScopeAsync("orders", "sales-service", ct).AsTask()));
+        Assert.False(await ChangesAsync(() => store.ReassignScopeAsync("orders", "sales-service", ct).AsTask()));
+    }
+
+    [Fact]
     public void Document_WritesItsFormatVersion_AndRejectsNewerOnes()
     {
         Assert.Equal(CatalogDocument.FormatVersion, (int?)JsonNode.Parse(new CatalogDocument().ToJson())!["formatVersion"]);

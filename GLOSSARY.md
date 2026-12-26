@@ -8,12 +8,20 @@ RuleLoom runs business rules, authored as JSON, against events that an applicati
 A named condition on one event type, with the actions to take when the condition holds.
 
 **Catalog**:
-The fixed vocabulary that one application's rules are written in: its event types (with the contexts they declare), context providers, operators and actions. Rules are written against a catalog, but they aren't part of it.
+The fixed vocabulary that one application's rules are written in: its event types (with the contexts they declare), context providers, operators and actions. Rules are written against a catalog, but they aren't part of it. A catalog never changes; a refresh replaces it.
 _Avoid_: Loom, registry, catalogue
 
 **Catalog store**:
 Where a catalog is kept between runs. It can also add event and context schemas that no code defines, but it can never redefine what the code defines.
 _Avoid_: Schema store
+
+**Refresh**:
+Replacing a running application's catalog with one built from its code and what the catalog store holds now. Work in progress keeps the catalog it started with.
+_Avoid_: Reload (only the read from the store), sync
+
+**Store version**:
+An opaque value that a catalog store changes whenever what it holds changes, so that running applications know when to refresh.
+_Avoid_: Format version (of the catalog document), revision
 
 **Catalog problem**:
 Something wrong with a store-contributed entry of a catalog, such as a context with no provider, a removed event or an incompatible change. It affects at most the rules that use that entry.

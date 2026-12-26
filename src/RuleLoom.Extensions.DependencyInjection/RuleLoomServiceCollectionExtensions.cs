@@ -19,13 +19,14 @@ public static class RuleLoomServiceCollectionExtensions
     /// Registers the rule engine, the rule validator and the factories they create actions and context providers with,
     /// and applies <paramref name="configure"/>. Safe to call more than once: every call configures the same catalog.
     /// The catalog is built when the host starts (or by <c>StartRuleLoomAsync()</c> in apps without a host); a broken
-    /// catalog stops the app from starting.
+    /// catalog stops the app from starting. While the host runs, changes in the catalog store are picked up
+    /// (<see cref="RuleLoomBuilder.UseCatalogRefresh"/>).
     /// </summary>
     /// <remarks>
     /// Lifetimes: <see cref="Catalog"/>, <see cref="IActionFactory"/>, <see cref="IContextProviderFactory"/>,
     /// <see cref="RuleEngine"/> and <see cref="RuleValidator"/> are Scoped. Actions and context providers are created in
     /// the scope: as registered when their type is registered, otherwise with their dependencies from the scope.
-    /// <see cref="TimeProvider.System"/> is registered if no <see cref="TimeProvider"/> is.
+    /// <see cref="CatalogStatus"/> is a singleton. <see cref="TimeProvider.System"/> is registered if no <see cref="TimeProvider"/> is.
     /// </remarks>
     public static IServiceCollection AddRuleLoom(this IServiceCollection services, Action<RuleLoomBuilder>? configure = null)
     {
@@ -34,7 +35,8 @@ public static class RuleLoomServiceCollectionExtensions
         var holder = GetOrAddHolder(services);
 
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CatalogStartup>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CatalogHostedService>());
+        services.TryAddSingleton(sp => new CatalogStatus(sp.GetRequiredService<CatalogHolder>()));
         services.TryAddScoped(sp => sp.GetRequiredService<CatalogHolder>().Current ?? throw new InvalidOperationException(
             "RuleLoom hasn't started: the catalog is built when the host starts, or by StartRuleLoomAsync() in apps without a host."));
         services.TryAddScoped<IActionFactory>(sp => new ServiceProviderActionFactory(sp));
@@ -48,7 +50,7 @@ public static class RuleLoomServiceCollectionExtensions
             sp.GetService<ILoggerFactory>()));
         services.TryAddScoped(sp => new RuleValidator(sp.GetRequiredService<Catalog>()));
 
-        configure?.Invoke(new RuleLoomBuilder(services, holder.Builder, holder.EngineOptions));
+        configure?.Invoke(new RuleLoomBuilder(services, holder));
 
         return services;
     }

@@ -1,6 +1,8 @@
 #nullable enable
 RuleLoom.Schemas.CatalogStoreExtensions
 RuleLoom.Schemas.EventSchemaDefinition.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.ICatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+RuleLoom.Schemas.InMemoryCatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.IncompatibleChange
 RuleLoom.Schemas.IncompatibleChange.<Clone>$() -> RuleLoom.Schemas.IncompatibleChange!
 RuleLoom.Schemas.IncompatibleChange.ChangedAt.get -> System.DateTimeOffset
