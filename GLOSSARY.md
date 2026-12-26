@@ -28,8 +28,12 @@ The record of one change to a stored catalog: what was added, changed and remove
 _Avoid_: Store version (the value a revision led to), history
 
 **Catalog problem**:
-A broken link in a store-contributed entry of a catalog, such as a context with no provider. It affects only the rules that use that entry.
+Something wrong with a store-contributed entry of a catalog, such as a context with no provider, a removed event or an incompatible change. It affects at most the rules that use that entry.
 _Avoid_: Catalog error, warning
+
+**Incompatible change**:
+A field that a producer removed or gave a type with which existing rules may stop working or change meaning. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.
+_Avoid_: Breaking change (that's about RuleLoom's own API)
 
 **Event type**:
 The name of something that happened in the application (`order-placed`), which a rule reacts to. Within a scope, event types are unique.

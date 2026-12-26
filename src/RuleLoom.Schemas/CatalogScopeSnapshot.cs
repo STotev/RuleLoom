@@ -62,9 +62,11 @@ public sealed class CatalogScopeSnapshot
     /// Works out the scope's events after this snapshot, given those stored for it now: a store applies the result
     /// atomically. An unchanged event (same <see cref="EventSchemaDefinition.ContentHash"/>) keeps its stored version and
     /// publish time; a new, changed or previously removed one is the snapshot's; a stored event missing from the snapshot
-    /// is marked removed (once). When the scope is taken over, all of its events get this snapshot's source, including
-    /// removed ones. The snapshot of <see cref="CatalogStoreExtensions.ReassignScopeAsync"/> changes only that source:
-    /// every stored event is returned with it, and none is added, changed or removed.
+    /// is marked removed (once). Fields that a new version removes or retypes incompatibly are recorded on it
+    /// (<see cref="EventSchemaDefinition.IncompatibleChanges"/>) and stay there until they're back. When the
+    /// scope is taken over, all of its events get this snapshot's source, including removed ones. The snapshot of
+    /// <see cref="CatalogStoreExtensions.ReassignScopeAsync"/> changes only that source: every stored event is returned
+    /// with it, and none is added, changed or removed.
     /// </summary>
     /// <param name="stored">The events stored for <see cref="Scope"/> now, including removed ones.</param>
     /// <param name="reassignOwner">Whether this snapshot may take the scope over from another source.</param>
@@ -84,6 +86,7 @@ public sealed class CatalogScopeSnapshot
 
         var events = new List<EventSchemaDefinition>();
         List<string> added = [], changed = [], removed = [];
+        var incompatible = new List<IncompatibleChange>();
 
         foreach (var schema in Events)
         {
@@ -95,9 +98,21 @@ public sealed class CatalogScopeSnapshot
                 changed.Add(schema.EventType);
 
             // An event taken over from code has no publish time to keep.
-            events.Add(before is { RemovedAt: null, PublishedAt: not null } && before.ContentHash == schema.ContentHash
-                ? before.OwnedBy(Source)
-                : schema);
+            if (before is { RemovedAt: null, PublishedAt: not null } && before.ContentHash == schema.ContentHash)
+            {
+                events.Add(before.OwnedBy(Source));
+            }
+            else if (before is null)
+            {
+                events.Add(schema);
+            }
+            else
+            {
+                var (changes, changedNow) = SchemaChanges.Compare(before, schema);
+                var after = schema.WithRecordedChanges(changes);
+                incompatible.AddRange(after.IncompatibleChanges.Where(change => changedNow.Contains(change.Path)));
+                events.Add(after);
+            }
         }
 
         foreach (var before in current.Where(e => !Events.Any(s => s.Key.Equals(e.Key))))
@@ -108,7 +123,7 @@ public sealed class CatalogScopeSnapshot
             events.Add((before.RemovedAt is null ? before.Removed(PublishedAt) : before).OwnedBy(Source));
         }
 
-        return new ScopeReplacement(events, added, changed, removed);
+        return new ScopeReplacement(events, added, changed, removed) { IncompatibleChanges = incompatible };
     }
 }
 
@@ -123,7 +138,14 @@ public sealed record ScopeReplacement(
     IReadOnlyList<EventSchemaDefinition> Events,
     IReadOnlyList<string> Added,
     IReadOnlyList<string> Changed,
-    IReadOnlyList<string> Removed);
+    IReadOnlyList<string> Removed)
+{
+    /// <summary>
+    /// The fields this snapshot removed or gave another type, in ways that existing rules may not work with. Those of
+    /// earlier publishes are on their event (<see cref="EventSchemaDefinition.IncompatibleChanges"/>).
+    /// </summary>
+    public IReadOnlyList<IncompatibleChange> IncompatibleChanges { get; init; } = [];
+}
 
 /// <summary>
 /// A snapshot came from another source than the one that owns its scope.
