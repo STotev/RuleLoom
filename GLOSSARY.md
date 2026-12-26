@@ -37,6 +37,10 @@ The description of an event type's fields and the contexts it declares.
 The entity an event is about (an order), identified by a field of the event's data. An event type can say how to load its subject as it is now, so that a scheduled action is checked and run against current data.
 _Avoid_: Entity, aggregate, self-context
 
+**Captured state**:
+A copy of a subject's state as JSON, taken at one moment (`EventState.Capture`). Later changes to the object don't affect it, so an event can carry the state from before and after a change.
+_Avoid_: Snapshot (a scope snapshot replaces a service's part of the catalog), tracked state
+
 **Overdue**:
 A scheduled action whose due time passed by more than the grace period the app allows, because the scheduler ran it late. An app can choose to skip overdue actions.
 _Avoid_: Past event, missed, misfired
