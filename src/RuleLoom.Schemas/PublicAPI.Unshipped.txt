@@ -12,6 +12,8 @@ RuleLoom.Schemas.FieldDefinition.IsDeprecated.get -> bool
 RuleLoom.Schemas.FieldDefinition.IsDeprecated.init -> void
 RuleLoom.Schemas.FieldDefinition.ReplacedBy.get -> string?
 RuleLoom.Schemas.FieldDefinition.ReplacedBy.init -> void
+RuleLoom.Schemas.ICatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+RuleLoom.Schemas.InMemoryCatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.IncompatibleChange
 RuleLoom.Schemas.IncompatibleChange.<Clone>$() -> RuleLoom.Schemas.IncompatibleChange!
 RuleLoom.Schemas.IncompatibleChange.ChangedAt.get -> System.DateTimeOffset

@@ -72,7 +72,9 @@ if (result.HasFailures) { /* log or alert */ }
 Failures are reported in the result, not thrown: one broken rule or action doesn't stop the others.
 
 The **catalog** is the vocabulary rules are written in: event types (with their schemas), context providers,
-operators and actions. It's built once and fixed afterwards; the engine and the validator run on it, and
+operators and actions. A catalog never changes once it's built (an app with a
+[catalog store](schemas-and-contexts.md#11-several-instances-and-hosts) replaces it with a new one when the store
+changes); the engine and the validator run on it, and
 `catalog.ToJson()` describes it for an authoring UI.
 
 ## Rules in JSON
@@ -274,7 +276,8 @@ public sealed class AccountSchema : ContextSchema<AccountDto>
 
 For a collection, derive from `CollectionContextProvider<TItem>`. To keep the catalog in a database, implement
 `ICatalogStore` and add `.UseCatalogStore<MyStore>()`: the catalog is built from your code plus what the store holds (code
-wins), and what your code defines is saved to the store, at startup. `catalog.ToJson()` writes everything as
+wins), and what your code defines is saved to the store, at startup. A running app also
+[picks up the store's changes](schemas-and-contexts.md#11-several-instances-and-hosts). `catalog.ToJson()` writes everything as
 one document for an authoring UI.
 
 ## Validating rules before saving them

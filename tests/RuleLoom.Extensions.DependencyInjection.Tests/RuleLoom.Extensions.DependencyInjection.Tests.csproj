@@ -8,4 +8,9 @@
     <ProjectReference Include="..\..\src\RuleLoom.Extensions.DependencyInjection\RuleLoom.Extensions.DependencyInjection.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\RuleLoom.Schemas.Tests\InterleavedStore.cs" Link="InterleavedStore.cs" />
+    <Compile Include="..\RuleLoom.Tests\TestLoggerFactory.cs" Link="TestLoggerFactory.cs" />
+  </ItemGroup>
+
 </Project>

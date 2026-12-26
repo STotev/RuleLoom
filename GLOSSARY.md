@@ -8,12 +8,20 @@ RuleLoom runs business rules, authored as JSON, against events that an applicati
 A named condition on one event type, with the actions to take when the condition holds.
 
 **Catalog**:
-The fixed vocabulary that one application's rules are written in: its event types (with the contexts they declare), context providers, operators and actions. Rules are written against a catalog, but they aren't part of it.
+The fixed vocabulary that one application's rules are written in: its event types (with the contexts they declare), context providers, operators and actions. Rules are written against a catalog, but they aren't part of it. A catalog never changes; a refresh replaces it.
 _Avoid_: Loom, registry, catalogue
 
 **Catalog store**:
 Where a catalog is kept between runs. It can also add event and context schemas that no code defines, but it can never redefine what the code defines.
 _Avoid_: Schema store
+
+**Refresh**:
+Replacing a running application's catalog with one built from its code and what the catalog store holds now. Work in progress keeps the catalog it started with.
+_Avoid_: Reload (only the read from the store), sync
+
+**Store version**:
+An opaque value that a catalog store changes whenever what it holds changes, so that running applications know when to refresh.
+_Avoid_: Format version (of the catalog document), revision
 
 **Catalog problem**:
 Something wrong with a store-contributed entry of a catalog, such as a context with no provider, a removed event or an incompatible change. It affects at most the rules that use that entry.
@@ -44,6 +52,10 @@ The description of an event type's fields and the contexts it declares.
 **Subject**:
 The entity an event is about (an order), identified by a field of the event's data. An event type can say how to load its subject as it is now, so that a scheduled action is checked and run against current data.
 _Avoid_: Entity, aggregate, self-context
+
+**Captured state**:
+A copy of a subject's state as JSON, taken at one moment (`EventState.Capture`). Later changes to the object don't affect it, so an event can carry the state from before and after a change.
+_Avoid_: Snapshot (a scope snapshot replaces a service's part of the catalog), tracked state
 
 **Overdue**:
 A scheduled action whose due time passed by more than the grace period the app allows, because the scheduler ran it late. An app can choose to skip overdue actions.

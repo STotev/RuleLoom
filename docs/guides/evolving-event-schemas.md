@@ -121,7 +121,8 @@ a rule can compare against the wrong amounts. See
 [what counts as incompatible](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 Keep published scopes separate from events registered in the consumer's code. A removed event stays
-in the store with a removal time. When the catalog is rebuilt, it reports the removal as a problem
+in the store with a removal time. When the catalog is rebuilt (at startup, or by a
+[refresh](schemas-and-contexts.md#11-several-instances-and-hosts)), it reports the removal as a problem
 unless code registers the same scope and event type. In that case the code schema stays active and
 `CatalogBuilder.BuildAsync` saves it back over the removal. See [catalog precedence](../adr/0001-catalog-store-is-a-source-code-wins.md).
 Revalidate your [saved rules](json-rules.md) against the rebuilt catalog.

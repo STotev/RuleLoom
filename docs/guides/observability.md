@@ -48,8 +48,8 @@ factory; without DI, pass one to the `RuleEngine` constructor (`loggerFactory:`)
 
 | Level | What |
 |---|---|
-| Information | The catalog was built (category `RuleLoom.Catalog`, with `AddRuleLoom`): counts and the time zone |
-| Warning | Catalog problems; a context that failed to load; a failed rule or action; an overdue action skipped |
+| Information | The catalog was built (category `RuleLoom.Catalog`, with `AddRuleLoom`): counts and the time zone. It was refreshed from its store, or its store doesn't report versions |
+| Warning | Catalog problems (after a refresh, only new ones); a failed refresh; a context that failed to load; a failed rule or action; an overdue action skipped |
 | Debug | Each rule's and action's outcome for an event, with the subject and the event id: "why didn't my rule fire?" |
 
 The subject and the event id appear in logs only at Debug, because a subject can itself be personal data (e.g. a
