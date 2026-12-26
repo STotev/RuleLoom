@@ -128,7 +128,7 @@ public class ScopeTests
     public async Task Catalog_IncompatibleChanges_AreInformationalProblems()
     {
         var ct = TestContext.Current.CancellationToken;
-        var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(await RepublishedAsync(ct));
+        var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(await RemovedAndRetypedAsync(ct));
         var built = catalog.Build();
 
         Assert.Equal(
@@ -140,6 +140,7 @@ public class ScopeTests
         ], built.Problems);
         Assert.Equal(built.Problems, CatalogDocument.Parse(built.ToDocument("orders").ToJson()).Problems);
         Assert.Empty(built.ToDocument("billing").Problems);
+        Assert.Equal(built.Problems.Count, built.Events.Sum(e => e.IncompatibleChanges.Count));   // how the guide tells them apart
 
         // Only the rule that uses the removed field is invalid; the others validate and run.
         var usesNote = Rule("note", "orders", Op("eq", Path("Note"), Value("gift")));
@@ -158,19 +159,41 @@ public class ScopeTests
     [Fact]
     public async Task Catalog_IncompatibleChanges_OfRemovedAndCodeDefinedEvents_ArentProblems()
     {
-        var stored = await RepublishedAsync(TestContext.Current.CancellationToken);
+        var stored = await RemovedAndRetypedAsync(TestContext.Current.CancellationToken);
         var removed = new CatalogDocument { Events = [stored.Events[0].Removed(Day(3))] };
 
         Assert.Empty(new TestCatalog().Provider("customer", new FakeContextProvider(new { })).Event(OrdersPlaced).Stored(stored).Build().Problems);
         Assert.Contains("was removed by 'orders-service' on 2026-12-03", Assert.Single(new TestCatalog().Stored(removed).Build().Problems).Message);
     }
 
+    // Rules on these fields may mean something else now, which only the catalog problem says.
+    [Theory]
+    [InlineData("""{ "type": "number" }""", """{ "type": "integer" }""", 100)]
+    [InlineData("""{ "type": "string", "format": "date" }""", """{ "type": "string", "format": "date-time" }""", "2026-12-01")]
+    [InlineData("""{ "type": "string", "format": "date-time" }""", """{ "type": "string", "format": "date" }""", "2026-12-01T12:00:00Z")]
+    [InlineData("""{ "type": "number" }""", "true", 100)]
+    public async Task Validate_FieldRetypedWithinWhatTheRuleAccepts_IsOnlyACatalogProblem(string before, string after, object value)
+    {
+        var stored = await RepublishedAsync($"\"Field\": {before}", $"\"Field\": {after}", TestContext.Current.CancellationToken);
+        var catalog = new TestCatalog().Action("log", new NoOpAction()).Stored(stored).Build();
+
+        var validation = new RuleValidator(catalog).Validate(Rule("r", "orders", Op("gte", Path("Field"), Value(value))));
+
+        Assert.Contains("Field 'Field' of event 'orders/OrderPlaced' was changed from", Assert.Single(catalog.Problems).Message);
+        Assert.Empty(validation.Errors);
+        Assert.Empty(validation.Warnings);
+    }
+
     // The orders service removed OrderPlaced's Total and made its Count text.
-    private static async Task<CatalogDocument> RepublishedAsync(CancellationToken cancellationToken)
+    private static Task<CatalogDocument> RemovedAndRetypedAsync(CancellationToken cancellationToken) => RepublishedAsync(
+        """ "Total": { "type": "number" }, "Count": { "type": "integer" }, "Note": { "type": "string" } """,
+        """ "Count": { "type": "string" }, "Note": { "type": "string" } """, cancellationToken);
+
+    private static async Task<CatalogDocument> RepublishedAsync(string before, string after, CancellationToken cancellationToken)
     {
         var store = new InMemoryCatalogStore();
-        await PublishAsync(1, """ "Total": { "type": "number" }, "Count": { "type": "integer" }, "Note": { "type": "string" } """);
-        await PublishAsync(2, """ "Count": { "type": "string" }, "Note": { "type": "string" } """);
+        await PublishAsync(1, before);
+        await PublishAsync(2, after);
         return await store.LoadAsync(cancellationToken);
 
         async Task PublishAsync(int day, string fields) => await store.ReplaceScopeAsync(new CatalogScopeSnapshot("orders", "orders-service", Day(day),

@@ -37,7 +37,9 @@ once with the new owner. A transfer now also keeps the publish time of events wh
 
 `Catalog.Problems` and the catalog document now also list fields that a producer removed or retyped
 ([incompatible changes](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store)). They fail no rule by themselves, so
-don't treat every problem as fatal. Upgrade every host that publishes into a store: a 0.9 host drops the recorded
+don't treat every problem as fatal. To tell them apart, use `IncompatibleChanges` on the catalog's `Events`: each is exactly
+one problem, so if `Problems` has more entries than those lists together, something else is wrong. They're also logged as
+warnings each time a host starts, until they're reversed. Upgrade every host that publishes into a store: a 0.9 host drops the recorded
 changes of the events it publishes.
 
 ---

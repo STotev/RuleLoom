@@ -348,7 +348,13 @@ store all of `replacement.Events` atomically, even when nothing was added, chang
 recorded on the event (`EventSchemaDefinition.IncompatibleChanges`) with the old and new type, the source and the date.
 Nested fields (`customer.tier`) and the items of lists (`lines[].sku`) count too. `replacement.IncompatibleChanges` lists
 the ones this publish made. When the catalog is built, each becomes one of its `problems`, but only to inform: rules that
-don't use the field keep working, and the validator reports the ones that do.
+don't use the field keep working. For the rules that do:
+
+- The validator reports those whose paths or types no longer fit: the field was removed, or a number became text.
+- **Check the others by hand.** After `Number` to `Integer`, `Date` to `DateTime` (or back) or any type to `Any`, a rule such
+  as `total gte 100` passes validation without a warning but may select the wrong events.
+
+What is reported, and for how long:
 
 - A change stays until it's reversed, that is until the field is published with a type compatible with the original one.
   Publishing something else doesn't clear it.

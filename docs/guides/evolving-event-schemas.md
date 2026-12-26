@@ -80,8 +80,10 @@ until the field is back with a compatible type:
 > Field 'total' of event 'orders/OrderPlaced' was removed by 'orders-service' on 2026-12-01. Change the rules that
 > use it, or publish it as Number again.
 
-So a removal you planned stays listed after every rule is migrated. The problem is informational: it fails no rule by
-itself, and the validator still says which rules are broken. See
+So a removal you planned stays listed after every rule is migrated, and is logged as a warning each time a host starts,
+until it's reversed. The problem is informational: it fails no rule by itself. The validator reports the rules whose paths or
+types no longer fit. Check rules on other changed fields by hand, because they pass validation: after `Number` to `Integer`
+a rule can compare against the wrong amounts. See
 [what counts as incompatible](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 Keep published scopes separate from events registered in the consumer's code. A removed event stays

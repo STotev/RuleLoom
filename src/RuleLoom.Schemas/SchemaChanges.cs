@@ -43,7 +43,7 @@ internal static class SchemaChanges
         }
 
         // What a field held while it had another type is over; what its original object or list lost isn't.
-        changes.RemoveAll(change => reversed.Any(r => IsInside(change, r) && !Explains(r, change)));
+        changes.RemoveAll(change => reversed.Any(r => IsInside(change, r) && !FitsIn(r.From, change, r)));
 
         foreach (var field in before.Fields.Where(IsAddressable))
             CompareField(field.Name, field, FieldDefinition.Find(after.Fields, field.Name));
@@ -85,9 +85,10 @@ internal static class SchemaChanges
         }
     }
 
-    /// <summary>The changes to show: without those that the removal or new type of the field above them explains.</summary>
+    /// <summary>The changes to show: without those inside a field that is gone or no longer the object or list they were
+    /// in, whose own change explains them.</summary>
     public static IReadOnlyList<IncompatibleChange> Reported(IReadOnlyList<IncompatibleChange> changes) =>
-        [.. changes.Where(change => !changes.Any(above => Explains(above, change)))];
+        [.. changes.Where(change => !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above)))];
 
     /// <summary>
     /// Whether rules written for <paramref name="from"/> keep their meaning when the field becomes <paramref name="to"/>.
@@ -121,6 +122,15 @@ internal static class SchemaChanges
 
     private static IncompatibleChange? ReadChange(JsonObject entry, string eventType)
     {
+        try
+        {
+            _ = entry.Count;   // JsonObject finds duplicate keys on first use
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
         if (SchemaReader.String(entry, "path") is not { Length: > 0 } path ||
             ReadType(SchemaReader.String(entry, "from")) is not { } from ||
             SchemaReader.String(entry, "source") is not { Length: > 0 } source ||
@@ -169,7 +179,7 @@ internal static class SchemaChanges
         change.Path.StartsWith(above.Path, StringComparison.OrdinalIgnoreCase) &&
         change.Path[above.Path.Length] is '.' or '[';
 
-    // Whether the change is inside the object or list that the field above it used to be.
-    private static bool Explains(IncompatibleChange above, IncompatibleChange change) =>
-        IsInside(change, above) && above.From == (change.Path[above.Path.Length] == '.' ? FieldType.Object : FieldType.Array);
+    // Whether a change inside the field above it can be in a field of this type: ".tier" in an object, "[]" in a list.
+    private static bool FitsIn(FieldType? type, IncompatibleChange change, IncompatibleChange above) =>
+        type == (change.Path[above.Path.Length] == '.' ? FieldType.Object : FieldType.Array);
 }

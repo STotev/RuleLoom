@@ -213,6 +213,34 @@ public class IncompatibleChangesTests
         // Rules written for the object lost a field too, which the change from text doesn't explain.
         Assert.Equal([("customer", FieldType.String, FieldType.Object, 2), ("customer.email", FieldType.String, null, 3)], Current(Publish(text, two, one)));
         Assert.Empty(Current(Publish(text, two, one, text)));
+
+        // Once the object is gone too, the change from text covers everything.
+        Assert.Equal([("customer", FieldType.String, null, 3)], Current(Publish(text, two, "")));
+        Assert.Equal([("customer", FieldType.String, FieldType.Integer, 3)], Current(Publish(text, two, """ "customer": { "type": "integer" } """)));
+        Assert.Equal(["customer"], Publish(text, two, "").IncompatibleChanges.Select(c => c.Path));
+    }
+
+    [Fact]
+    public void ApplyTo_ListBackAfterAnObject_ComparesItsItems()
+    {
+        var text = """ "tags": { "type": "array", "items": { "type": "string" } } """;
+        var labels = """ "tags": { "type": "object", "properties": { "label": { "type": "string" } } } """;
+        var numbers = """ "tags": { "type": "array", "items": { "type": "integer" } } """;
+
+        Assert.Equal([("tags", FieldType.Array, FieldType.Object, 2)], Current(Publish(text, labels)));
+        Assert.Equal([("tags[]", FieldType.String, FieldType.Integer, 3)], Current(Publish(text, labels, numbers)));
+        Assert.Empty(Current(Publish(text, labels, text)));
+    }
+
+    [Fact]
+    public void ApplyTo_ParentRenamedOnlyInCase_KeepsItsNestedChanges()
+    {
+        var text = """ "customer": { "type": "object", "properties": { "tier": { "type": "string" } } } """;
+        var number = """ "customer": { "type": "object", "properties": { "tier": { "type": "integer" } } } """;
+
+        Assert.Equal([("customer.tier", FieldType.String, FieldType.Integer, 2)], Current(Publish(text, number, number.Replace("customer", "Customer"))));
+        Assert.Equal([("Customer", FieldType.Object, null, 4)], Current(Publish(text, number, number.Replace("customer", "Customer"), "")));
+        Assert.Empty(Current(Publish(text, number, text.Replace("customer", "Customer"))));
     }
 
     [Fact]
@@ -226,6 +254,28 @@ public class IncompatibleChangesTests
         Assert.Equal(["OrderPlaced"], back.Added);
         Assert.Equal([("note", FieldType.String, null, 2), ("total", FieldType.Number, FieldType.String, 4)], Current(back));
         Assert.Equal(["total"], back.IncompatibleChanges.Select(c => c.Path));
+    }
+
+    [Fact]
+    public void ApplyTo_TakenOverFromCodeWithAnotherShape_ReportsItsFields()
+    {
+        var code = Event(""" "total": { "type": "number" } """).WithScope("orders");
+
+        var transfer = Snapshot(2, Event("")).ApplyTo([code], reassignOwner: true);
+
+        Assert.Equal([("total", FieldType.Number, null, 2)], Current(transfer));
+        Assert.Equal("orders-service", Assert.Single(transfer.IncompatibleChanges).Source);
+    }
+
+    [Fact]
+    public void ApplyTo_TransferWithAnotherShape_NamesWhoMadeEachChange()
+    {
+        var stored = Publish(""" "total": { "type": "number" }, "note": { "type": "string" } """, """ "note": { "type": "string" } """).Events;
+
+        var transfer = new CatalogScopeSnapshot("orders", "sales-service", Day(3), [Event("")]).ApplyTo(stored, reassignOwner: true);
+
+        Assert.Equal([("total", "orders-service"), ("note", "sales-service")], transfer.Events[0].IncompatibleChanges.Select(c => (c.Path, c.Source)));
+        Assert.Equal(["note"], transfer.IncompatibleChanges.Select(c => c.Path));
     }
 
     [Fact]
@@ -283,21 +333,27 @@ public class IncompatibleChangesTests
     [Fact]
     public void Document_WrittenBy09_LoadsWithTheSameHash()
     {
+        // What InMemoryCatalogStore of the released 0.9.0 package wrote after a publish, and the hash it computed.
         var document = CatalogDocument.Parse("""
             {
               "formatVersion": 1,
-              "events": [{
-                "x-ruleloom-event": "OrderPlaced", "x-ruleloom-scope": "orders", "type": "object",
-                "properties": { "total": { "type": "number" } },
-                "x-ruleloom-source": "orders-service", "x-ruleloom-published-at": "2026-12-01T09:00:00.0000000+00:00"
-              }]
+              "events": [
+                {
+                  "x-ruleloom-event": "OrderPlaced",
+                  "type": "object",
+                  "properties": { "total": { "type": "number" } },
+                  "x-ruleloom-scope": "orders",
+                  "x-ruleloom-source": "orders-service",
+                  "x-ruleloom-published-at": "2026-12-01T09:00:00.0000000+00:00"
+                }
+              ],
+              "contexts": [], "variables": [], "operators": [], "actions": [], "problems": []
             }
             """);
 
         var schema = Assert.Single(document.Events);
         Assert.Empty(schema.IncompatibleChanges);
-        // SHA-256 of {"x-ruleloom-event":"OrderPlaced","x-ruleloom-scope":"orders","type":"object","properties":{"total":{"type":"number"}}}
-        Assert.Equal("badd7cb7e24b184a114fad066b835de26157c4776057efe9b484d646a761fe78", schema.ContentHash);
+        Assert.Equal("8e4bf1a54e07816258e568181b618833f4a88219f574d844cda025d70623d702", schema.ContentHash);
     }
 
     [Theory]
@@ -306,11 +362,14 @@ public class IncompatibleChangesTests
     [InlineData("""[{ "path": "total", "from": "money", "source": "s", "changedAt": "2026-12-01T09:00:00.0000000+00:00" }]""")]
     [InlineData("""[{ "path": "total", "from": "number", "to": "money", "source": "s", "changedAt": "2026-12-01T09:00:00.0000000+00:00" }]""")]
     [InlineData("""[{ "path": "total", "from": "number", "source": "s", "changedAt": "monday" }]""")]
+    [InlineData("""[{ "path": "total", "path": "total", "from": "number", "source": "s", "changedAt": "2026-12-01T09:00:00.0000000+00:00" }]""")]
     public void Parse_ChangesItCantRead_AreIgnored(string changes)
     {
         var schema = EventSchemaDefinition.Parse($$"""{ "x-ruleloom-event": "OrderPlaced", "x-ruleloom-incompatible-changes": {{changes}} }""");
 
         Assert.Empty(schema.IncompatibleChanges);
+        Assert.Empty(EventSchemaDefinition.Parse(schema.ToJson()).IncompatibleChanges);
+        Assert.Equal(Event("").Fields, schema.Fields);
     }
 
     // The last of these versions of OrderPlaced, published one day after another from December 1st.
