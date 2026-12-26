@@ -3,10 +3,12 @@ using RuleLoom.Schemas;
 
 namespace RuleLoom.EntityFrameworkCore;
 
+// Not sealed: with UseLazyLoadingProxies, EF Core derives a proxy from every entity type in the application's model.
+
 /// <summary>
 /// The one row that holds the store's version. Updating it is also the lock that makes writers take turns.
 /// </summary>
-internal sealed class CatalogVersion
+internal class CatalogVersion
 {
     public const int OnlyId = 1;
 
@@ -18,7 +20,7 @@ internal sealed class CatalogVersion
 /// <summary>
 /// What one write changed, for SQL queries.
 /// </summary>
-internal sealed class CatalogRevision
+internal class CatalogRevision
 {
     /// <summary>The version the write produced.</summary>
     public long Version { get; set; }
@@ -45,7 +47,7 @@ internal sealed class CatalogRevision
 /// <summary>
 /// An event, context, operator or action. The keys are upper case, so that names match ignoring case.
 /// </summary>
-internal sealed class CatalogEntry
+internal class CatalogEntry
 {
     public const int MaxNameLength = 256;
     public const string Event = "event";

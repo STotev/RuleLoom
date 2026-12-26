@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace RuleLoom.EntityFrameworkCore.Tests;
@@ -36,6 +37,10 @@ public sealed class CustomizedContext(DbContextOptions<CustomizedContext> option
 
         foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetProperties()))
             property.SetColumnName(string.Concat(property.Name.Select((c, i) => i > 0 && char.IsUpper(c) ? "_" + c : $"{c}")).ToLowerInvariant());
+
+        // As a filter by tenant or soft delete would hide them.
+        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            entity.SetQueryFilter(Expression.Lambda(Expression.Constant(false), Expression.Parameter(entity.ClrType)));
     }
 }
 

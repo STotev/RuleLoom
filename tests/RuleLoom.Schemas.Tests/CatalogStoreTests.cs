@@ -3,6 +3,20 @@ namespace RuleLoom.Schemas.Tests;
 public class InMemoryCatalogStoreTests : CatalogStoreContract
 {
     protected override ValueTask<ICatalogStore> CreateStoreAsync() => ValueTask.FromResult<ICatalogStore>(new InMemoryCatalogStore());
+
+    [Fact]
+    public async Task SaveAsync_EqualEntry_ReplacesTheStoredOne_AndKeepsItsPlace()
+    {
+        var store = new InMemoryCatalogStore();
+        var ct = TestContext.Current.CancellationToken;
+        var (order, line) = (new OrderPlacedSchema().Build(), new LineAddedSchema().Build());
+        var again = EventSchemaDefinition.Parse(order.ToJson());
+
+        await store.SaveAsync(new CatalogDocument { Events = [order] }, ct);
+        await store.SaveAsync(new CatalogDocument { Events = [line, again] }, ct);
+
+        Assert.Equal([again, line], (await store.LoadAsync(ct)).Events);
+    }
 }
 
 public class CatalogStoreTests

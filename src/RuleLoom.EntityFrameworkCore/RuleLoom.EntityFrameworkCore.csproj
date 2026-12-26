@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The assembly of EF Core's lazy-loading proxies, which derive from every entity type in the model. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\RuleLoom.Extensions.DependencyInjection\RuleLoom.Extensions.DependencyInjection.csproj" />
   </ItemGroup>
 

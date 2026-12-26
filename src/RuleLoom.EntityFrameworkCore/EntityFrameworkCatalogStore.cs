@@ -18,7 +18,7 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
 {
     public async ValueTask<CatalogDocument> LoadAsync(CancellationToken cancellationToken = default) =>
         CatalogEntry.ToDocument(await RunAsync(context =>
-            context.Set<CatalogEntry>().AsNoTracking().ToListAsync(cancellationToken)).ConfigureAwait(false));
+            Rows<CatalogEntry>(context).ToListAsync(cancellationToken)).ConfigureAwait(false));
 
     public async ValueTask<string?> GetVersionAsync(CancellationToken cancellationToken = default) =>
         (await RunAsync(context => ReadVersionAsync(context, cancellationToken)).ConfigureAwait(false)).ToString(CultureInfo.InvariantCulture);
@@ -30,7 +30,7 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
 
         await WriteAsync(async (context, token) =>
         {
-            var stored = await context.Set<CatalogEntry>().AsNoTracking().ToListAsync(token).ConfigureAwait(false);
+            var stored = await Rows<CatalogEntry>(context).ToListAsync(token).ConfigureAwait(false);
             var (added, replaced) = Upsert(context, stored, entries);
 
             return added.Count + replaced.Count == 0 ? null : new CatalogRevision
@@ -51,7 +51,7 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
 
         await WriteAsync(async (context, token) =>
         {
-            var stored = await context.Set<CatalogEntry>().AsNoTracking()
+            var stored = await Rows<CatalogEntry>(context)
                 .Where(e => e.Kind == CatalogEntry.Event && e.ScopeKey == scopeKey)
                 .ToListAsync(token).ConfigureAwait(false);
             var before = CatalogEntry.ToDocument(stored);
@@ -121,7 +121,7 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
 
             // Before reading anything: until the transaction ends, other writers wait here.
-            await context.Set<CatalogVersion>().Where(v => v.Id == CatalogVersion.OnlyId)
+            await Rows<CatalogVersion>(context).Where(v => v.Id == CatalogVersion.OnlyId)
                 .ExecuteUpdateAsync(set => set.SetProperty(v => v.Version, v => v.Version + 1), token).ConfigureAwait(false);
             var version = await ReadVersionAsync(context, token).ConfigureAwait(false);
 
@@ -140,15 +140,19 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
         // harmless, but report that nothing changed.
         async Task<ExecutionResult<bool>> WasCommittedAsync(TContext _, CancellationToken token) => new(
             revision is { Version: var version, WriteId: var id } &&
-            await context.Set<CatalogRevision>().AsNoTracking().AnyAsync(r => r.Version == version && r.WriteId == id, token).ConfigureAwait(false),
+            await Rows<CatalogRevision>(context).AnyAsync(r => r.Version == version && r.WriteId == id, token).ConfigureAwait(false),
             true);
     });
 
     private static async Task<long> ReadVersionAsync(TContext context, CancellationToken cancellationToken) =>
-        await context.Set<CatalogVersion>().Where(v => v.Id == CatalogVersion.OnlyId).Select(v => (long?)v.Version)
+        await Rows<CatalogVersion>(context).Where(v => v.Id == CatalogVersion.OnlyId).Select(v => (long?)v.Version)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
         ?? throw new InvalidOperationException(
-            $"The RuleLoom catalog's version row is missing from table {Table<CatalogVersion>(context)}: the migration that creates the table inserts it. Insert it with Id {CatalogVersion.OnlyId} and Version 0.");
+            $"The RuleLoom catalog's version row is missing from table {Table<CatalogVersion>(context)}: the migration that creates the table inserts it. Insert it with Id {CatalogVersion.OnlyId} and a Version at least as high as the highest one in {Table<CatalogRevision>(context)} (0 when that table is empty), then restart the running apps.");
+
+    // The application may filter every entity type, by tenant for example. Its filters aren't meant for the catalog.
+    private static IQueryable<TEntity> Rows<TEntity>(TContext context) where TEntity : class =>
+        context.Set<TEntity>().IgnoreQueryFilters().AsNoTracking();
 
     // With a context of its own, from its own scope: the application's instance may have pending changes or a transaction.
     private async Task<T> RunAsync<T>(Func<TContext, Task<T>> operation)
@@ -171,7 +175,7 @@ internal sealed class EntityFrameworkCatalogStore<TContext>(IServiceScopeFactory
         catch (Exception ex) when (ex.GetBaseException() is DbException { SqlState: "42P01" or "42703" or "3F000" })   // table, column, schema
         {
             throw new InvalidOperationException(
-                $"The RuleLoom catalog's tables ({Table<CatalogEntry>(context)}, {Table<CatalogVersion>(context)}, {Table<CatalogRevision>(context)}) are missing or out of date in the database of {typeof(TContext).Name}. RuleLoom doesn't create them: add a migration for {typeof(TContext).Name} and apply it.",
+                $"The database of {typeof(TContext).Name} lacks a table or column (see the inner exception). If it belongs to the RuleLoom catalog ({Table<CatalogEntry>(context)}, {Table<CatalogVersion>(context)}, {Table<CatalogRevision>(context)}), add a migration for {typeof(TContext).Name} and apply it: RuleLoom doesn't create its tables. Otherwise an interceptor or SaveChanges override of {typeof(TContext).Name} uses it.",
                 ex);
         }
     }

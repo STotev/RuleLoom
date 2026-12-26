@@ -418,7 +418,7 @@ One application can do everything, or these roles can be deployed separately, on
 | Host | Needs |
 |---|---|
 | Rule runner: receives events and runs the rules | `AddRuleLoom` with the store and every action, operator and context provider |
-| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so `AddRuleLoom` is optional |
+| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
 | Authoring API: serves the catalog and validates rules (`MapRuleLoom`) | `AddRuleLoom` with the store and **the same actions, operators and context providers as the runner** |
 
 Actions and operators only ever come from code: the store keeps their descriptions, but a catalog doesn't read them back.
@@ -507,8 +507,17 @@ With a schema of its own, also `GRANT USAGE ON SCHEMA rules`.
 
 **Your context.** The store creates its own instance of `AppDbContext` for each call, in its own DI scope. It never saves your
 pending changes or joins your transaction, so a publish stays even when your transaction rolls back. Your interceptors and
-`SaveChanges` override run for that instance too, without a request's services. `EnableRetryOnFailure` works. Scopes and names can
-have up to 256 characters. A context with the catalog can't use a compiled model (`dotnet ef dbcontext optimize`).
+`SaveChanges` override run for that instance too, without a request's services. `EnableRetryOnFailure` works, and your
+model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters.
+
+A context with the catalog can't use a compiled model (`dotnet ef dbcontext optimize`) or `UseChangeTrackingProxies()`;
+`UseLazyLoadingProxies()` works. A column type or value converter that you set for all strings
+(`configurationBuilder.Properties<string>()`) also applies to the catalog's columns and must not shorten or change their text;
+`HaveMaxLength` doesn't affect the JSON. If any of this is in the way, give the catalog a separate small `DbContext` on the
+same database, with its own migrations (`dotnet ef migrations add AddRuleLoomCatalog --context CatalogDbContext`).
+
+**A host that only receives publishes** calls `AddRuleLoom` too, since that registers the store. It needs no `AddCatalog`, and
+`UseCatalogRefresh(null)` turns off the regular checks it has no use for.
 
 **What changed, and when.** Every change adds a row to the revisions table; an unchanged publish or restart adds none:
 
@@ -533,12 +542,20 @@ FROM "RuleLoomCatalogRevisions", jsonb_array_elements("Before"::jsonb -> 'events
 WHERE 'event orders/OrderPlaced' = ANY("Removed") AND event ->> 'x-ruleloom-event' = 'OrderPlaced';
 ```
 
-RuleLoom doesn't delete revisions. You can, for example those older than a year.
+RuleLoom doesn't delete revisions. You can, for example those older than a year, but keep the latest one.
 
 **Changing entries yourself.** A script that edits the entries table has to increase the version in the same transaction, and
 first, as the store does. Otherwise running apps don't notice:
 `UPDATE "RuleLoomCatalogVersion" SET "Version" = "Version" + 1;`. After restoring a backup, restart the apps: the version can reach
 a number they've already seen.
+
+The version must never be lower than the highest one in the revisions table, or every later change fails. If its row is lost,
+insert it again and restart the apps:
+
+```sql
+INSERT INTO "RuleLoomCatalogVersion" ("Id", "Version")
+SELECT 1, coalesce(max("Version"), 0) FROM "RuleLoomCatalogRevisions";
+```
 
 **After upgrading RuleLoom.** When a version changes the tables, the [upgrading guide](upgrading.md) says so. Add a migration
 after updating the package and apply it before you deploy. EF Core also reports the difference as pending model changes.

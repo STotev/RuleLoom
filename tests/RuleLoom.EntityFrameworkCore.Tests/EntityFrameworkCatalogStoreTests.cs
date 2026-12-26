@@ -301,6 +301,22 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
     }
 
     [Fact]
+    public async Task QueryFiltersOnEveryEntityType_DoNotHideTheCatalog()
+    {
+        await CreateTablesAsync<CustomizedContext>();
+        var lost = new LostCommit(committed: true);   // so that the check for the commit runs too
+        var store = Store(Host<CustomizedContext>(npgsql: o => o.EnableRetryOnFailure(), options: o => o.AddInterceptors(lost)));
+
+        var first = await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: Ct);
+        var second = await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderShipped")), cancellationToken: Ct);
+
+        Assert.Equal(["OrderPlaced"], first.Added);
+        Assert.Equal(["OrderPlaced"], second.Removed);
+        Assert.Equal(2, (await store.LoadAsync(Ct)).Events.Count);
+        Assert.Equal("2", await store.GetVersionAsync(Ct));
+    }
+
+    [Fact]
     public async Task Revisions_TellWhatEachChangeDid()
     {
         var store = await CreateStoreAsync();
@@ -381,6 +397,23 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
 
         Assert.Contains("modelBuilder.AddRuleLoomCatalog()", noModel.Message);
         Assert.Contains("version row is missing from table RuleLoomCatalogVersion", noVersion.Message);
+    }
+
+    [Fact]
+    public async Task MissingVersionRow_InsertedAsTheErrorSays_LetsTheNextWriteThrough()
+    {
+        var store = await CreateStoreAsync();
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: Ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderShipped")), cancellationToken: Ct);
+        await ExecuteAsync("""DELETE FROM "RuleLoomCatalogVersion" """);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetVersionAsync(Ct).AsTask());
+        await ExecuteAsync("""INSERT INTO "RuleLoomCatalogVersion" SELECT 1, coalesce(max("Version"), 0) FROM "RuleLoomCatalogRevisions" """);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday, Event("OrderPlaced")), cancellationToken: Ct);
+
+        Assert.Contains("Id 1 and a Version at least as high as the highest one in RuleLoomCatalogRevisions", error.Message);
+        Assert.Equal("3", await store.GetVersionAsync(Ct));
+        Assert.Equal(3, (await RevisionsAsync()).Count);
     }
 
     private TContext Context<TContext>() where TContext : DbContext =>

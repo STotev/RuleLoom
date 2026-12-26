@@ -57,10 +57,15 @@ them.
 - **Lengths:** scopes and names have up to 256 characters, so the key fits PostgreSQL's index limit. Longer ones are an
   `ArgumentException` and nothing is stored. Everything else is unlimited.
 - **The consumer's conventions:** table names are always those configured. Column names aren't set, so a naming
-  convention (snake_case) applies to them; the store only uses LINQ. Lengths are set explicitly, also "unlimited", so a
-  convention such as `Properties<string>().HaveMaxLength(100)` can't cut schemas off. The store doesn't depend on the
-  context's tracking behavior.
-- **Compiled models** can't include the tables: their entity types are internal, like other implementation types.
+  convention (snake_case) applies to them; the store only uses LINQ. Lengths are set explicitly, also "unlimited", so
+  `Properties<string>().HaveMaxLength(100)` doesn't limit the schemas. A column type or value converter set for all strings
+  does apply to them: overriding the type would take a provider-specific one, so the guide warns instead. Queries ignore
+  the model's query filters (by tenant or soft delete, for example), which would hide the store's rows. The store doesn't
+  depend on the context's tracking behavior.
+- **Proxies and compiled models:** the entity types are internal, like other implementation types, but not sealed and
+  visible to `DynamicProxyGenAssembly2`, so `UseLazyLoadingProxies` works. `UseChangeTrackingProxies` doesn't: the
+  store would have to create its rows through EF Core's proxy factory. Neither do compiled models, whose generated code names the types. The
+  way out of both is a separate small context for the catalog.
 
 ### Writes
 
@@ -88,12 +93,12 @@ services gets those of an empty scope. The application's interceptors and `SaveC
 
 | | |
 |---|---|
-| Missing table or column | `InvalidOperationException` naming the tables: add a migration and apply it. Stops startup |
+| Missing table or column | `InvalidOperationException` naming the catalog's tables: add a migration and apply it. It also says that the application's own interceptors or `SaveChanges` override can be the cause. Stops startup |
 | `AddRuleLoomCatalog` not called | `InvalidOperationException` saying so |
-| No version row | `InvalidOperationException`: the migration that seeds it wasn't fully applied |
+| No version row | `InvalidOperationException` saying how to insert it: at least the highest version in the revisions, or the next revision's key would already exist. Running apps are restarted, since they may have seen a higher one |
 | Any exception before the commit | Rolled back: no entry, version or revision |
 | Cancellation | Passed to every call, including while waiting for the lock. Before the commit nothing is stored. During the commit, everything or nothing is |
-| Commit fails, outcome unknown | With `EnableRetryOnFailure`: the store looks for the revision's `WriteId`. If found, the write succeeded and its result is returned, otherwise it's repeated. Without: the exception reaches the caller. Repeating is safe, since an unchanged write changes nothing |
+| Commit fails, outcome unknown | With `EnableRetryOnFailure`: the store looks for the revision's `WriteId`. If found, the write succeeded and its result is returned, otherwise it's repeated. Without: the exception reaches the caller. Repeating is safe, since an unchanged write changes nothing. If the lost commit is still in progress when the store looks, it isn't found yet; the repeated write then waits for its lock and finds nothing to change. The data is right, but the returned summary can be empty |
 | Retry | The whole transaction runs in the execution strategy and each attempt starts with a cleared change tracker |
 
 ## Public API
@@ -120,7 +125,8 @@ Against PostgreSQL 15 and 19 with Testcontainers. Without Docker the tests are s
 - Pending changes, the application's transaction, an ambient one, and each way to register the context.
 - A failure while writing, cancellation while waiting, a transient failure before and after the commit.
 - Revisions, with SQL. The create script with default and custom names and with the consumer's conventions.
-- Outside the repository: a migration generated with `dotnet ef`, with default and custom names, applied as SQL and
+- Query filters on every entity type; a deleted version row, inserted again as the error says.
+- Outside the repository: `UseLazyLoadingProxies` against PostgreSQL, and a migration generated with `dotnet ef`, with default and custom names, applied as SQL and
   used by a role with only read and write access.
 
 ## Not in this slice

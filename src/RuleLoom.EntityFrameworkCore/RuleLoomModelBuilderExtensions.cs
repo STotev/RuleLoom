@@ -24,8 +24,8 @@ public static class RuleLoomModelBuilderExtensions
         var options = new CatalogTableOptions();
         configure?.Invoke(options);
 
-        // Lengths are explicit, so that the application's conventions can't cut the JSON off. Column names aren't: its naming
-        // convention applies to them.
+        // Lengths are explicit, so that a maximum length for all of the application's strings doesn't limit the JSON. Column
+        // names aren't: its naming convention applies to them.
         modelBuilder.Entity<CatalogEntry>(entry =>
         {
             ToTable(entry, options.EntriesTable, options.Schema);
