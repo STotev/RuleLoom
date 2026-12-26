@@ -71,10 +71,15 @@ publishing affects it.
 | Failure | What happens |
 |---|---|
 | No connection, no answer within 30 seconds, `408`, `429`, `5xx`, an exception from your own handler | A warning, and another attempt after 2, 4, 8 seconds and so on, up to every 5 minutes. A longer `Retry-After` is respected, up to an hour |
-| `400`, `401`, `403`, `409` or another `4xx`, a redirect, a `200` that doesn't come from the endpoint | One error. There's no other attempt until the application starts again |
+| `400`, `401`, `403`, `409` or another `4xx`, a redirect, a `200` that doesn't come from the endpoint or has more than 4 MB | One error. There's no other attempt until the application starts again |
 
 Logs are in the category `RuleLoom.Publishing`. They name the status but not the reason in the answer; the receiver's log has it.
 They never contain headers, tokens or bodies.
+
+- **`InvalidOperationException` while sending** usually means that a handler wasn't registered: `AddHttpMessageHandler<TokenHandler>()`
+  also needs `AddTransient<TokenHandler>()`.
+- **`417`**: the producer sends `Expect: 100-continue`, so that a refused document isn't sent at all. A proxy that answers `417`
+  to that stops publishing until the application starts again. Configure the proxy to pass the header on, or publish past it.
 
 ## 3. Check what a publish removed
 
@@ -83,6 +88,9 @@ The producer logs a warning with every event that the publish removed, and says 
 
 > Publishing scope 'orders' removed events, so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without
 > having been deprecated: OrderArchived
+
+The receiver logs the same, with the source. Look there if the producer lost the answer, for example to a timeout: its next
+attempt changes nothing, so it has no removals to report.
 
 Another warning lists fields that were removed or retyped in ways existing rules may not work with. On the receiving side both
 are [catalog problems](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
@@ -95,8 +103,15 @@ are [catalog problems](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store
 3. Follow [evolving event schemas](evolving-event-schemas.md) to rename or remove anything.
 
 **Rolling deployments.** Every instance publishes its own version of the schemas when it starts, and the last one wins. While old
-and new instances run together, **an old instance that restarts publishes its older schemas**. A new event is then marked
-removed, and rules on it stop, until a new instance starts. The same happens after a rollback, where it's what you want.
+and new instances run together, an old one can publish its older schemas after a new one has published:
+
+- **It restarts.**
+- **It's waiting for its next attempt**, because the receiver was down or busy. That can take up to 5 minutes, or an hour with
+  `Retry-After`.
+
+A new event is then marked removed, and rules on it stop, until a new instance starts. If all of them have already started,
+nothing corrects it. So if old instances logged removals or failed attempts during the rollout, **restart one new instance once
+the old ones have stopped**, or make the one-off call below. The same happens after a rollback, where it's what you want.
 
 If that matters to you, publish once from the deployment pipeline instead:
 
@@ -107,7 +122,7 @@ builder.Services.AddRuleLoomPublishing(p => p
     .ToHttp(new Uri("https://rules.example.com/rules"), http => http.AddHttpMessageHandler<TokenHandler>())
     .PublishOnlyOnDemand());                    // instances don't publish when they start
 
-var app = builder.Build();
+await using var app = builder.Build();          // disposing it writes the last log entries
 
 if (args.Contains("--publish-schemas"))         // a step of the pipeline: dotnet Orders.dll --publish-schemas
 {
@@ -124,7 +139,7 @@ stopped when it removes them.
 |---|---|---|
 | Setup | None | A step with access to the receiver |
 | Receiver is down | Retried until it's back | The step fails; repeat it |
-| Old instance restarts during a deployment | Publishes older schemas | Publishes nothing |
+| Old instance restarts or tries again during a deployment | Publishes older schemas | Publishes nothing |
 
 ## 5. Hand a scope over
 
@@ -134,6 +149,8 @@ operational script. After `sales-service` takes over from `orders-service`:
 ```csharp
 await store.ReassignScopeAsync("orders", "sales-service");
 ```
+
+A new owner that tried before this got a `409` and has stopped trying. Restart it, or make the one-off call.
 
 `409` also means that a host defines, or used to define, events of the scope in its own code. Remove them from the code, and
 then hand the scope over in the same way: the store still has them, without a source.

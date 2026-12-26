@@ -537,7 +537,8 @@ With a schema of its own, also `GRANT USAGE ON SCHEMA rules`.
 **Your context.** The store creates its own instance of `AppDbContext` for each call, in its own DI scope. It never saves your
 pending changes or joins your transaction, so a publish stays even when your transaction rolls back. Your interceptors and
 `SaveChanges` override run for that instance too, without a request's services. `EnableRetryOnFailure` works, and your
-model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters.
+model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters,
+and no NUL character.
 
 A context with the catalog can't use a compiled model (`dotnet ef dbcontext optimize`) or `UseChangeTrackingProxies()`;
 `UseLazyLoadingProxies()` works. A column type or value converter that you set for all strings

@@ -13,6 +13,9 @@ internal static partial class PublishEndpoint
 {
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
+    private const int MaxReasonLength = 500;
+    private const string TooLarge = "The document is too large.";
+
     public static async Task<IResult> HandleAsync(HttpContext http, string scope, Func<HttpContext, string, ValueTask<string?>> getSource)
     {
         // Before anything of the body is read. The source comes from here only.
@@ -31,8 +34,8 @@ internal static partial class PublishEndpoint
         {
             if (await ReadBodyAsync(http) is not { } body)
             {
-                LogRejected(logger, scope, source, "The document is too large.");
-                return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "The document is too large.");
+                LogRejected(logger, scope, source, TooLarge);
+                return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: TooLarge);
             }
 
             // Refuses an event of another scope, and drops what the document says about source, times and removal.
@@ -40,14 +43,17 @@ internal static partial class PublishEndpoint
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            LogRejected(logger, scope, source, ex.Message);
+            var reason = Shorten(ex.Message);
+            LogRejected(logger, scope, source, reason);
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The body can't be published as the scope's event schemas.",
-                detail: ex.Message);
+                detail: reason);
         }
         catch (BadHttpRequestException ex)
         {
-            // From the server, e.g. for its own size limit.
-            return Results.Problem(statusCode: ex.StatusCode, title: "The body couldn't be read.");
+            // From the server. Without a Content-Length, Kestrel notices before ReadBodyAsync that the body is too large.
+            var title = ex.StatusCode == StatusCodes.Status413PayloadTooLarge ? TooLarge : "The body couldn't be read.";
+            LogRejected(logger, scope, source, title);
+            return Results.Problem(statusCode: ex.StatusCode, title: title);
         }
 
         ScopeReplacement replacement;
@@ -67,12 +73,22 @@ internal static partial class PublishEndpoint
         }
         catch (ArgumentException ex)
         {
-            LogRefusedByStore(logger, ex, scope, source);
+            LogRefusedByStore(logger, scope, source, Shorten(ex.Message));
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The catalog store can't keep these event schemas.",
-                detail: "A name may be too long. The reason is in the receiver's log.");
+                detail: "A name may be too long or contain a NUL character. The reason is in the receiver's log.");
         }
 
+        var deprecated = replacement.Events.Where(e => e.IsDeprecated).Select(e => e.Key).ToHashSet();
+        string[] removedWithoutDeprecation = [.. replacement.Removed.Where(type => !deprecated.Contains(new EventKey(scope, type)))];
+
         LogPublished(logger, scope, source, replacement.Added.Count, replacement.Changed.Count, replacement.Removed.Count);
+
+        // By name here too: the answer can be lost, and the producer's next attempt changes nothing.
+        if (replacement.Removed.Count > 0)
+        {
+            LogRemoved(logger, scope, source, string.Join(", ", replacement.Removed),
+                removedWithoutDeprecation.Length == 0 ? "none" : string.Join(", ", removedWithoutDeprecation));
+        }
 
         // Not Results.Ok: the application's JSON options would change the names.
         return Results.Text(new SchemaPublishResult
@@ -80,10 +96,13 @@ internal static partial class PublishEndpoint
             Added = replacement.Added,
             Changed = replacement.Changed,
             Removed = replacement.Removed,
-            RemovedWithoutDeprecation = [.. replacement.Removed.Where(type => !replacement.Events.Any(e => e.IsDeprecated && e.Key == new EventKey(scope, type)))],
+            RemovedWithoutDeprecation = removedWithoutDeprecation,
             IncompatibleChanges = replacement.IncompatibleChanges
         }.ToJson(), "application/json");
     }
+
+    // A message can quote a name as long as the document.
+    private static string Shorten(string reason) => reason.Length <= MaxReasonLength ? reason : $"{reason[..MaxReasonLength]}...";
 
     private static DateTimeOffset Now(HttpContext http) =>
         (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
@@ -138,11 +157,15 @@ internal static partial class PublishEndpoint
     [LoggerMessage(Level = LogLevel.Information, Message = "'{Source}' published scope '{Scope}': {Added} events added, {Changed} changed, {Removed} removed")]
     private static partial void LogPublished(ILogger logger, string scope, string source, int added, int changed, int removed);
 
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "'{Source}' removed events of scope '{Scope}', so rules on them no longer run: {Removed}. Removed without having been deprecated: {RemovedWithoutDeprecation}")]
+    private static partial void LogRemoved(ILogger logger, string scope, string source, string removed, string removedWithoutDeprecation);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "'{Source}' couldn't publish scope '{Scope}': {Reason}")]
     private static partial void LogRejected(ILogger logger, string scope, string source, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The catalog store refused what '{Source}' published in scope '{Scope}'")]
-    private static partial void LogRefusedByStore(ILogger logger, Exception exception, string scope, string source);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The catalog store refused what '{Source}' published in scope '{Scope}': {Reason}")]
+    private static partial void LogRefusedByStore(ILogger logger, string scope, string source, string reason);
 
     /// <summary>The endpoint's size limit unless the application sets another one.</summary>
     internal sealed class DefaultSizeLimit : IRequestSizeLimitMetadata

@@ -117,15 +117,23 @@ internal sealed partial class SchemaPublisher(SchemaPublication publication, IHt
 
         if (status == HttpStatusCode.OK)
         {
-            await response.Content.LoadIntoBufferAsync(MaxAnswerLength, cancellationToken).ConfigureAwait(false);
-
             try
             {
+                await response.Content.LoadIntoBufferAsync(MaxAnswerLength, cancellationToken).ConfigureAwait(false);
                 return new Attempt { Result = SchemaPublishResult.Parse(Encoding.UTF8.GetString(await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false))) };
             }
             catch (JsonException)
             {
                 // Something else answered. Its text isn't kept.
+            }
+            catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+            {
+                // It would be as large the next time.
+                return new Attempt
+                {
+                    Problem = "the receiver answered 200, but with more than 4 MB. If that was the publishing endpoint, the schemas are stored and its log has what changed",
+                    Status = status
+                };
             }
         }
 

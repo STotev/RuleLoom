@@ -20,7 +20,9 @@ public sealed class CatalogScopeSnapshot
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentNullException.ThrowIfNull(events);
 
+        // Sets here and in ApplyTo: a scope published over HTTP can have many thousands of events.
         var list = new List<EventSchemaDefinition>();
+        var eventTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var schema in events)
         {
             ArgumentNullException.ThrowIfNull(schema, nameof(events));
@@ -28,7 +30,7 @@ public sealed class CatalogScopeSnapshot
             if (schema.Scope is not null && !string.Equals(schema.Scope, scope, StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException($"Event '{schema.Key}' belongs to another scope than '{scope}'.", nameof(events));
 
-            if (list.Any(e => string.Equals(e.EventType, schema.EventType, StringComparison.OrdinalIgnoreCase)))
+            if (!eventTypes.Add(schema.EventType))
                 throw new ArgumentException($"Event '{schema.EventType}' appears more than once in the snapshot.", nameof(events));
 
             list.Add(schema.WithScope(scope).Published(source, publishedAt));
@@ -88,9 +90,14 @@ public sealed class CatalogScopeSnapshot
         List<string> added = [], changed = [], removed = [];
         var incompatible = new List<IncompatibleChange>();
 
+        // The first one counts if a store returns an event twice.
+        var currentByKey = new Dictionary<EventKey, EventSchemaDefinition>();
+        foreach (var before in current)
+            currentByKey.TryAdd(before.Key, before);
+
         foreach (var schema in Events)
         {
-            var before = current.FirstOrDefault(e => e.Key.Equals(schema.Key));
+            var before = currentByKey.GetValueOrDefault(schema.Key);
 
             if (before is null || before.RemovedAt is not null)
                 added.Add(schema.EventType);
@@ -115,7 +122,9 @@ public sealed class CatalogScopeSnapshot
             }
         }
 
-        foreach (var before in current.Where(e => !Events.Any(s => s.Key.Equals(e.Key))))
+        var published = Events.Select(e => e.Key).ToHashSet();
+
+        foreach (var before in current.Where(e => !published.Contains(e.Key)))
         {
             if (before.RemovedAt is null)
                 removed.Add(before.EventType);

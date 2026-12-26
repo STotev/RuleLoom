@@ -231,6 +231,26 @@ public class ScopeSnapshotTests
         Assert.Contains("defined in code", error.Message);
     }
 
+    // A store of the application's own can return them, e.g. when it tells names apart by case.
+    [Fact]
+    public void ApplyTo_StoredTwice_ComparesWithTheFirst_AndKeepsTheOrder()
+    {
+        EventSchemaDefinition[] stored = [.. Snapshot("orders-service", Monday, Event("Zulu"), Event("OrderPlaced"), Event("Alpha")).Events,
+            Event("ORDERPLACED").WithScope("orders").Published("orders-service", Tuesday), Event("ZULU").WithScope("orders").Published("orders-service", Tuesday)];
+
+        var replacement = Snapshot("orders-service", Wednesday, Event("OrderShipped"), Event("orderPlaced")).ApplyTo(stored);
+
+        Assert.Equal(["OrderShipped"], replacement.Added);
+        Assert.Equal(["orderPlaced"], replacement.Changed);
+        Assert.Equal(["Zulu", "Alpha", "ZULU"], replacement.Removed);
+        Assert.Equal(["OrderShipped", "orderPlaced", "Zulu", "Alpha", "ZULU"], replacement.Events.Select(e => e.EventType));
+
+        replacement = Snapshot("orders-service", Wednesday, Event("OrderPlaced")).ApplyTo(stored);
+
+        Assert.Empty(replacement.Changed);
+        Assert.Equal(Monday, replacement.Events[0].PublishedAt);
+    }
+
     [Fact]
     public void ApplyTo_IgnoresOtherScopes()
     {

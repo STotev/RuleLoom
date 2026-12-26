@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -17,6 +18,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuleLoom.Abstractions;
 using RuleLoom.Extensions.DependencyInjection;
+using RuleLoom.Extensions.DependencyInjection.Tests;
 using RuleLoom.Schemas;
 using RuleLoom.Tests;
 
@@ -263,22 +265,98 @@ public class PublishingTests
     }
 
     // Over a socket, because the server stops reading: without "Expect: 100-continue" the producer would still be sending,
-    // see a broken connection instead of the answer, and try again for ever.
+    // see a broken connection instead of the answer, and try again for ever. By default the client waits one second for the
+    // server's answer before it sends the document anyway, which a slow machine can exceed.
     [Fact]
     public async Task ProducersDocument_LargerThanTheLimit_GetsTheAnswer()
     {
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore());
-        await using var app = builder.Build();
-        app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service"));
-        await app.StartAsync(Ct);
+        await using var app = await StartKestrelAsync(new TestLoggerFactory());
         await using var producer = new ServiceCollection()
-            .AddRuleLoomPublishing(p => p.UseScope("orders").AddEvent<HugeEvent>().ToHttp(new Uri($"{app.Urls.Single()}/rules"))).BuildServiceProvider();
+            .AddRuleLoomPublishing(p => p.UseScope("orders").AddEvent<HugeEvent>().ToHttp(new Uri($"{app.Urls.Single()}/rules"), http => http
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30) })))
+            .BuildServiceProvider();
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.PublishRuleLoomSchemasAsync(Ct));
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, error.StatusCode);
+    }
+
+    // Without a Content-Length, Kestrel is the one that notices.
+    [Fact]
+    public async Task Body_LargerThanTheServersLimit_IsRefused_AndLogged()
+    {
+        var logs = new TestLoggerFactory { MinimumLevel = LogLevel.Warning };
+        await using var app = await StartKestrelAsync(logs, group => group.WithMetadata(new RequestSizeLimitAttribute(200)));
+        using var client = new HttpClient();
+
+        using var response = await client.PutAsync($"{app.Urls.Single()}/rules/scopes/orders",
+            new ContentWithoutLength(Encoding.UTF8.GetBytes(Document("OrderPlaced").PadRight(201))), Ct);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.Equal("The document is too large.", (string?)(await JsonAsync(response))["title"]);
+        Assert.Equal("'orders-service' couldn't publish scope 'orders': The document is too large.", Assert.Single(logs.Entries).Message);
+    }
+
+    [Fact]
+    public async Task ReasonThatQuotesAHugeName_IsShortened()
+    {
+        var name = new string('x', 100_000);
+        await using var receiver = await Receiver.StartAsync(new FailingStore(new ArgumentException($"'{name}' is too long.")));
+
+        using var twice = await receiver.PutAsync("orders", $$"""{ "events": [{ "x-ruleloom-event": "{{name}}" }, { "x-ruleloom-event": "{{name}}" }] }""", "orders-service");
+        using var refused = await receiver.PutAsync("orders", Document(name), "orders-service");
+
+        var detail = (string?)(await JsonAsync(twice))["detail"];
+        Assert.StartsWith("Event 'xxx", detail);
+        Assert.InRange(detail!.Length, 100, 1000);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(2, receiver.Logs.Entries.Count(e => e.Message.Contains("'xxx")));
+        Assert.All(receiver.Logs.Entries, e => Assert.InRange(e.Message.Length, 1, 1000));
+    }
+
+    // The answer with them can be lost, and the retry changes nothing.
+    [Fact]
+    public async Task RemovedEvents_AreNamedInTheReceiversLog()
+    {
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore());
+        await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>().AddEvent<OrderDraftSaved>().AddEvent<OrderArchived>());
+
+        await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
+        await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
+
+        Assert.Equal("'orders-service' removed events of scope 'orders', so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without having been deprecated: OrderArchived",
+            Assert.Single(receiver.Logs.Entries, e => e.Message.Contains("removed events")).Message);
+    }
+
+    [Fact]
+    public async Task ApplicationStarts_AndIsReady_WhileTheReceiverIsDown()
+    {
+        // Bound but not listening, so nothing else gets the port and connections are refused.
+        using var down = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        down.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var clock = new ManualClock(Now);
+        var logs = new TestLoggerFactory { MinimumLevel = LogLevel.Warning };
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services
+            .AddSingleton<TimeProvider>(clock)
+            .AddSingleton<ILoggerFactory>(logs)
+            .AddRuleLoomPublishing(p => p.UseScope("orders").AddEvent<OrderPlaced>().ToHttp(new Uri($"http://{down.LocalEndPoint}/rules")))
+            .AddHealthChecks();
+        await using var app = builder.Build();
+        app.MapHealthChecks("/health/ready");
+
+        await app.StartAsync(Ct);
+
+        while ((await clock.NextTimerAsync()).DueTime == TimeSpan.FromSeconds(30))
+        {
+            // The attempt's timeout. The next timer is the wait after it failed.
+        }
+
+        Assert.Contains("couldn't be published", Assert.Single(logs.Entries).Message);
+        Assert.Equal("Healthy", await app.GetTestClient().GetStringAsync("/health/ready", Ct));
+        Assert.False(app.Lifetime.ApplicationStopping.IsCancellationRequested);
+        await app.StopAsync(Ct);
     }
 
     [Fact]
@@ -368,7 +446,7 @@ public class PublishingTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.DoesNotContain("Secret", await response.Content.ReadAsStringAsync(Ct));
-        Assert.Contains(receiver.Logs.Entries, e => e.Message == "The catalog store refused what 'orders-service' published in scope 'orders'");
+        Assert.Contains(receiver.Logs.Entries, e => e.Message == "The catalog store refused what 'orders-service' published in scope 'orders': Column Secret is too short.");
     }
 
     [Fact]
@@ -420,6 +498,18 @@ public class PublishingTests
         await using var app = WebApplication.CreateBuilder().Build();
 
         Assert.Throws<InvalidOperationException>(() => app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service")));
+    }
+
+    private static async Task<WebApplication> StartKestrelAsync(TestLoggerFactory logs, Action<RouteGroupBuilder>? group = null)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs);
+        var app = builder.Build();
+        var publishing = app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service"));
+        group?.Invoke(publishing);
+        await app.StartAsync(Ct);
+        return app;
     }
 
     private static string Document(string eventType, string? scope = null)

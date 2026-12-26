@@ -43,7 +43,7 @@ The scope is stored as the URL spells it. That's the spelling the function has a
 | Status | When |
 |---|---|
 | `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
-| `400` | Not a catalog document, no events, an event of another scope, other sections, or refused by the store (a name that is too long) |
+| `400` | Not a catalog document, no events, an event of another scope, other sections, or refused by the store (a name that is too long or contains a NUL character) |
 | `401` | From the app's authentication. Also when the function refuses a caller that isn't authenticated |
 | `403` | The function refuses an authenticated caller |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
@@ -70,12 +70,17 @@ Errors are problem details. They describe the request and never stored data: a `
 not who. The receiver logs the owner. Anything unexpected, such as a database failure, isn't caught, so it becomes the app's
 usual `500` and stores nothing.
 
-An `ArgumentException` from the store is a `400`, because that's how the EF Core store refuses names over 256 characters. A
-`500` would make producers retry forever. The answer doesn't include its message; the receiver's log does.
+An `ArgumentException` from the store is a `400`, because that's how the EF Core store refuses names over 256 characters and
+names with a NUL character, which PostgreSQL can't store. A `500` would make producers retry forever. The answer doesn't
+include its message; the receiver's log does.
 
-**Size limit.** 4 MB, hundreds of large events. The endpoint counts the bytes itself, so it also holds for requests without
-a `Content-Length` and on every server. An app changes it with ASP.NET Core's own metadata, for example
-`.WithMetadata(new RequestSizeLimitAttribute(20_000_000))` on the returned group. No RuleLoom option.
+**Size limit.** 4 MB, hundreds of large events. The endpoint counts the bytes itself, so it also holds for requests without a
+`Content-Length` and on every server. A `413` that the server itself raises gets the same answer and log entry. An app
+changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(20_000_000))` on the
+returned group. No RuleLoom option.
+
+**Large scopes.** 4 MB can hold 140,000 minimal events. The snapshot, its comparison with the stored events and the answer
+look events up by `EventKey` instead of comparing every pair, which would hold the store's lock for minutes.
 
 **Two callers at once.** The store applies one after the other. Two sources that claim the same new scope: the first one
 owns it and the other gets `409`.
@@ -116,12 +121,17 @@ pipelines print unhandled exceptions.
 
 - A `PUT` of the same bytes each time, through a named `IHttpClientFactory` client, with `Expect: 100-continue`. So a refused
   caller doesn't send the document, and a `413` arrives as such. Without it, Kestrel closes the connection while a large
-  document is still being sent, which looks like a network error and would be retried forever.
+  document is still being sent, which looks like a network error and would be retried forever. `HttpClient` waits one second
+  for the receiver's answer before it sends the document anyway. A proxy that answers `417` is a permanent failure; the guide
+  says so.
 - **30 seconds**, answer included, measured with the app's `TimeProvider`. A shorter `HttpClient.Timeout` set by the app
   applies too.
 - **Redirects aren't followed.** `HttpClient` would send custom headers, such as an API key, to the new address and turn some
   `PUT`s into `GET`s. Cookies aren't kept either.
-- At most 4 MB of an answer is read, and only of a `200`.
+- At most 4 MB of an answer is read, and only of a `200`. A larger one is a permanent failure: it would be as large the next
+  time.
+- **Incompatible changes that can't be read are skipped**, so an older producer accepts the answer of a newer receiver that knows
+  more field types. They're informational, and `SchemaChanges` treats stored ones the same way. The five lists are required.
 
 | Outcome | Treated as |
 |---|---|
@@ -143,9 +153,11 @@ ends a wait or an attempt at once, without logging a failure.
 ### Several instances
 
 Every instance publishes when it starts. The same schemas change nothing, so the second answer is empty. Different ones
-replace each other and the last one wins. During a rolling deployment an old instance that restarts publishes its older
-schemas, which can remove a new event until a new instance starts. The guide says so, and recommends the one-off call from the
-pipeline with `PublishOnlyOnDemand()` where that matters.
+replace each other and the last one wins. During a rolling deployment an old instance can publish its older schemas after a new
+one: when it restarts, or when it was waiting for its next attempt, up to 5 minutes or an hour with `Retry-After`. That can
+remove a new event until a new instance starts, and nothing corrects it if all of them already have. The guide says so, with the
+remedy: restart one new instance or make the one-off call after the rollout. It recommends the call from the pipeline with
+`PublishOnlyOnDemand()` where that matters.
 
 ### Logging
 
@@ -154,7 +166,7 @@ Category `RuleLoom.Publishing`, on both sides.
 | Level | Producer | Receiver |
 |---|---|---|
 | Information | Published, with the added and changed events | Published, by whom, with counts |
-| Warning | The removed events, and which weren't deprecated; the incompatible changes; a temporary failure and the next attempt | A refused document or a conflict, with the reason |
+| Warning | The removed events, and which weren't deprecated; the incompatible changes; a temporary failure and the next attempt | The removed events, and which weren't deprecated; a refused document or a conflict, with the reason |
 | Error | A permanent failure | |
 
 Never logged: headers, tokens, bodies.
@@ -164,7 +176,10 @@ Never logged: headers, tokens, bodies.
 - Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
 - An exception is logged by its type. Its message is added only if it's a network error of .NET itself. Others can contain a
   token: a header with a line break fails with a `FormatException` that quotes it.
-- The receiver's reason for a `400` can name an event or a field. It never contains the body. Refused callers aren't logged,
+- The receiver names removed events too, because the producer never learns of them when the answer is lost: the retry changes
+  nothing.
+- The receiver's reason for a `400` can name an event or a field. It never contains the body, and it's cut after 500 characters
+  in the log and in the answer, because a name can be as long as the document. Refused callers aren't logged,
   since an anonymous caller chooses the scope in the URL.
 
 ## Public API
@@ -204,4 +219,4 @@ receiver's own catalog right after a publish (its next check does), a sample.
 
 ## Deviations
 
-None.
+- The issue's roadmap and vision updates aren't part of this change. They follow in a separate documentation PR.

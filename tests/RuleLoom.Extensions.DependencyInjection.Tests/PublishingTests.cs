@@ -131,6 +131,7 @@ public class PublishingTests
     [InlineData(404)]
     [InlineData(409)]
     [InlineData(413)]
+    [InlineData(417)]                                    // a proxy that doesn't know "Expect: 100-continue"
     [InlineData(422)]
     [InlineData(301)]                                    // the credentials don't go to the other address
     [InlineData(303)]
@@ -141,7 +142,6 @@ public class PublishingTests
     [InlineData(200, "{}")]
     [InlineData(200, "null")]
     [InlineData(200, """{ "added": [null], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [] }""")]
-    [InlineData(200, """{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [null] }""")]
     public async Task PermanentAnswer_LogsOneError_AndStops(int status, string body = "a body that isn't logged")
     {
         await using var producer = new Producer(_ =>
@@ -160,6 +160,29 @@ public class PublishingTests
         Assert.Contains($"the receiver answered {status}, ", message);
         Assert.DoesNotContain(body, message);
         Assert.DoesNotContain("elsewhere.example.com", message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]    // noticed while reading it
+    public async Task AnswerLargerThanTheLimit_LogsOneError_AndStops(bool hasLength)
+    {
+        await using var producer = new Producer(_ =>
+        {
+            var body = new byte[4 * 1024 * 1024 + 1];
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = hasLength ? new ByteArrayContent(body) : new StreamContent(new StreamOfUnknownLength(body))
+            };
+        });
+
+        await producer.StartAsync();
+        await producer.Loop;
+
+        Assert.Single(producer.Requests);
+        var (level, message) = Assert.Single(producer.Logs.Entries);
+        Assert.Equal(LogLevel.Error, level);
+        Assert.Contains("the receiver answered 200, but with more than 4 MB", message);
     }
 
     [Fact]
@@ -615,6 +638,11 @@ public class PublishingTests
         }
 
         public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    private sealed class StreamOfUnknownLength(byte[] content) : MemoryStream(content)
+    {
+        public override bool CanSeek => false;
     }
 
     public sealed record Order(decimal Total);

@@ -23,6 +23,21 @@ public class SchemaPublishResultTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Json), JsonNode.Parse(result.ToJson())), result.ToJson());
     }
 
+    [Fact]
+    public void Parse_AnswerOfANewerReceiver_SkipsTheChangesItCannotRead()
+    {
+        var result = SchemaPublishResult.Parse("""
+            { "added": ["OrderShipped"], "changed": ["OrderPlaced"], "removed": [], "removedWithoutDeprecation": [], "renamed": [{ "to": "OrderSent" }],
+              "incompatibleChanges": [
+                { "eventType": "OrderPlaced", "path": "total", "from": "number", "to": "money", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" },
+                { "path": "total" }, null, "total", [],
+                { "eventType": "OrderPlaced", "path": "dueOn", "from": "date", "severity": { "level": 2 }, "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" }] }
+            """);
+
+        Assert.Equal(["OrderShipped"], result.Added);
+        Assert.Equal("dueOn", Assert.Single(result.IncompatibleChanges).Path);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("null")]
@@ -30,6 +45,8 @@ public class SchemaPublishResultTests
     [InlineData("{}")]
     [InlineData("""{ "added": null, "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [] }""")]
     [InlineData("""{ "added": [], "changed": [null], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [] }""")]
-    [InlineData("""{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [{ "path": "total" }] }""")]
+    [InlineData("""{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [] }""")]
+    [InlineData("""{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": null }""")]
+    [InlineData("""{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": {} }""")]
     public void Parse_AnythingElse_Throws(string json) => Assert.ThrowsAny<JsonException>(() => SchemaPublishResult.Parse(json));
 }

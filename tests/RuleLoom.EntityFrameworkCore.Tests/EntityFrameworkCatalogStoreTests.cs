@@ -116,6 +116,20 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         Assert.Equal(version, await store.GetVersionAsync(Ct));
     }
 
+    // PostgreSQL can't store it in text.
+    [Fact]
+    public async Task NameWithANulCharacter_IsRejected_AndNothingIsStored()
+    {
+        var store = await CreateStoreAsync();
+        var version = await store.GetVersionAsync(Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("Ok"), Event("Order\0Placed")), cancellationToken: Ct).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(new CatalogDocument { Events = [Event("Ok").WithScope("ord\0ers")] }, Ct).AsTask());
+
+        Assert.Empty((await store.LoadAsync(Ct)).Events);
+        Assert.Equal(version, await store.GetVersionAsync(Ct));
+    }
+
     [Fact]
     public async Task NameTooLong_IsRejected_AndNothingIsStored()
     {
@@ -470,15 +484,17 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         Assert.Equal(RuleExecutionStatus.Matched, Assert.Single(result.Rules).Status);
     }
 
-    [Fact]
-    public async Task PublishedOverHttp_WithANameThatIsTooLong_IsABadRequest_AndNothingIsStored()
+    [Theory]
+    [InlineData(257, "")]
+    [InlineData(1, "\0")]
+    public async Task PublishedOverHttp_WithANameThatCannotBeStored_IsABadRequest_AndNothingIsStored(int length, string end)
     {
         await CreateTablesAsync<ShopContext>();
         await using var receiver = await StartReceiverAsync();
         var version = await Store(Host<ShopContext>()).GetVersionAsync(Ct);
 
         using var response = await receiver.GetTestClient().PutAsync("/rules/scopes/orders", new StringContent(
-            new CatalogDocument { Events = [Event("Ok"), Event(new string('x', 257))] }.ToJson(), Encoding.UTF8, "application/json"), Ct);
+            new CatalogDocument { Events = [Event("Ok"), Event(new string('x', length) + end)] }.ToJson(), Encoding.UTF8, "application/json"), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(version, await Store(Host<ShopContext>()).GetVersionAsync(Ct));
