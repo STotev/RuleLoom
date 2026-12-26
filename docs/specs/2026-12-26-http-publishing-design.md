@@ -1,0 +1,207 @@
+# Publishing a scope's schemas over HTTP
+
+**Issue** [#194](https://github.com/STotev/RuleLoom/issues/194) in [#190](https://github.com/STotev/RuleLoom/issues/190).
+Builds on [scope snapshots](2026-11-29-scope-snapshots-design.md), [refresh](2026-12-25-catalog-refresh-design.md),
+[incompatible changes](2026-12-25-incompatible-changes-design.md), [deprecation](2026-12-26-deprecation-design.md) and the
+[EF Core store](2026-12-26-ef-core-catalog-store-design.md).
+**Breaking:** no.
+
+## Problem
+
+A service that only raises events has no supported way to send its schemas to the service that runs the rules. Every
+consumer would write its own endpoint, client, retries and ownership checks.
+
+## Receiver
+
+`RuleLoom.AspNetCore`, separate from `MapRuleLoom`:
+
+```csharp
+app.MapRuleLoomPublishing("/rules", async (http, scope) =>
+        await CanPublish(http.User, scope) ? http.User.FindFirst("client_id")?.Value : null)
+   .RequireAuthorization("schema-publishers");
+```
+
+It maps `PUT {prefix}/scopes/{scope}` and returns the route group, as `MapRuleLoom` does. It needs an `ICatalogStore` in the
+service collection, resolved from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered.
+
+Steps, in this order. Nothing is stored unless all of them succeed:
+
+1. **Authorize.** The function gets the request and the scope from the URL and returns the source, or `null` (or blank) to
+   refuse. It runs before the body is read. It's the only place the source comes from.
+2. **Read the body**, a catalog document (`SchemaCollection.ToJson()`), up to the size limit.
+3. **Check it.** It has at least one event, no content in other sections (`timeZone`, `contexts`, `variables`, `operators`,
+   `actions`, `problems`), and no event of another scope. Scopes are compared like `EventKey` does, ignoring case. An event
+   without a scope is put in the URL's scope, as `CatalogScopeSnapshot` does.
+4. **Apply it**: `ReplaceScopeAsync` with a new `CatalogScopeSnapshot`, stamped with that source and the receiver's
+   `TimeProvider`. `reassignOwner` is never set, so a transfer is only possible in host code. The snapshot's constructor
+   already drops the source, time, removal and recorded changes that the body claims.
+
+The scope is stored as the URL spells it. That's the spelling the function has authorized.
+
+### Answers
+
+| Status | When |
+|---|---|
+| `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
+| `400` | Not a catalog document, no events, an event of another scope, other sections, or refused by the store (a name that is too long) |
+| `401` | From the app's authentication. Also when the function refuses a caller that isn't authenticated |
+| `403` | The function refuses an authenticated caller |
+| `409` | The scope belongs to another source, or has events defined in a host's code |
+| `413` | Larger than the limit |
+
+```json
+{
+  "added": ["OrderShipped"],
+  "changed": ["OrderPlaced"],
+  "removed": ["OrderDraftSaved", "OrderArchived"],
+  "removedWithoutDeprecation": ["OrderArchived"],
+  "incompatibleChanges": [
+    { "eventType": "OrderPlaced", "path": "total", "from": "number", "replacedBy": "grossTotal", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" }
+  ]
+}
+```
+
+- `removedWithoutDeprecation` is how the producer learns which removals weren't announced: the removed events whose last
+  published version wasn't deprecated. The receiver reads it from `ScopeReplacement.Events`; the producer no longer has them.
+- An unchanged retry returns five empty lists.
+- The body always has these names, whatever JSON options the receiving app uses. Producer and receiver share one type.
+
+Errors are problem details. They describe the request and never stored data: a `409` says that the scope has another owner,
+not who. The receiver logs the owner. Anything unexpected, such as a database failure, isn't caught, so it becomes the app's
+usual `500` and stores nothing.
+
+An `ArgumentException` from the store is a `400`, because that's how the EF Core store refuses names over 256 characters. A
+`500` would make producers retry forever. The answer doesn't include its message; the receiver's log does.
+
+**Size limit.** 4 MB, hundreds of large events. The endpoint counts the bytes itself, so it also holds for requests without
+a `Content-Length` and on every server. An app changes it with ASP.NET Core's own metadata, for example
+`.WithMetadata(new RequestSizeLimitAttribute(20_000_000))` on the returned group. No RuleLoom option.
+
+**Two callers at once.** The store applies one after the other. Two sources that claim the same new scope: the first one
+owns it and the other gets `409`.
+
+## Producer
+
+`RuleLoom.Extensions.DependencyInjection`, with or without `AddRuleLoom`:
+
+```csharp
+services.AddRuleLoomPublishing(p => p
+    .UseScope("orders")
+    .AddEvent<OrderPlacedSchema>()
+    .ToHttp(new Uri("https://rules.example.com/rules"), http => { /* headers, handlers */ }));
+```
+
+| Member | |
+|---|---|
+| `UseScope(string)` | Required. A scope that can't be part of a URL path (`.`, `..` or with `/`) is refused |
+| `AddEvent<TSchema>()` | One event. At least one is required |
+| `UseJsonOptions(JsonSerializerOptions)` | The options the events are serialized with, as on `CatalogBuilder`. `JsonSerializerDefaults.Web` unless set, the same default as `EventState.Capture` and `RuleEvent.ToJson` |
+| `ToHttp(Uri, Action<IHttpClientBuilder>?)` | Required. The receiver's prefix, and the client's headers and handlers |
+| `PublishOnlyOnDemand()` | Turns background publishing off |
+
+Like `AddRuleLoom`, every `AddRuleLoomPublishing` call configures the same publication, so modules can each add their events.
+Another scope or a second address throws: events under the wrong scope would remove others. One application publishes one
+scope.
+
+**Startup.** The document is built once, when the host starts. A missing scope, address or event and an invalid schema throw
+there and stop the host, also with `PublishOnlyOnDemand()`. Publishing itself begins once the application has started, in a
+background service. So an instance that fails to start doesn't publish. No failure after that reaches the host.
+
+**`services.PublishRuleLoomSchemasAsync()`** makes one attempt, without retries, and returns the `SchemaPublishResult`. It
+works without a running host, for a deployment pipeline. Any failure is an `HttpRequestException`, with `StatusCode` when the
+receiver answered. An exception from the app's own handlers is named in the message but not attached, for the reason below:
+pipelines print unhandled exceptions.
+
+### One attempt
+
+- A `PUT` of the same bytes each time, through a named `IHttpClientFactory` client, with `Expect: 100-continue`. So a refused
+  caller doesn't send the document, and a `413` arrives as such. Without it, Kestrel closes the connection while a large
+  document is still being sent, which looks like a network error and would be retried forever.
+- **30 seconds**, answer included, measured with the app's `TimeProvider`. A shorter `HttpClient.Timeout` set by the app
+  applies too.
+- **Redirects aren't followed.** `HttpClient` would send custom headers, such as an API key, to the new address and turn some
+  `PUT`s into `GET`s. Cookies aren't kept either.
+- At most 4 MB of an answer is read, and only of a `200`.
+
+| Outcome | Treated as |
+|---|---|
+| `200` with a `SchemaPublishResult` | Published |
+| `408`, `429`, any `5xx`, no connection, no answer in time, any exception from the app's handlers (a token service that is down) | Temporary: retried |
+| Any other `4xx` | Permanent |
+| `3xx` | Permanent: the address is wrong. The log asks for the final one |
+| Another `2xx`, or a `200` with anything else in it | Permanent: a proxy or another application answered, so nothing proves that the schemas were stored |
+
+A permanent failure logs one error and stops until the next start.
+
+### Delays
+
+After the *n*th failure in a row: 2 seconds × 2^(n−1), at most 5 minutes, minus up to 20% at random so that instances spread out.
+`Retry-After`, in seconds or as a date, on any temporary answer can only make that longer, up to **one hour**. A larger value
+counts as an hour: a mistake there must not stop publishing for days. There's no limit on the number of attempts. Shutdown
+ends a wait or an attempt at once, without logging a failure.
+
+### Several instances
+
+Every instance publishes when it starts. The same schemas change nothing, so the second answer is empty. Different ones
+replace each other and the last one wins. During a rolling deployment an old instance that restarts publishes its older
+schemas, which can remove a new event until a new instance starts. The guide says so, and recommends the one-off call from the
+pipeline with `PublishOnlyOnDemand()` where that matters.
+
+### Logging
+
+Category `RuleLoom.Publishing`, on both sides.
+
+| Level | Producer | Receiver |
+|---|---|---|
+| Information | Published, with the added and changed events | Published, by whom, with counts |
+| Warning | The removed events, and which weren't deprecated; the incompatible changes; a temporary failure and the next attempt | A refused document or a conflict, with the reason |
+| Error | A permanent failure | |
+
+Never logged: headers, tokens, bodies.
+
+- `HttpClient`'s own loggers are removed from the client, because they can write headers. An app can add them again.
+- The address can't contain a user, password, query or fragment; `ToHttp` refuses one, without repeating it.
+- Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
+- An exception is logged by its type. Its message is added only if it's a network error of .NET itself. Others can contain a
+  token: a header with a line break fails with a `FormatException` that quotes it.
+- The receiver's reason for a `400` can name an event or a field. It never contains the body. Refused callers aren't logged,
+  since an anonymous caller chooses the scope in the URL.
+
+## Public API
+
+| Package | Members |
+|---|---|
+| `RuleLoom.Schemas` | `SchemaPublishResult`: `Added`, `Changed`, `Removed`, `RemovedWithoutDeprecation`, `IncompatibleChanges`, `ToJson()`, `Parse(string)` |
+| `RuleLoom.Extensions.DependencyInjection` | `AddRuleLoomPublishing`, `PublishRuleLoomSchemasAsync`, `SchemaPublishingBuilder` |
+| `RuleLoom.AspNetCore` | `MapRuleLoomPublishing` |
+
+The result is a portable document, so it's in `RuleLoom.Schemas` with the others, which adds no dependency.
+
+**New dependency:** `Microsoft.Extensions.Http` 10.0.5 (MIT) in `RuleLoom.Extensions.DependencyInjection`.
+
+## Compatibility
+
+Only additions. The catalog document stays at format version 1. A receiver that reads only an older format answers `400`.
+Applications that don't call the new methods behave as before.
+
+## Verification
+
+- Producer and receiver together over `TestServer`: publish, unchanged retry, additive change, removal, reintroduction,
+  another scope untouched, and a running host after a refresh.
+- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope,
+  malformed, empty, other sections, another scope's event, too large with and without `Content-Length`, owned by another
+  source, defined in code. A body with a forged source, time and removal.
+- Retries with a manual clock and a stub handler: delays and their limit, `Retry-After`, each class of answer, the timeout,
+  shutdown during a wait and during an attempt, the one-off call.
+- Logs that contain no secret, checked with secrets in headers, address, bodies and exceptions.
+- The PRD's combined test against PostgreSQL 15 and 19: publish over HTTP, restart the receiver, refresh a running host, and
+  run a rule on state captured with `EventState.Capture`.
+
+## Not in this slice
+
+Built-in API keys, a message-bus publisher, a queue, assembly scanning, several scopes per application, refreshing the
+receiver's own catalog right after a publish (its next check does), a sample.
+
+## Deviations
+
+None.

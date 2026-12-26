@@ -40,3 +40,17 @@ override RuleLoom.Schemas.IncompatibleChange.ToString() -> string!
 static RuleLoom.Schemas.CatalogStoreExtensions.ReassignScopeAsync(this RuleLoom.Schemas.ICatalogStore! store, string! scope, string! newSource, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
 static RuleLoom.Schemas.IncompatibleChange.operator !=(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool
 static RuleLoom.Schemas.IncompatibleChange.operator ==(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool
+RuleLoom.Schemas.SchemaPublishResult
+RuleLoom.Schemas.SchemaPublishResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Added.init -> void
+RuleLoom.Schemas.SchemaPublishResult.Changed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Changed.init -> void
+RuleLoom.Schemas.SchemaPublishResult.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.SchemaPublishResult.IncompatibleChanges.init -> void
+RuleLoom.Schemas.SchemaPublishResult.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Removed.init -> void
+RuleLoom.Schemas.SchemaPublishResult.RemovedWithoutDeprecation.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.RemovedWithoutDeprecation.init -> void
+RuleLoom.Schemas.SchemaPublishResult.SchemaPublishResult() -> void
+RuleLoom.Schemas.SchemaPublishResult.ToJson() -> string!
+static RuleLoom.Schemas.SchemaPublishResult.Parse(string! json) -> RuleLoom.Schemas.SchemaPublishResult!

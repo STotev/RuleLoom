@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-      <Description>Microsoft.Extensions.DependencyInjection integration for RuleLoom: services.AddRuleLoom(...) registers the engine, validator and catalog (events, context providers, operators, actions).</Description>
+      <Description>Microsoft.Extensions.DependencyInjection integration for RuleLoom: services.AddRuleLoom(...) registers the engine, validator and catalog (events, context providers, operators, actions). services.AddRuleLoomPublishing(...) publishes event schemas to another service.</Description>
       <PackageTags>rules;rule-engine;business-rules;dependency-injection</PackageTags>
     </PropertyGroup>
 
@@ -13,5 +13,6 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
     </ItemGroup>
 </Project>

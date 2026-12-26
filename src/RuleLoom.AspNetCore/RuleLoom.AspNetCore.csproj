@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-      <Description>ASP.NET Core endpoints for RuleLoom: app.MapRuleLoom("/rules") serves the catalog document and validates rules for a rule-authoring UI.</Description>
+      <Description>ASP.NET Core endpoints for RuleLoom: app.MapRuleLoom("/rules") serves the catalog document and validates rules for a rule-authoring UI; app.MapRuleLoomPublishing(...) receives the event schemas other services publish.</Description>
       <PackageTags>rules;rule-engine;business-rules;aspnetcore</PackageTags>
     </PropertyGroup>
 

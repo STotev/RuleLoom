@@ -1,0 +1,633 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using RuleLoom.Schemas;
+using RuleLoom.Tests;
+
+namespace RuleLoom.Extensions.DependencyInjection.Tests;
+
+// The producer alone, with a receiver that answers what the test says and a clock the test controls. Together with the real
+// endpoint it's tested in RuleLoom.AspNetCore.Tests.
+public class PublishingTests
+{
+    private const string Token = "s3cret-token";
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task HostStart_SendsTheScopesDocument()
+    {
+        await using var producer = new Producer(_ => Published());
+
+        await producer.StartAsync();
+        await producer.Loop;
+
+        var request = Assert.Single(producer.Requests);
+        Assert.Equal((HttpMethod.Put, "https://rules.example.com/rules/scopes/orders", $"Bearer {Token}"), (request.Method, request.Address, request.Authorization));
+        Assert.Equal(new SchemaCollection().UseScope("orders").Add<OrderPlacedSchema>().ToJson(), request.Body);
+        Assert.Equal("Published the schemas of scope 'orders' to https://rules.example.com/rules/scopes/orders. Added: OrderPlaced. Changed: none",
+            Assert.Single(producer.Logs.Entries).Message);
+    }
+
+    [Fact]
+    public async Task TemporaryFailures_AreRetried_WithDelaysThatGrowToFiveMinutes()
+    {
+        const int Failures = 12;
+        await using var producer = new Producer(attempt => attempt switch
+        {
+            > Failures => Published(),
+            _ when attempt % 3 == 0 => throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused"),
+            _ => Answer(HttpStatusCode.ServiceUnavailable)
+        });
+        await producer.StartAsync();
+
+        foreach (var expected in (int[])[2, 4, 8, 16, 32, 64, 128, 256, 300, 300, 300, 300])
+        {
+            var delay = await producer.NextDelayAsync();
+            Assert.InRange(delay.DueTime.TotalSeconds, expected * 0.8, expected);
+            delay.Elapse();
+        }
+
+        await producer.Loop;
+        Assert.Equal(Failures + 1, producer.Requests.Count);
+        Assert.Single(producer.Requests.Select(r => r.Body).Distinct());
+        Assert.Equal(Failures, producer.Logs.Entries.Count(e => e.Level == LogLevel.Warning));
+        Assert.Contains(producer.Logs.Entries, e => e.Message.Contains("Connection refused"));
+        Assert.Contains(producer.Logs.Entries, e => e.Message.Contains("answered 503"));
+        Assert.DoesNotContain(producer.Logs.Entries, e => e.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task Delays_AreSpreadOut()
+    {
+        var delays = new HashSet<TimeSpan>();
+        for (var i = 0; i < 10; i++)
+        {
+            await using var producer = new Producer(_ => Answer(HttpStatusCode.ServiceUnavailable));
+            await producer.StartAsync();
+            delays.Add((await producer.NextDelayAsync()).DueTime);
+        }
+
+        Assert.True(delays.Count > 1, "Instances that start together would retry together.");
+    }
+
+    [Theory]
+    [InlineData("120", 120, 120)]
+    [InlineData("Sat, 26 Dec 2026 09:02:00 GMT", 120, 120)]
+    [InlineData("3600", 3600, 3600)]
+    [InlineData("3601", 3600, 3600)]                               // at most an hour
+    [InlineData("2147483647", 3600, 3600)]
+    [InlineData("Fri, 31 Dec 9999 23:59:59 GMT", 3600, 3600)]
+    [InlineData("0", 1.6, 2)]                                      // never less than the own delay
+    [InlineData("Sat, 26 Dec 2026 08:00:00 GMT", 1.6, 2)]
+    [InlineData("soon", 1.6, 2)]
+    public async Task RetryAfter_CanOnlyMakeTheDelayLonger(string retryAfter, double from, double to)
+    {
+        await using var producer = new Producer(attempt =>
+        {
+            if (attempt > 1)
+                return Published();
+            var response = Answer(HttpStatusCode.TooManyRequests);
+            response.Headers.TryAddWithoutValidation("Retry-After", retryAfter);
+            return response;
+        });
+        await producer.StartAsync();
+
+        var delay = await producer.NextDelayAsync();
+
+        Assert.InRange(delay.DueTime.TotalSeconds, from, to);
+        Assert.Single(producer.Requests);
+        delay.Elapse();
+        await producer.Loop;
+        Assert.Equal(2, producer.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(408)]
+    [InlineData(429)]
+    [InlineData(500)]
+    [InlineData(502)]
+    [InlineData(504)]
+    public async Task TemporaryAnswer_IsRetried(int status)
+    {
+        await using var producer = new Producer(attempt => attempt == 1 ? Answer((HttpStatusCode)status) : Published());
+        await producer.StartAsync();
+
+        (await producer.NextDelayAsync()).Elapse();
+        await producer.Loop;
+
+        Assert.Equal(2, producer.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(404)]
+    [InlineData(409)]
+    [InlineData(413)]
+    [InlineData(422)]
+    [InlineData(301)]                                    // the credentials don't go to the other address
+    [InlineData(303)]
+    [InlineData(307)]
+    [InlineData(202)]                                    // accepted by something that isn't the endpoint
+    [InlineData(204)]
+    [InlineData(200, "<html>Sign in</html>")]
+    [InlineData(200, "{}")]
+    [InlineData(200, "null")]
+    [InlineData(200, """{ "added": [null], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [] }""")]
+    [InlineData(200, """{ "added": [], "changed": [], "removed": [], "removedWithoutDeprecation": [], "incompatibleChanges": [null] }""")]
+    public async Task PermanentAnswer_LogsOneError_AndStops(int status, string body = "a body that isn't logged")
+    {
+        await using var producer = new Producer(_ =>
+        {
+            var response = Answer((HttpStatusCode)status, body);
+            response.Headers.Location = new Uri("https://elsewhere.example.com/");
+            return response;
+        });
+
+        await producer.StartAsync();
+        await producer.Loop;
+
+        Assert.Single(producer.Requests);
+        var (level, message) = Assert.Single(producer.Logs.Entries);
+        Assert.Equal(LogLevel.Error, level);
+        Assert.Contains($"the receiver answered {status}, ", message);
+        Assert.DoesNotContain(body, message);
+        Assert.DoesNotContain("elsewhere.example.com", message);
+    }
+
+    [Fact]
+    public async Task NoAnswer_TimesOutAfterThirtySeconds_AndIsRetried()
+    {
+        await using var producer = new Producer(async (attempt, token) =>
+        {
+            if (attempt == 1)
+                await Task.Delay(Timeout.Infinite, token);
+            return Published();
+        });
+        await producer.StartAsync();
+
+        var timeout = await producer.Clock.NextTimerAsync();
+        Assert.Equal(TimeSpan.FromSeconds(30), timeout.DueTime);
+        await producer.WaitForRequestAsync();
+        timeout.Elapse();
+        (await producer.NextDelayAsync()).Elapse();
+        await producer.Loop;
+
+        Assert.Equal(2, producer.Requests.Count);
+        Assert.Contains("there was no answer in time", producer.Logs.Entries.First().Message);
+    }
+
+    [Fact]
+    public async Task AnswerThatStopsHalfway_TimesOutToo()
+    {
+        await using var producer = new Producer(attempt => attempt == 1
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new HangingStream()) }
+            : Published());
+        await producer.StartAsync();
+        var timeout = await producer.Clock.NextTimerAsync();
+        await producer.WaitForRequestAsync();
+
+        timeout.Elapse();
+        (await producer.NextDelayAsync()).Elapse();
+        await producer.Loop;
+
+        Assert.Equal(2, producer.Requests.Count);
+    }
+
+    [Fact]
+    public async Task HostStop_WhileWaiting_EndsWithoutAnotherAttempt()
+    {
+        await using var producer = new Producer(_ => Answer(HttpStatusCode.ServiceUnavailable));
+        await producer.StartAsync();
+        var delay = await producer.NextDelayAsync();
+
+        await producer.StopAsync();
+        delay.Elapse();
+
+        Assert.True(producer.Loop.IsCompletedSuccessfully);
+        Assert.Single(producer.Requests);
+        Assert.Single(producer.Logs.Entries);   // the attempt's warning
+    }
+
+    [Fact]
+    public async Task HostStop_DuringAnAttempt_CancelsIt_AndLogsNoFailure()
+    {
+        await using var producer = new Producer(async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return Published();
+        });
+        await producer.StartAsync();
+        await producer.WaitForRequestAsync();
+
+        await producer.StopAsync();
+
+        Assert.True(producer.Loop.IsCompletedSuccessfully);
+        Assert.Empty(producer.Logs.Entries);
+    }
+
+    [Fact]
+    public async Task ApplicationThatDoesNotFinishStarting_PublishesNothing()
+    {
+        using var lifetime = new Lifetime();
+        await using var producer = new Producer(_ => Published(), services: s => s.AddSingleton<IHostApplicationLifetime>(lifetime));
+        await producer.StartAsync();
+        await lifetime.Awaited.WaitAsync(TimeSpan.FromSeconds(30), Ct);   // a loop stopped before it runs is cancelled instead
+
+        await producer.StopAsync();
+
+        Assert.True(producer.Loop.IsCompletedSuccessfully);
+        Assert.Empty(producer.Requests);
+    }
+
+    [Fact]
+    public async Task ApplicationStarted_Publishes()
+    {
+        using var lifetime = new Lifetime();
+        await using var producer = new Producer(_ => Published(), services: s => s.AddSingleton<IHostApplicationLifetime>(lifetime));
+        await producer.StartAsync();
+
+        lifetime.Start();
+        await producer.Loop;
+
+        Assert.Single(producer.Requests);
+    }
+
+    [Fact]
+    public async Task RemovedEventsAndIncompatibleChanges_AreWarnings()
+    {
+        await using var producer = new Producer(_ => Answer(HttpStatusCode.OK, """
+            { "added": [], "changed": ["OrderPlaced"], "removed": ["OrderDraftSaved", "OrderArchived"], "removedWithoutDeprecation": ["OrderArchived"],
+              "incompatibleChanges": [
+                { "eventType": "OrderPlaced", "path": "total", "from": "number", "to": "string", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" },
+                { "eventType": "OrderPlaced", "path": "customer.tier", "from": "string", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" }] }
+            """));
+
+        await producer.StartAsync();
+        await producer.Loop;
+
+        Assert.Equal(
+        [
+            "Publishing scope 'orders' removed events, so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without having been deprecated: OrderArchived",
+            "Publishing scope 'orders' changed fields in ways that existing rules may not work with: OrderPlaced total (Number to String), OrderPlaced customer.tier (String to removed)"
+        ], producer.Logs.Entries.Where(e => e.Level == LogLevel.Warning).Select(e => e.Message));
+    }
+
+    [Fact]
+    public async Task ExceptionThatQuotesAToken_IsRetried_AndNeverLogged()
+    {
+        // What HttpClient throws for a header with a line break: its message contains the value.
+        var quoting = Assert.Throws<FormatException>(() => new HttpClient().DefaultRequestHeaders.Add("Authorization", $"Bearer {Token}\n"));
+        Assert.Contains(Token, quoting.Message);
+        await using var producer = new Producer(attempt => attempt switch
+        {
+            1 => throw quoting,
+            2 => throw new HttpRequestException($"The token service refused {Token}."),
+            _ => Answer(HttpStatusCode.BadRequest, Token)
+        });
+        await producer.StartAsync();
+
+        (await producer.NextDelayAsync()).Elapse();
+        (await producer.NextDelayAsync()).Elapse();
+        await producer.Loop;
+
+        Assert.Equal(3, producer.Logs.Entries.Count);
+        Assert.Contains("System.FormatException was thrown", producer.Logs.Entries.First().Message);
+        AssertNoSecret(producer);
+    }
+
+    [Fact]
+    public async Task Logs_AtEveryLevel_ContainNoCredentials()
+    {
+        await using var producer = new Producer(attempt => attempt == 1 ? Answer(HttpStatusCode.ServiceUnavailable, Token) : Published(), minimumLevel: LogLevel.Trace);
+        await producer.StartAsync();
+
+        (await producer.NextDelayAsync()).Elapse();
+        await producer.Loop;
+
+        Assert.Equal(2, producer.Logs.Entries.Count);   // none from HttpClient, which logs headers
+        AssertNoSecret(producer);
+    }
+
+    [Fact]
+    public async Task OnDemand_HostPublishesNothing_AndTheCallPublishesOnce()
+    {
+        await using var producer = new Producer(_ => Published(), p => p.PublishOnlyOnDemand());
+
+        await producer.StartAsync();
+        Assert.Empty(producer.Requests);
+        var result = await producer.Services.PublishRuleLoomSchemasAsync(Ct);
+
+        Assert.Equal(["OrderPlaced"], result.Added);
+        Assert.Single(producer.Requests);
+        Assert.Equal(LogLevel.Information, Assert.Single(producer.Logs.Entries).Level);
+    }
+
+    [Theory]
+    [InlineData(503)]
+    [InlineData(409)]
+    [InlineData(200)]
+    public async Task OnDemand_Failure_Throws_WithoutARetry(int status)
+    {
+        await using var producer = new Producer(_ => Answer((HttpStatusCode)status, Token));
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+
+        Assert.Equal(status, (int?)error.StatusCode);
+        Assert.StartsWith("The schemas of scope 'orders' couldn't be published to https://rules.example.com/rules/scopes/orders: the receiver answered", error.Message);
+        Assert.DoesNotContain(Token, error.ToString());
+        Assert.Single(producer.Requests);
+        Assert.Equal(TimeSpan.FromSeconds(30), (await producer.Clock.NextTimerAsync()).DueTime);
+        Assert.False(producer.Clock.HasTimer);   // only the attempt's timeout
+    }
+
+    [Fact]
+    public async Task OnDemand_NoAnswer_TimesOut()
+    {
+        await using var producer = new Producer(async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return Published();
+        });
+        var publish = producer.Services.PublishRuleLoomSchemasAsync(Ct);
+        await producer.WaitForRequestAsync();
+
+        (await producer.Clock.NextTimerAsync()).Elapse();
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => publish);
+        Assert.Null(error.StatusCode);
+        Assert.Contains("no answer in time", error.Message);
+    }
+
+    [Fact]
+    public async Task OnDemand_NetworkError_KeepsIt_AndAnyOtherExceptionIsOnlyNamed()
+    {
+        var refused = new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused");
+        await using var producer = new Producer(attempt => throw (attempt == 1 ? refused : new FormatException($"Bearer {Token}")));
+
+        var network = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+        var other = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+
+        Assert.Same(refused, network.InnerException);
+        Assert.Contains("System.FormatException", other.Message);
+        Assert.DoesNotContain(Token, other.ToString());
+    }
+
+    [Fact]
+    public async Task OnDemand_Cancelled_IsNotAFailure()
+    {
+        await using var producer = new Producer(async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return Published();
+        });
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var publish = producer.Services.PublishRuleLoomSchemasAsync(cancellation.Token);
+        await producer.WaitForRequestAsync();
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => publish);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]     // also when it doesn't publish
+    public async Task InvalidConfiguration_FailsStartupAndTheCall(bool onDemand)
+    {
+        await FailsAsync("No scope to publish", p => p.AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com")));
+        await FailsAsync("Nowhere to publish the scope 'orders' to", p => p.UseScope("orders").AddEvent<OrderPlacedSchema>());
+        await FailsAsync("No events to publish in the scope 'orders'", p => p.UseScope("orders").ToHttp(new Uri("https://rules.example.com")));
+        await FailsAsync("NamelessSchema doesn't name its event", p => p.UseScope("orders").AddEvent<NamelessSchema>().ToHttp(new Uri("https://rules.example.com")));
+        await FailsAsync("appears more than once", p => p.UseScope("orders").AddEvent<OrderPlacedSchema>().AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com")));
+
+        async Task FailsAsync(string message, Action<SchemaPublishingBuilder> configure)
+        {
+            await using var services = AddRuleLoomTests.Build(new ServiceCollection().AddRuleLoomPublishing(p =>
+            {
+                configure(p);
+                if (onDemand)
+                    p.PublishOnlyOnDemand();
+            }));
+
+            var startup = await Assert.ThrowsAsync<InvalidOperationException>(() => Assert.Single(services.GetServices<IHostedService>()).StartAsync(Ct));
+            var call = await Assert.ThrowsAsync<InvalidOperationException>(() => services.PublishRuleLoomSchemasAsync(Ct));
+
+            Assert.Contains(message, startup.Message);
+            Assert.Contains(message, call.Message);
+        }
+    }
+
+    [Fact]
+    public async Task SeveralCalls_ConfigureOnePublication()
+    {
+        await using var producer = new Producer(_ => Published(), services: s => s
+            .AddRuleLoomPublishing(p => p.UseScope("ORDERS").AddEvent<OrderShippedSchema>())
+            .AddRuleLoom());
+
+        await producer.Services.PublishRuleLoomSchemasAsync(Ct);
+
+        Assert.Equal(["OrderPlaced", "OrderShipped"], CatalogDocument.Parse(Assert.Single(producer.Requests).Body).Events.Select(e => e.EventType));
+    }
+
+    [Fact]
+    public void AnotherScopeOrAddress_Throws()
+    {
+        new ServiceCollection().AddRuleLoomPublishing(p =>
+        {
+            p.UseScope("orders").ToHttp(new Uri("https://rules.example.com/rules"));
+
+            Assert.Throws<InvalidOperationException>(() => p.UseScope("payments"));
+            Assert.Throws<InvalidOperationException>(() => p.ToHttp(new Uri("https://other.example.com/rules")));
+        });
+    }
+
+    [Theory]
+    [InlineData("/rules")]
+    [InlineData("ftp://rules.example.com")]
+    [InlineData("https://orders:s3cret-token@rules.example.com/rules")]
+    [InlineData("https://rules.example.com/rules?key=s3cret-token")]
+    [InlineData("https://rules.example.com/rules#s3cret-token")]
+    public void AddressThatCannotBeLogged_Throws_WithoutRepeatingIt(string address)
+    {
+        new ServiceCollection().AddRuleLoomPublishing(p =>
+        {
+            var error = Assert.Throws<ArgumentException>(() => p.ToHttp(new Uri(address, UriKind.RelativeOrAbsolute)));
+            Assert.DoesNotContain(Token, error.Message);
+        });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("orders/eu")]
+    public void ScopeThatCannotBeInAUrl_Throws(string scope) =>
+        new ServiceCollection().AddRuleLoomPublishing(p => Assert.Throws<ArgumentException>(() => p.UseScope(scope)));
+
+    [Fact]
+    public async Task Publish_WithoutRegistration_Throws()
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.PublishRuleLoomSchemasAsync(Ct));
+    }
+
+    [Fact]
+    public async Task DefaultHandler_DoesNotFollowRedirects_OrKeepCookies()
+    {
+        await using var services = new ServiceCollection()
+            .AddRuleLoomPublishing(p => p.ToHttp(new Uri("https://rules.example.com/rules"))).BuildServiceProvider();
+
+        var handler = services.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("RuleLoom.Publishing");
+        while (handler is DelegatingHandler { InnerHandler: { } inner })
+            handler = inner;
+
+        var sockets = Assert.IsType<SocketsHttpHandler>(handler);
+        Assert.False(sockets.AllowAutoRedirect || sockets.UseCookies);
+    }
+
+    private static void AssertNoSecret(Producer producer)
+    {
+        Assert.DoesNotContain(producer.Logs.Entries, e => e.Message.Contains(Token));
+        Assert.DoesNotContain(producer.Logs.Values, v => v.Values.Any(value => value?.ToString()?.Contains(Token) == true));
+    }
+
+    private static HttpResponseMessage Published() => Answer(HttpStatusCode.OK,
+        new SchemaPublishResult { Added = ["OrderPlaced"], Changed = [], Removed = [], RemovedWithoutDeprecation = [], IncompatibleChanges = [] }.ToJson());
+
+    private static HttpResponseMessage Answer(HttpStatusCode status, string body = "") =>
+        new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    // An application that publishes the scope "orders" to a receiver that answers with "answer", given the attempt's number.
+    private sealed class Producer : IAsyncDisposable
+    {
+        private readonly Receiver _receiver;
+
+        public Producer(Func<int, HttpResponseMessage> answer, Action<SchemaPublishingBuilder>? configure = null, Action<IServiceCollection>? services = null,
+            LogLevel minimumLevel = LogLevel.Information) : this((attempt, _) => Task.FromResult(answer(attempt)), configure, services, minimumLevel)
+        {
+        }
+
+        public Producer(Func<int, CancellationToken, Task<HttpResponseMessage>> answer, Action<SchemaPublishingBuilder>? configure = null,
+            Action<IServiceCollection>? services = null, LogLevel minimumLevel = LogLevel.Information)
+        {
+            _receiver = new Receiver(answer);
+            Logs = new TestLoggerFactory { MinimumLevel = minimumLevel };
+            var collection = new ServiceCollection()
+                .AddSingleton<TimeProvider>(Clock)
+                .AddSingleton<ILoggerFactory>(Logs)
+                .AddRuleLoomPublishing(p =>
+                {
+                    p.UseScope("orders").AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com/rules"), http => http
+                        .ConfigurePrimaryHttpMessageHandler(() => _receiver)
+                        .ConfigureHttpClient(c => c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token)));
+                    configure?.Invoke(p);
+                });
+            services?.Invoke(collection);
+            Services = AddRuleLoomTests.Build(collection);
+        }
+
+        public ServiceProvider Services { get; }
+
+        public ManualClock Clock { get; } = new(Now);
+
+        public TestLoggerFactory Logs { get; }
+
+        public List<Sent> Requests => _receiver.Requests;
+
+        public Task Loop => Hosted.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        private BackgroundService Hosted => (BackgroundService)Assert.Single(Services.GetServices<IHostedService>());
+
+        public Task StartAsync() => Hosted.StartAsync(Ct);
+
+        public Task StopAsync() => Hosted.StopAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        // The wait before the next attempt; every attempt also starts a timer for its timeout.
+        public async Task<ManualClock.ManualTimer> NextDelayAsync()
+        {
+            var timer = await Clock.NextTimerAsync();
+            return timer.DueTime == TimeSpan.FromSeconds(30) ? await NextDelayAsync() : timer;
+        }
+
+        public Task WaitForRequestAsync() => _receiver.Received.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
+    }
+
+    private sealed record Sent(HttpMethod Method, string Address, string Authorization, string Body);
+
+    private sealed class Receiver(Func<int, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        public List<Sent> Requests { get; } = [];
+
+        public TaskCompletionSource Received { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(new Sent(request.Method, request.RequestUri!.AbsoluteUri, request.Headers.Authorization!.ToString(),
+                await request.Content!.ReadAsStringAsync(cancellationToken)));
+            Received.TrySetResult();
+            return await answer(Requests.Count, cancellationToken);
+        }
+    }
+
+    private sealed class Lifetime : IHostApplicationLifetime, IDisposable
+    {
+        private readonly CancellationTokenSource _started = new();
+
+        private readonly TaskCompletionSource _awaited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Awaited => _awaited.Task;
+
+        public CancellationToken ApplicationStarted
+        {
+            get
+            {
+                _awaited.TrySetResult();
+                return _started.Token;
+            }
+        }
+
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+
+        public void Start() => _started.Cancel();
+        public void StopApplication() { }
+        public void Dispose() => _started.Dispose();
+    }
+
+    private sealed class HangingStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    public sealed record Order(decimal Total);
+
+    public sealed class OrderPlacedSchema : EventSchema<Order>
+    {
+        public OrderPlacedSchema() => Event("OrderPlaced");
+    }
+
+    public sealed class OrderShippedSchema : EventSchema<Order>
+    {
+        public OrderShippedSchema() => Event("OrderShipped");
+    }
+
+    public sealed class NamelessSchema : EventSchema<Order>;
+}

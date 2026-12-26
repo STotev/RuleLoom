@@ -46,8 +46,8 @@ dotnet add package RuleLoom.EntityFrameworkCore               # optional: the ca
 |---|---|
 | `RuleLoom` | The engine, built-in operators, validation |
 | `RuleLoom.Abstractions` | Contracts and models only, e.g. for projects that write actions or operators |
-| `RuleLoom.Extensions.DependencyInjection` | Registration with `Microsoft.Extensions.DependencyInjection` |
-| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: endpoints serving the catalog and validating rules, for your authoring UI |
+| `RuleLoom.Extensions.DependencyInjection` | Registration with `Microsoft.Extensions.DependencyInjection`, and publishing event schemas to another service |
+| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: endpoints serving the catalog and validating rules, for your authoring UI; `app.MapRuleLoomPublishing(...)`: receiving other services' event schemas |
 | `RuleLoom.EntityFrameworkCore` | Keeping the catalog in your PostgreSQL database with EF Core and your own migrations |
 | `RuleLoom.Schemas` | Describing events (fields, labels, contexts) as JSON Schema, for the services that raise events and those that run rules |
 
@@ -123,6 +123,7 @@ Add your own by implementing `IConditionOperator`; see the [quick start](docs/gu
 - [JSON rule format](docs/guides/json-rules.md): the format, paths, rules on JSON state, comparison rules, scheduling
 - [Schemas and contexts](docs/guides/schemas-and-contexts.md): describing events, contexts and actions in a catalog,
   validating rules against it, and the catalog document for authoring UIs
+- [Publishing schemas](docs/guides/publishing-schemas.md): sending event schemas to the service that runs the rules
 - [Dispatching scheduled actions](docs/guides/dispatching-scheduled-actions.md): running them later with Quartz.NET or Hangfire
 - [Observability](docs/guides/observability.md): OpenTelemetry traces and metrics, and logs
 - [Upgrading](docs/guides/upgrading.md): breaking changes by version, with before/after examples

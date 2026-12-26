@@ -1,3 +1,4 @@
 #nullable enable
 Microsoft.Extensions.DependencyInjection.RuleLoomHealthChecksBuilderExtensions
 static Microsoft.Extensions.DependencyInjection.RuleLoomHealthChecksBuilderExtensions.AddRuleLoom(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!
+static Microsoft.AspNetCore.Builder.RuleLoomEndpointRouteBuilderExtensions.MapRuleLoomPublishing(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! prefix, System.Func<Microsoft.AspNetCore.Http.HttpContext!, string!, System.Threading.Tasks.ValueTask<string?>>! getSource) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!

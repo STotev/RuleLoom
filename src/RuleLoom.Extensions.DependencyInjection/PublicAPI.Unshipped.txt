@@ -7,3 +7,12 @@ RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure.Message.get -> str
 RuleLoom.Extensions.DependencyInjection.CatalogStatus
 RuleLoom.Extensions.DependencyInjection.CatalogStatus.IsBuilt.get -> bool
 RuleLoom.Extensions.DependencyInjection.CatalogStatus.LastRefreshFailure.get -> RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure?
+Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.AddEvent<TSchema>() -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.PublishOnlyOnDemand() -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.ToHttp(System.Uri! address, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configure = null) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.UseJsonOptions(System.Text.Json.JsonSerializerOptions! options) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.UseScope(string! scope) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+static Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions.AddRuleLoomPublishing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions.PublishRuleLoomSchemasAsync(this System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Schemas.SchemaPublishResult!>!

@@ -1,11 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\RuleLoom.AspNetCore\RuleLoom.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\RuleLoom.EntityFrameworkCore\RuleLoom.EntityFrameworkCore.csproj" />
   </ItemGroup>
 
