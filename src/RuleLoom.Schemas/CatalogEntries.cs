@@ -45,8 +45,9 @@ public enum CatalogEntryKind
 }
 
 /// <summary>
-/// A broken link in an entry that a catalog store contributed (e.g. a context with no provider). It affects only the
-/// rules that use the entry; the same mistake in code fails the catalog's build instead.
+/// Something wrong with an entry that a catalog store contributed. A broken link (e.g. a context with no provider) or a
+/// removed event affects only the rules that use the entry; the same mistake in code fails the catalog's build instead. A
+/// removed or retyped field (<see cref="IncompatibleChange"/>) is informational: it fails no rule by itself.
 /// </summary>
 /// <param name="Kind">The kind of entry.</param>
 /// <param name="Name">The entry's event type or context name.</param>

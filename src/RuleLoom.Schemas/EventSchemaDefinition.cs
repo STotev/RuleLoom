@@ -23,6 +23,8 @@ public sealed class EventSchemaDefinition : SchemaDefinition
             : null;
         PublishedAt = ReadInstant(document, SchemaGenerator.PublishedAtKeyword);
         RemovedAt = ReadInstant(document, SchemaGenerator.RemovedAtKeyword);
+        RecordedChanges = SchemaChanges.Read(document, EventType);
+        IncompatibleChanges = SchemaChanges.Reported(RecordedChanges);
         ContentHash = HashContent(document);
         Fields = SchemaReader.ReadFields(document, document);
         Contexts = SchemaReader.ReadContexts(document);
@@ -52,8 +54,18 @@ public sealed class EventSchemaDefinition : SchemaDefinition
     public DateTimeOffset? RemovedAt { get; }
 
     /// <summary>
-    /// A hash of the schema's content (everything but its source, publish time and removal), so a store can tell a
-    /// changed schema from the same one published again.
+    /// The fields that publishes removed or gave another type, in ways that existing rules may not work with, and that
+    /// aren't back yet (<c>x-ruleloom-incompatible-changes</c>). <see cref="CatalogScopeSnapshot.ApplyTo"/> records them.
+    /// While an object or list is gone or has another type, the fields that were inside it aren't listed separately.
+    /// </summary>
+    public IReadOnlyList<IncompatibleChange> IncompatibleChanges { get; }
+
+    // Every recorded change, including those inside a removed or changed object or list.
+    internal IReadOnlyList<IncompatibleChange> RecordedChanges { get; }
+
+    /// <summary>
+    /// A hash of the schema's content (everything but its source, publish time, removal and incompatible changes), so a
+    /// store can tell a changed schema from the same one published again.
     /// </summary>
     public string ContentHash { get; }
 
@@ -76,8 +88,8 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         return new EventSchemaDefinition(document);
     }
 
-    /// <summary>The same schema as published by <paramref name="source"/> at <paramref name="publishedAt"/>, and no longer
-    /// removed.</summary>
+    /// <summary>The same schema as published by <paramref name="source"/> at <paramref name="publishedAt"/>: no longer
+    /// removed, and without recorded <see cref="IncompatibleChanges"/>.</summary>
     public EventSchemaDefinition Published(string source, DateTimeOffset publishedAt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
@@ -86,6 +98,7 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         document[SchemaGenerator.SourceKeyword] = source;
         document[SchemaGenerator.PublishedAtKeyword] = WriteInstant(publishedAt);
         document.Remove(SchemaGenerator.RemovedAtKeyword);
+        document.Remove(SchemaGenerator.IncompatibleChangesKeyword);
         return new EventSchemaDefinition(document);
     }
 
@@ -108,15 +121,26 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         return new EventSchemaDefinition(document);
     }
 
-    private static string WriteInstant(DateTimeOffset instant) =>
+    // The same schema with these recorded changes instead of its own.
+    internal EventSchemaDefinition WithRecordedChanges(IReadOnlyList<IncompatibleChange> changes)
+    {
+        var document = CopyDocument();
+        document.Remove(SchemaGenerator.IncompatibleChangesKeyword);
+        if (changes.Count > 0)
+            document[SchemaGenerator.IncompatibleChangesKeyword] = SchemaChanges.Write(changes);
+        return new EventSchemaDefinition(document);
+    }
+
+    internal static string WriteInstant(DateTimeOffset instant) =>
         instant.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
     private static DateTimeOffset? ReadInstant(JsonObject document, string keyword) =>
         !document.ContainsKey(keyword) ? null
-        : SchemaReader.String(document, keyword) is { } text &&
-          DateTimeOffset.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant)
-            ? instant
-            : throw new JsonException($"'{keyword}' must be a round-trip ISO 8601 date-time.");
+        : TryReadInstant(SchemaReader.String(document, keyword), out var instant) ? instant
+        : throw new JsonException($"'{keyword}' must be a round-trip ISO 8601 date-time.");
+
+    internal static bool TryReadInstant(string? text, out DateTimeOffset instant) =>
+        DateTimeOffset.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out instant);
 
     private static string HashContent(JsonObject document)
     {
@@ -124,6 +148,7 @@ public sealed class EventSchemaDefinition : SchemaDefinition
         content.Remove(SchemaGenerator.SourceKeyword);
         content.Remove(SchemaGenerator.PublishedAtKeyword);
         content.Remove(SchemaGenerator.RemovedAtKeyword);
+        content.Remove(SchemaGenerator.IncompatibleChangesKeyword);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content.ToJsonString())));
     }
 

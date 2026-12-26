@@ -60,7 +60,8 @@ Account for replayed events before retiring a field.
 Never change a field's type in place. If amounts will be integer cents, add `grossTotalCents` alongside
 `grossTotal`. Define the rounding policy and repeat the rollout above. A threshold of 100 whole currency units
 becomes 10000 cents. Test 9999 and 10000 cents. A rule still comparing to 100 can validate while selecting
-the wrong orders.
+the wrong orders. That's why changing a field from `Number` to `Integer` is reported as an
+[incompatible change](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 ## Check the whole scope before replacing schemas
 
@@ -68,10 +69,22 @@ When using [scope snapshots](schemas-and-contexts.md), include **every active ev
 For example, sending only `OrderPlaced` when `OrderPaid` is also active marks `OrderPaid` removed.
 Keep the same owning source. A source change requires an explicit ownership transfer.
 
-Preview `snapshot.ApplyTo(stored.Events)` against a recent catalog document and review `Added`, `Changed`
-and `Removed`. Check the actual result of `store.ReplaceScopeAsync` too, since the store may have changed.
-An event in `Changed` has different schema content. In 0.9 you need to compare fields and check affected
-rules yourself.
+Preview `snapshot.ApplyTo(stored.Events)` against a recent catalog document and review `Added`, `Changed`,
+`Removed` and `IncompatibleChanges`. Check the actual result of `store.ReplaceScopeAsync` too, since the store
+may have changed. An event in `Changed` has different schema content. `IncompatibleChanges` lists the fields
+that this publish removed or retyped.
+
+RuleLoom doesn't block such a publish. It records the change on the event and reports it as a catalog problem
+until the field is back with a compatible type:
+
+> Field 'total' of event 'orders/OrderPlaced' was removed by 'orders-service' on 2026-12-01. Change the rules that
+> use it, or publish it as Number again.
+
+So a removal you planned stays listed after every rule is migrated, and is logged as a warning each time a host starts,
+until it's reversed. The problem is informational: it fails no rule by itself. The validator reports the rules whose paths or
+types no longer fit. Check rules on other changed fields by hand, because they pass validation: after `Number` to `Integer`
+a rule can compare against the wrong amounts. See
+[what counts as incompatible](schemas-and-contexts.md#10-keeping-the-catalog-in-a-store).
 
 Keep published scopes separate from events registered in the consumer's code. A removed event stays
 in the store with a removal time. When the catalog is rebuilt (at startup, or by a
