@@ -30,10 +30,10 @@ The endpoint only needs a catalog store, which it gets from the request's DI sco
 register one without `AddRuleLoom`: `services.AddScoped<ICatalogStore, MyStore>()`. The
 [EF Core store](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core) needs `AddRuleLoom`.
 
-Documents can have up to 1 MB, event names up to 256 characters, and field paths as rules write them (`customer.address.city`,
-`lines[].sku`) up to 500. Over all fields, the path and the event's name can add up to 1,000,000 characters. That's 25,000 fields
-with 40 characters each, more than a document from `AddRuleLoomPublishing` normally has in 1 MB. Only the document's size can be
-changed:
+Documents can have up to 1 MB, event names up to 256 characters, and field paths as rules write them
+(`customer.address.city`, `lines[].sku`) up to 500. The same goes for the replacement of a deprecated field. Over all fields,
+the path and the event's name can add up to 1,000,000 characters. That's 25,000 fields with 40 characters each, more than a
+document from `AddRuleLoomPublishing` normally has in 1 MB. Only the document's size can be changed:
 
 ```csharp
 app.MapRuleLoomPublishing("/rules", GetSource).WithMetadata(new RequestSizeLimitAttribute(5_000_000));
@@ -171,7 +171,7 @@ publish time or removal in the body is ignored.
 | Status | Meaning |
 |---|---|
 | `200` | Stored. The answer lists what changed; every list is empty when nothing did |
-| `400` | Not a catalog document, no events, an event of another scope, other sections with content, a name or field path that is too long, too many fields, or a name the store can't keep |
+| `400` | Not a catalog document, no events, an event of another scope, other sections with content, a name, field path or replacement that is too long, too many fields, or a name the store can't keep |
 | `401`, `403` | Not authenticated; refused by your function |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
 | `413` | The document is too large |

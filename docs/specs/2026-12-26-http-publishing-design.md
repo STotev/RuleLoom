@@ -85,6 +85,7 @@ answers `400` to:
 
 - an event name over 256 characters, as in the EF Core store,
 - a field path over 500 characters, written as rules write it, with nested names and `[]`,
+- a replacement (`x-ruleloom-replaced-by`) over 500 characters or with control characters,
 - a document whose fields add up to more than 1,000,000 characters, each counted with its path and its event's name.
 
 The last one is far from normal schemas. In documents as RuleLoom writes them, 1 MB of realistic events had 80,000 to 680,000
@@ -93,11 +94,28 @@ characters. Compact JSON written by other tools can reach it, with long names an
 These aren't options, and raising the size limit doesn't change them. They apply only to this endpoint: schemas from a host's own
 code are trusted.
 
+Everything else that a producer sends is bounded, or isn't repeated:
+
+| Text | Repeated for | Bounded by |
+|---|---|---|
+| Event name | every changed field in the answer; every problem of the event in the hosts' catalogs; removed events in the logs | 256 characters, and the total above. For contexts, the 1 MB: 105,000 contexts with a missing provider took 0.3 GB in a host |
+| Field path | its change, in the store, the answer and the catalog problems | 500 characters, and the total above |
+| Replacement | every change of a field that the new one matches | 500 characters. Not by the total, see [the answer's size](#the-answers-size) |
+| Source | every event, change and problem | Your function chooses it, not the producer |
+| Scope | every event and problem | Your function accepts it; 256 characters in the EF Core store. A function that accepts any scope should limit its length for other stores |
+| Deprecation reason, label, description, enum values | nothing: they stay with their field or event | the 1 MB |
+
+The producer's log names at most 50 changes, without replacements. Reasons for a refusal are cut after 500 characters.
+
 **Known limit: recorded changes add up.** A field that is removed stays recorded until it's back with a compatible type, as
 [designed](2026-12-25-incompatible-changes-design.md). A producer that renames everything with each publish adds one entry per
-field each time. The most that one publish of the default size added was 16 MB in the store, for 105,000 fields. Five such
-publishes and a sixth that brought fields back with another type left 37 MB and needed 2 GB of memory on the receiver. Only an
-authorized producer can do that to its own scope.
+field each time. A publish of the default size that renamed 105,000 fields added 16 MB to the store. Five such publishes and a
+sixth that brought fields back with another type left 37 MB and needed 2 GB of memory on the receiver.
+
+A new field also matches all recorded ones that differ from it only in case, and each of them gets its replacement. After one
+publish with 37,000 such fields, a second one with the longest replacements left 25 MB in the store, or 116 MB with emoji, which
+JSON escapes. After five, it left 126 MB and needed 2.7 GB. Only an authorized producer can do any of this, and only to its own
+scope.
 
 **References.** Fields that have a `$ref` to the same target share what was read from it, such as a long list of enum values. A
 reference isn't expanded: the field gets its target's type but not its fields. So definitions that refer to each other can't
@@ -171,18 +189,28 @@ A permanent failure logs one error and stops until the next start.
 
 ### The answer's size
 
-The producer's limit must not turn a stored publish into a failure, so it's above the largest answer that a document of the
-default size can cause:
+The producer's limit must not turn a stored publish into a failure. It's above the largest answer that a document of the default
+size can cause while each new field takes the place of at most one stored and one recorded field:
 
 - The shortest field takes 7 bytes (`"a":{},`), so 1 MB holds at most 150,000.
-- A publish can change the fields of two versions at once: those that it removes, and those that it brings back with another
-  type. That's 300,000 entries. Without names, an entry has about 120 bytes, or 150 with a long source: 45 MB.
+- A publish can then change the fields of two versions at once: those that it removes, and those that it brings back with
+  another type. That's 300,000 entries. Without names, an entry has about 120 bytes, or 150 with a long source: 45 MB.
 - The paths and event names of each version have at most 1,000,000 characters, and JSON needs at most 6 bytes for one, for example
   for a control character: 12 MB.
 
-Together that's 57 MB, so the limit is 60 MB. Fields are the worst use of the document's bytes: event names and
-replacements add less for each. The largest answer in a test was 31 MB. Letters of any alphabet aren't escaped, so real answers are far smaller. The one
-exception is a producer that builds up very long replacements over many publishes; then the error says that the schemas are stored.
+Together that's 57 MB, so the limit is 60 MB. Fields are the worst use of the document's bytes: event names and replacements add
+less for each. The largest such answer in a test was 31 MB.
+
+**Fields that differ only in case can pass it.** Many old fields, also ones recorded over several publishes, can match one new
+field. Each gets an entry with the same replacement, of up to 500 characters:
+
+- After one publish, that's at most 55,000 entries, because a field with a type takes about 19 bytes. With 650 bytes each it's
+  36 MB, but with a replacement of characters that JSON escapes, such as emoji, 3 KB each and 170 MB. A test got 112 MB.
+- After several, there's no limit on the entries. Five publishes gave 117 MB without emoji.
+
+The limit stays at 60 MB anyway. No value covers every case, and a larger one would let any wrong answer use up the producer's
+memory. It takes tens of thousands of fields that differ only in case, which only a producer that does it on purpose has. **The
+publish is stored then**, and the producer logs one error that says so.
 
 ### Delays
 
@@ -209,6 +237,7 @@ Category `RuleLoom.Publishing`, on both sides.
 | Information | Published, with the added and changed events | Published, by whom, with counts |
 | Warning | The removed events, and which weren't deprecated; the incompatible changes; a temporary failure and the next attempt | The removed events, and which weren't deprecated; a refused document or a conflict, with the reason |
 | Error | A permanent failure | |
+| Debug | | The exception with which the store refused a publish, for its stack trace |
 
 Never logged: headers, tokens, bodies.
 

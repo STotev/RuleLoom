@@ -15,8 +15,8 @@ internal sealed partial class SchemaPublisher(SchemaPublication publication, IHt
 {
     public const string HttpClientName = "RuleLoom.Publishing";
 
-    // More than the receiver's default size limit can cause (see the spec's "The answer's size"), so a stored publish isn't
-    // reported as a failure.
+    // More than the receiver's default size limit can cause, so a stored publish isn't reported as a failure. The exception is
+    // tens of thousands of fields that differ only in case (see the spec's "The answer's size").
     private const int MaxAnswerLength = 60 * 1024 * 1024;
 
     private const int MaxLoggedChanges = 50;

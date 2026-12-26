@@ -358,6 +358,55 @@ public class PublishingTests
         Assert.InRange(detail!.Length, 150, 200);
     }
 
+    // The 1024 fields differ only in case, so the one that replaces them is found for each, and its replacement would be recorded
+    // 1024 times.
+    [Fact]
+    public async Task LongReplacement_OfAFieldThatReplacesMany_IsABadRequest_AndNothingIsStored()
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+        var names = Enumerable.Range(0, 1024).Select(i => string.Concat(Enumerable.Range(0, 10).Select(bit => (i >> bit) % 2 == 0 ? 'a' : 'A')));
+        string Body(string fields) => $$"""{ "events": [{ "x-ruleloom-event": "OrderPlaced", "properties": { {{fields}} } }] }""";
+        string Replaced(int length) => Body($$""" "aAaAaAaAa_": true, "AAAAAAAAAA": { "type": "integer", "deprecated": true, "x-ruleloom-replaced-by": "{{new string('r', length)}}" } """);
+        using var first = await receiver.PutAsync("orders", Body(string.Join(",", names.Select(name => $$""" "{{name}}": { "type": "string" } """))), "orders-service");
+        var before = await StateAsync(store);
+
+        using var refused = await receiver.PutAsync("orders", Replaced(30_000), "orders-service");
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.BadRequest), (first.StatusCode, refused.StatusCode));
+        Assert.Equal(before, await StateAsync(store));
+
+        using var accepted = await receiver.PutAsync("orders", Replaced(500), "orders-service");
+        Assert.Equal(1024, SchemaPublishResult.Parse(await accepted.Content.ReadAsStringAsync(Ct)).IncompatibleChanges.Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "total": FIELD }""", "total")]
+    [InlineData("""{ "customer": { "type": "object", "properties": { "tier": FIELD } } }""", "customer.tier")]
+    [InlineData("""{ "tags": { "type": "array", "items": FIELD } }""", "tags[]")]
+    [InlineData("""{ "lines": { "type": "array", "items": { "type": "object", "properties": { "sku": FIELD } } } }""", "lines[].sku")]
+    public async Task Replacement_TooLongOrWithControlCharacters_IsABadRequest_ThatNamesTheField(string properties, string path)
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+        Task<HttpResponseMessage> PutAsync(string replacement) => receiver.PutAsync("orders", $$"""
+            { "events": [{ "x-ruleloom-event": "OrderPlaced", "properties": {{properties.Replace("FIELD", $$"""{ "type": "string", "deprecated": true, "x-ruleloom-replaced-by": "{{replacement}}" }""")}} }] }
+            """, "orders-service");
+
+        foreach (var replacement in new[] { new string('r', 501), "gross\\u0001Total", "gross\u007fTotal" })
+        {
+            using var refused = await PutAsync(replacement);
+
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal($"The replacement of field '{path}' of event 'OrderPlaced' is longer than 500 characters or contains control characters.",
+                (string?)(await JsonAsync(refused))["detail"]);
+        }
+
+        Assert.Equal("0", await store.GetVersionAsync(Ct));
+        using var accepted = await PutAsync(new string('r', 500));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
     // Two events with 1000 fields each. The event's name and the field's path have 250 characters each.
     [Theory]
     [InlineData("true", HttpStatusCode.OK)]                                                 // exactly 1,000,000
@@ -519,12 +568,15 @@ public class PublishingTests
     public async Task StoreRefusesAName_IsABadRequest_WithoutItsMessage()
     {
         await using var receiver = await Receiver.StartAsync(new FailingStore(new ArgumentException("Column Secret is too short.")));
+        receiver.Logs.MinimumLevel = LogLevel.Debug;
 
         using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), "orders-service");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.DoesNotContain("Secret", await response.Content.ReadAsStringAsync(Ct));
         Assert.Contains(receiver.Logs.Entries, e => e.Message == "The catalog store refused what 'orders-service' published in scope 'orders': Column Secret is too short.");
+        Assert.Contains(receiver.Logs.Exceptions, e => e is { Level: LogLevel.Debug, Exception: ArgumentException { StackTrace: not null } });
+        Assert.All(receiver.Logs.Exceptions, e => Assert.Equal(LogLevel.Debug, e.Level));
     }
 
     [Fact]

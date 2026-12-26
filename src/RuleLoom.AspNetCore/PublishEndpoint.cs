@@ -83,6 +83,7 @@ internal static partial class PublishEndpoint
         catch (ArgumentException ex)
         {
             LogRefusedByStore(logger, scope, source, Shorten(ex.Message));
+            LogStoreException(logger, ex, scope);
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The catalog store can't keep these event schemas.",
                 detail: "A name may be too long or contain a NUL character. The reason is in the receiver's log.");
         }
@@ -159,6 +160,13 @@ internal static partial class PublishEndpoint
                     $"The document has too many fields: their paths, each with its event's name, add up to more than {MaxTotalLength:N0} characters."));
             }
 
+            // One field can match many old ones that differ only in case, and it's repeated for each.
+            if (field.ReplacedBy is { } replacement && (replacement.Length > MaxPathLength || replacement.Any(char.IsControl)))
+            {
+                throw new JsonException(
+                    $"The replacement of field '{Shorten(path, 100)}' of event '{eventType}' is longer than {MaxPathLength} characters or contains control characters.");
+            }
+
             if (field.Items is { } items)
                 Check(eventType, items, $"{path}[]");
 
@@ -211,6 +219,10 @@ internal static partial class PublishEndpoint
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The catalog store refused what '{Source}' published in scope '{Scope}': {Reason}")]
     private static partial void LogRefusedByStore(ILogger logger, string scope, string source, string reason);
+
+    // Its stack trace, in case it's a mistake in the store.
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The catalog store's exception for scope '{Scope}'")]
+    private static partial void LogStoreException(ILogger logger, Exception exception, string scope);
 
     /// <summary>The endpoint's size limit unless the application sets another one.</summary>
     internal sealed class DefaultSizeLimit : IRequestSizeLimitMetadata
