@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using static RuleLoom.Schemas.Tests.OrdersScope;
+using static RuleLoom.Schemas.Tests.ScopeTestData;
 
 namespace RuleLoom.Schemas.Tests;
 
@@ -132,6 +132,23 @@ public class ScopeSnapshotTests
     }
 
     [Fact]
+    public async Task ReplaceScope_AfterATransfer_OnlyTheNewOwnerPublishes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved"), Event("OrderShipped")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced"), Event("OrderShipped")), cancellationToken: ct);
+        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), reassignOwner: true, ct);
+
+        var published = await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday.AddDays(1), Event("OrderPlaced", "GrandTotal")), cancellationToken: ct);
+        var error = await Assert.ThrowsAsync<ScopeOwnershipException>(() =>
+            store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday.AddDays(1), Event("OrderPlaced")), cancellationToken: ct).AsTask());
+
+        Assert.Equal(["OrderPlaced"], published.Changed);
+        Assert.Equal(("sales-service", "orders-service"), (error.Owner, error.Publisher));
+    }
+
+    [Fact]
     public void ApplyTo_ReassignedFromCode_IsPublishedNow()
     {
         var transfer = Snapshot("orders-service", Monday, Event("OrderPlaced")).ApplyTo([Event("OrderPlaced").WithScope("orders")], reassignOwner: true);
@@ -159,6 +176,34 @@ public class ScopeSnapshotTests
     }
 
     [Fact]
+    public async Task ReassignScope_WithTwoOwners_LeavesOne()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.SaveAsync(new CatalogDocument { Events = TwoOwners() }, ct);
+
+        await store.ReassignScopeAsync("orders", "sales-service", ct);
+
+        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), cancellationToken: ct);
+        Assert.All((await store.LoadAsync(ct)).Events, e => Assert.Equal("sales-service", e.Source));
+    }
+
+    [Fact]
+    public async Task ReassignScope_DefinedInCode_CanBePublishedAfterwards()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.SaveAsync(new CatalogDocument { Events = [Event("OrderPlaced").WithScope("orders")] }, ct);
+
+        var reassigned = await store.ReassignScopeAsync("orders", "orders-service", ct);
+        var published = await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced")), cancellationToken: ct);
+
+        Assert.Equal(("OrderPlaced", "orders-service", null, null), Publishing(Assert.Single(reassigned.Events)));
+        Assert.Equal(("OrderPlaced", "orders-service", Tuesday, null), Publishing(Assert.Single(published.Events)));
+        Assert.Empty(published.Changed);
+    }
+
+    [Fact]
     public async Task ReassignScope_StoreThatCopiesTheSnapshot_RemovesAndChangesNothing()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -174,6 +219,19 @@ public class ScopeSnapshotTests
             ("OrderDraftSaved", "sales-service", Monday, Tuesday)
         ], replacement.Events.Select(Publishing));
         Assert.Empty(replacement.Added.Concat(replacement.Changed).Concat(replacement.Removed));
+    }
+
+    [Fact]
+    public async Task ReassignScope_UnknownScope_Throws()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryCatalogStore();
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: ct);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReassignScopeAsync("ordres", "sales-service", ct).AsTask());
+
+        Assert.Contains("'ordres'", error.Message);
+        Assert.Equal("orders-service", Assert.Single((await store.LoadAsync(ct)).Events).Source);
     }
 
     [Fact]
@@ -247,6 +305,13 @@ public class ScopeSnapshotTests
         Assert.Empty(CatalogDocument.Parse("""{ "events": [] }""").Events);   // written before versions: version 1
         Assert.Throws<JsonException>(() => CatalogDocument.Parse("""{ "formatVersion": 2 }"""));
     }
+
+    // What a transfer to the sales service left behind in 0.9: the removed event kept its old source.
+    private static EventSchemaDefinition[] TwoOwners() =>
+    [
+        Event("OrderPlaced").WithScope("orders").Published("sales-service", Tuesday),
+        Event("OrderDraftSaved").WithScope("orders").Published("orders-service", Monday).Removed(Tuesday)
+    ];
 
     // Rebuilds the snapshot from its public properties, as a store in another process would.
     private sealed class CopyingStore(InMemoryCatalogStore inner) : ICatalogStore

@@ -8,7 +8,7 @@ using RuleLoom.Engine;
 using RuleLoom.Schemas;
 using RuleLoom.Schemas.Tests;
 using RuleLoom.Tests;
-using static RuleLoom.Schemas.Tests.OrdersScope;
+using static RuleLoom.Schemas.Tests.ScopeTestData;
 
 namespace RuleLoom.EntityFrameworkCore.Tests;
 
