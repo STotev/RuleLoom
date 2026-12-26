@@ -79,8 +79,10 @@ include its message; the receiver's log does.
 changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(20_000_000))` on the
 returned group. No RuleLoom option.
 
-**Large scopes.** 4 MB can hold 140,000 minimal events. The snapshot, its comparison with the stored events and the answer
-look events up by `EventKey` instead of comparing every pair, which would hold the store's lock for minutes.
+**Large scopes.** 4 MB can hold 140,000 minimal events, or one event with 300,000 fields. Comparing every pair would hold the
+store's lock for minutes and slow down every host that loads the result. So the snapshot, its comparison with the stored events
+and the answer look events up by `EventKey`, and `SchemaChanges` looks up fields by name and recorded changes by the paths above
+them. The results are the same.
 
 **Two callers at once.** The store applies one after the other. Two sources that claim the same new scope: the first one
 owns it and the other gets `409`.

@@ -18,6 +18,8 @@ internal static class SchemaChanges
     public static (IReadOnlyList<IncompatibleChange> Changes, IReadOnlySet<string> ChangedNow) Compare(
         EventSchemaDefinition before, EventSchemaDefinition after)
     {
+        // An event can have many thousands of fields and changes, so nothing here compares each with every other one.
+        var indexes = new Dictionary<IReadOnlyList<FieldDefinition>, FieldIndex>(ReferenceEqualityComparer.Instance);
         var changes = new List<IncompatibleChange>();
         var changedNow = new HashSet<string>();
         var reversed = new List<IncompatibleChange>();
@@ -28,9 +30,9 @@ internal static class SchemaChanges
 
         foreach (var change in before.RecordedChanges)
         {
-            var now = Find(after.Fields, change.Path);
+            var now = FindPath(after.Fields, change.Path);
             var isReversed = now is not null && IsCompatible(change.From, now.Type);
-            var field = Find(before.Fields, change.Path);
+            var field = FindPath(before.Fields, change.Path);
             var replacedBy = now?.ReplacedBy ?? field?.ReplacedBy ?? change.ReplacedBy;   // the last one declared
 
             if (field is not null)
@@ -45,12 +47,41 @@ internal static class SchemaChanges
         }
 
         // What a field held while it had another type is over; what its original object or list lost isn't.
-        changes.RemoveAll(change => reversed.Any(r => IsInside(change, r) && !FitsIn(r.From, change, r)));
+        var reversedTypes = new TypesByPath(reversed, change => change.From);
+        changes.RemoveAll(change => reversedTypes.PathsThatDontHold(change.Path).Any());
 
         foreach (var field in before.Fields.Where(IsAddressable))
-            CompareField(field.Name, field, FieldDefinition.Find(after.Fields, field.Name));
+            CompareField(field.Name, field, Find(after.Fields, field.Name));
 
         return (changes, changedNow);
+
+        // Like FieldDefinition.Find.
+        FieldDefinition? Find(IReadOnlyList<FieldDefinition> fields, string name)
+        {
+            if (!indexes.TryGetValue(fields, out var index))
+                indexes.Add(fields, index = new FieldIndex(fields));
+
+            return index.Find(name);
+        }
+
+        FieldDefinition? FindPath(IReadOnlyList<FieldDefinition> fields, string path)
+        {
+            FieldDefinition? field = null;
+
+            foreach (var segment in path.Split('.'))
+            {
+                var name = segment.Split('[')[0];
+                field = Find(field?.Fields ?? fields, name);
+
+                for (var depth = (segment.Length - name.Length) / 2; depth > 0 && field is not null; depth--)
+                    field = ItemsOf(field);
+
+                if (field is null)
+                    return null;
+            }
+
+            return field;
+        }
 
         void CompareField(string path, FieldDefinition old, FieldDefinition? now)
         {
@@ -66,7 +97,7 @@ internal static class SchemaChanges
             }
 
             foreach (var nested in old.Fields.Where(IsAddressable))
-                CompareField($"{path}.{nested.Name}", nested, now is null ? null : FieldDefinition.Find(now.Fields, nested.Name));
+                CompareField($"{path}.{nested.Name}", nested, now is null ? null : Find(now.Fields, nested.Name));
 
             if (old.Items is { } items)
                 CompareField($"{path}[]", items, now is null ? null : ItemsOf(now));
@@ -91,9 +122,13 @@ internal static class SchemaChanges
     /// <summary>The changes to show: without those inside a field that is gone or no longer the object or list they were
     /// in, whose own change explains them. It doesn't explain a replacement elsewhere, so a field with one stays, unless the
     /// replacement was inside too and is gone with it.</summary>
-    public static IReadOnlyList<IncompatibleChange> Reported(IReadOnlyList<IncompatibleChange> changes) =>
-        [.. changes.Where(change => !changes.Any(above => IsInside(change, above) && !FitsIn(above.To, change, above) &&
-            (change.ReplacedBy is not { } replacement || IsAtOrInside(replacement, above.Path))))];
+    public static IReadOnlyList<IncompatibleChange> Reported(IReadOnlyList<IncompatibleChange> changes)
+    {
+        var currentTypes = new TypesByPath(changes, change => change.To);
+
+        return [.. changes.Where(change => !currentTypes.PathsThatDontHold(change.Path).Any(above =>
+            change.ReplacedBy is not { } replacement || IsAtOrInside(replacement, above)))];
+    }
 
     /// <summary>
     /// Whether rules written for <paramref name="from"/> keep their meaning when the field becomes <paramref name="to"/>.
@@ -166,37 +201,47 @@ internal static class SchemaChanges
 
     private static bool IsAddressable(FieldDefinition field) => FieldDefinition.IsAddressable(field.Name);
 
-    private static FieldDefinition? Find(IReadOnlyList<FieldDefinition> fields, string path)
-    {
-        FieldDefinition? field = null;
-
-        foreach (var segment in path.Split('.'))
-        {
-            var name = segment.Split('[')[0];
-            field = FieldDefinition.Find(field?.Fields ?? fields, name);
-
-            for (var depth = (segment.Length - name.Length) / 2; depth > 0 && field is not null; depth--)
-                field = ItemsOf(field);
-
-            if (field is null)
-                return null;
-        }
-
-        return field;
-    }
-
     // A list without described items (a repeated type) can hold anything.
     private static FieldDefinition? ItemsOf(FieldDefinition field) => field.Type != FieldType.Array ? null
         : field.Items ?? new FieldDefinition { Name = string.Empty, Type = FieldType.Any, IsNullable = true };
-
-    private static bool IsInside(IncompatibleChange change, IncompatibleChange above) =>
-        change.Path.Length > above.Path.Length && IsAtOrInside(change.Path, above.Path);
 
     private static bool IsAtOrInside(string path, string above) =>
         path.StartsWith(above, StringComparison.OrdinalIgnoreCase) &&
         (path.Length == above.Length || path[above.Length] is '.' or '[');
 
-    // Whether a change inside the field above it can be in a field of this type: ".tier" in an object, "[]" in a list.
-    private static bool FitsIn(FieldType? type, IncompatibleChange change, IncompatibleChange above) =>
-        type == (change.Path[above.Path.Length] == '.' ? FieldType.Object : FieldType.Array);
+    /// <summary>The types that some changes give the fields at their paths, ignoring case.</summary>
+    private sealed class TypesByPath
+    {
+        private readonly Dictionary<string, HashSet<FieldType?>> _types = new(StringComparer.OrdinalIgnoreCase);
+
+        // So that a long path is only cut where one of the others can match.
+        private readonly HashSet<int> _lengths = [];
+
+        public TypesByPath(IEnumerable<IncompatibleChange> changes, Func<IncompatibleChange, FieldType?> type)
+        {
+            foreach (var change in changes)
+            {
+                if (!_types.TryGetValue(change.Path, out var types))
+                    _types.Add(change.Path, types = []);
+
+                types.Add(type(change));
+                _lengths.Add(change.Path.Length);
+            }
+        }
+
+        /// <summary>The paths above <paramref name="path"/> with a type that can't hold what follows: ".tier" is in an
+        /// object, "[]" in a list.</summary>
+        public IEnumerable<string> PathsThatDontHold(string path)
+        {
+            for (var end = 0; end < path.Length; end++)
+            {
+                if (path[end] is not ('.' or '[') || !_lengths.Contains(end))
+                    continue;
+
+                var needed = path[end] == '.' ? FieldType.Object : FieldType.Array;
+                if (_types.TryGetValue(path[..end], out var types) && types.Any(type => type != needed))
+                    yield return path[..end];
+            }
+        }
+    }
 }
