@@ -222,7 +222,7 @@ Raised 2026-11-06, modelled on how OpenTelemetry swaps exporters without changin
 shipped in 0.10 ([guide](guides/publishing-schemas.md)). Each other way is an
 `ISchemaPublisher`, set with `UsePublisher`. These ideas remain:
 - **A file** for build-time generation, so a pipeline can compare or publish schemas without starting the service.
-- **gRPC or a message bus**, for services that can't reach each other over HTTP.
+- **gRPC**, or **a message bus** for services that can't reach each other directly.
 - **Pull:** every service that maps `MapRuleLoom` serves `GET {prefix}/catalog`, so the service that runs the rules could
   fetch documents on a schedule, the way Prometheus scrapes.
 - **Several scopes** from one application, for a modular monolith.
