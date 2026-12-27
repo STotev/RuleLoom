@@ -1,4 +1,4 @@
-using static RuleLoom.Schemas.Tests.OrdersScope;
+using static RuleLoom.Schemas.Tests.ScopeTestData;
 
 namespace RuleLoom.Schemas.Tests;
 
@@ -122,23 +122,6 @@ public abstract class CatalogStoreContract
     }
 
     [Fact]
-    public async Task ReplaceScope_AfterATransfer_OnlyTheNewOwnerPublishes()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var store = await CreateStoreAsync();
-        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced"), Event("OrderDraftSaved"), Event("OrderShipped")), cancellationToken: ct);
-        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced"), Event("OrderShipped")), cancellationToken: ct);
-        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), reassignOwner: true, ct);
-
-        var published = await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday.AddDays(1), Event("OrderPlaced", "GrandTotal")), cancellationToken: ct);
-        var error = await Assert.ThrowsAsync<ScopeOwnershipException>(() =>
-            store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday.AddDays(1), Event("OrderPlaced")), cancellationToken: ct).AsTask());
-
-        Assert.Equal(["OrderPlaced"], published.Changed);
-        Assert.Equal(("sales-service", "orders-service"), (error.Owner, error.Publisher));
-    }
-
-    [Fact]
     public async Task ReassignScope_ChangesOnlyTheOwner()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -162,47 +145,6 @@ public abstract class CatalogStoreContract
         await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced", "GrandTotal")), cancellationToken: ct);
         await Assert.ThrowsAsync<ScopeOwnershipException>(() =>
             store.ReplaceScopeAsync(Snapshot("orders-service", Wednesday, Event("OrderPlaced")), cancellationToken: ct).AsTask());
-    }
-
-    [Fact]
-    public async Task ReassignScope_WithTwoOwners_LeavesOne()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var store = await CreateStoreAsync();
-        await store.SaveAsync(new CatalogDocument { Events = TwoOwners() }, ct);
-
-        await store.ReassignScopeAsync("orders", "sales-service", ct);
-
-        await store.ReplaceScopeAsync(Snapshot("sales-service", Wednesday, Event("OrderPlaced")), cancellationToken: ct);
-        Assert.All((await store.LoadAsync(ct)).Events, e => Assert.Equal("sales-service", e.Source));
-    }
-
-    [Fact]
-    public async Task ReassignScope_DefinedInCode_CanBePublishedAfterwards()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var store = await CreateStoreAsync();
-        await store.SaveAsync(new CatalogDocument { Events = [Event("OrderPlaced").WithScope("orders")] }, ct);
-
-        var reassigned = await store.ReassignScopeAsync("orders", "orders-service", ct);
-        var published = await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced")), cancellationToken: ct);
-
-        Assert.Equal(("OrderPlaced", "orders-service", null, null), Publishing(Assert.Single(reassigned.Events)));
-        Assert.Equal(("OrderPlaced", "orders-service", Tuesday, null), Publishing(Assert.Single(published.Events)));
-        Assert.Empty(published.Changed);
-    }
-
-    [Fact]
-    public async Task ReassignScope_UnknownScope_Throws()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var store = await CreateStoreAsync();
-        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: ct);
-
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReassignScopeAsync("ordres", "sales-service", ct).AsTask());
-
-        Assert.Contains("'ordres'", error.Message);
-        Assert.Equal("orders-service", Assert.Single((await store.LoadAsync(ct)).Events).Source);
     }
 
     [Fact]

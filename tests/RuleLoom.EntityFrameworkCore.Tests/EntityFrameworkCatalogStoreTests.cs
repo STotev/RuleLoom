@@ -15,7 +15,7 @@ using RuleLoom.Schemas;
 using RuleLoom.Schemas.Tests;
 using RuleLoom.Tests;
 using RuleLoom.Validation;
-using static RuleLoom.Schemas.Tests.OrdersScope;
+using static RuleLoom.Schemas.Tests.ScopeTestData;
 
 namespace RuleLoom.EntityFrameworkCore.Tests;
 
@@ -335,6 +335,21 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         Assert.Equal(["OrderPlaced"], second.Removed);
         Assert.Equal(2, (await store.LoadAsync(Ct)).Events.Count);
         Assert.Equal("2", await store.GetVersionAsync(Ct));
+    }
+
+    [Fact]
+    public async Task LazyLoadingProxies_WorkWithTheCatalogInTheModel()
+    {
+        await CreateTablesAsync<ShopContext>();
+        var store = Store(Host<ShopContext>(options: o => o.UseLazyLoadingProxies()));
+
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("OrderPlaced")), cancellationToken: Ct);
+        await store.ReplaceScopeAsync(Snapshot("orders-service", Tuesday, Event("OrderPlaced", "GrandTotal")), cancellationToken: Ct);
+
+        var stored = Assert.Single((await store.LoadAsync(Ct)).Events);
+        Assert.Equal(["GrandTotal"], stored.Fields.Select(f => f.Name));
+        Assert.Equal("2", await store.GetVersionAsync(Ct));
+        Assert.Equal(2, (await RevisionsAsync()).Count);
     }
 
     [Fact]
