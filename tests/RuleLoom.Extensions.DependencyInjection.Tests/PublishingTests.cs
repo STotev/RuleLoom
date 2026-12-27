@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -443,6 +444,48 @@ public class PublishingTests
         Assert.DoesNotContain(Token, other.ToString());
     }
 
+    // .NET's message has the proxy's address, with the password.
+    [Fact]
+    public async Task ProxyThatRefuses_IsRetried_WithoutItsPassword()
+    {
+        using var proxy = new TcpListener(IPAddress.Loopback, 0);
+        proxy.Start();
+        var refusal = RefuseAsync();
+        await using var producer = new ServiceCollection().AddRuleLoomPublishing(p => p.ForScope("orders").AddEvent<OrderPlacedSchema>().UseHttp(http =>
+        {
+            http.Endpoint = new Uri("https://rules.example.com");
+            http.Client.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { Proxy = new AddressWithPassword(new Uri($"http://user:{Token}@{proxy.LocalEndpoint}")) });
+        })).BuildServiceProvider();
+
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => producer.PublishRuleLoomSchemasAsync(Ct));
+        await refusal;
+
+        Assert.True(error.IsTemporary);
+        Assert.Contains("the proxy refused to connect to the receiver", error.Message);
+        Assert.DoesNotContain(Token, error.ToString());
+
+        async Task RefuseAsync()
+        {
+            using var client = await proxy.AcceptTcpClientAsync(Ct);
+            using var reader = new StreamReader(client.GetStream(), Encoding.ASCII);
+            while (await reader.ReadLineAsync(Ct) is { Length: > 0 })
+            {
+                // CONNECT and its headers
+            }
+            await client.GetStream().WriteAsync("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray(), Ct);
+        }
+    }
+
+    // As HTTPS_PROXY gives it. WebProxy keeps it too.
+    private sealed class AddressWithPassword(Uri address) : IWebProxy
+    {
+        public ICredentials? Credentials { get; set; }
+
+        public Uri GetProxy(Uri destination) => address;
+
+        public bool IsBypassed(Uri host) => false;
+    }
+
     [Fact]
     public async Task OnDemand_Cancelled_IsNotAFailure()
     {
@@ -585,6 +628,25 @@ public class PublishingTests
             m => Assert.StartsWith("The schemas of scope 'orders' couldn't be published: the disk is full. Trying again in 00:01:00", m),
             m => Assert.StartsWith("The schemas of scope 'orders' couldn't be published: System.IO.IOException was thrown by MemoryPublisher. Trying again", m),
             m => Assert.Equal("Published the schemas of scope 'orders'. What that changed isn't known", m));
+    }
+
+    // Many publishers wrap every exception, also the cancellation.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OwnPublisher_CancelledDuringAnAttempt_IsNotAFailure(bool wraps)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await using var app = new OwnPublisherApp(_ =>
+        {
+            cancellation.Cancel();
+            throw wraps ? new SchemaPublishException("cancelled", isTemporary: true) : new FormatException(Token);
+        });
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Services.PublishRuleLoomSchemasAsync(cancellation.Token));
+
+        Assert.DoesNotContain(Token, error.ToString());
+        Assert.Empty(app.Logs.Entries);
     }
 
     [Fact]
