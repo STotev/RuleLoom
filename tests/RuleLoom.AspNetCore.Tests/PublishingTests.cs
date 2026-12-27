@@ -611,17 +611,27 @@ public class PublishingTests
         Assert.Equal("OrderPlaced", (string?)Assert.Single(catalog["events"]!.AsArray())!["x-ruleloom-event"]);
     }
 
+    // Whether to secure the endpoint is the application's decision, also when it has authorization for other endpoints.
+    [Fact]
+    public async Task WithoutAPolicy_AnyoneCanPublish()
+    {
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), receive: _ => { });
+
+        using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client: null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("anyone", HttpStatusCode.OK)]
-    public async Task WithoutAPolicy_OnlyAuthenticatedCallersCanPublish(string? client, HttpStatusCode status)
+    public async Task RequireAuthorization_OnTheEndpoint_AppliesTheDefaultPolicy(string? client, HttpStatusCode status)
     {
-        var store = new InMemoryCatalogStore();
-        await using var receiver = await Receiver.StartAsync(store, receive: _ => { });
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), endpoint => endpoint.RequireAuthorization(), receive: _ => { });
 
         using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client);
 
-        Assert.Equal((status, status == HttpStatusCode.OK ? "1" : "0"), (response.StatusCode, await store.GetVersionAsync(Ct)));
+        Assert.Equal(status, response.StatusCode);
     }
 
     [Theory]
@@ -638,18 +648,6 @@ public class PublishingTests
         Assert.Equal(status, response.StatusCode);
     }
 
-    [Fact]
-    public async Task PolicyThatIgnoresTheCaller_StillNeedsAnAuthenticatedOne()
-    {
-        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), receive: r => r.RequireAuthorization("anyone"),
-            services: s => s.AddAuthorization(o => o.AddPolicy("anyone", p => p.RequireAssertion(_ => true))));
-
-        using var anonymous = await receiver.PutAsync("orders", Document("OrderPlaced"), client: null);
-        using var authenticated = await receiver.PutAsync("orders", Document("OrderPlaced"), "orders-service");
-
-        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.OK), (anonymous.StatusCode, authenticated.StatusCode));
-    }
-
     // Whoever may publish the scope can take it over, however the URL spells it.
     [Fact]
     public async Task AnotherAuthorizedCaller_CanPublishTheSameScope()
@@ -663,28 +661,6 @@ public class PublishingTests
         Assert.Equal(["OrderShipped"], result.Added);
         Assert.Empty(result.Removed);
         Assert.Equal(2, (await store.LoadAsync(Ct)).Events.Count);
-    }
-
-    // An application that forgot AddAuthentication: it fails instead of letting everyone publish.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WithoutAuthentication_NobodyCanPublish(bool withPolicy)
-    {
-        var store = new InMemoryCatalogStore();
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseTestServer();
-        builder.Services.AddSingleton<ICatalogStore>(store)
-            .AddAuthorization(o => o.AddPolicy("anyone", p => p.RequireAssertion(_ => true)))
-            .AddRuleLoomReceiver(withPolicy ? r => r.RequireAuthorization("anyone") : null);
-        await using var app = builder.Build();
-        app.MapRuleLoomReceiver();
-        await app.StartAsync(Ct);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            app.GetTestClient().PutAsync("/ruleloom/v1/scopes/orders", new StringContent(Document("OrderPlaced")), Ct));
-
-        Assert.Equal("0", await store.GetVersionAsync(Ct));
     }
 
     [Theory]
@@ -719,7 +695,7 @@ public class PublishingTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs).AddRuleLoomReceiver();
         var app = builder.Build();
-        var publishing = app.MapRuleLoomReceiver().AllowAnonymous();
+        var publishing = app.MapRuleLoomReceiver();
         endpoint?.Invoke(publishing);
         await app.StartAsync(Ct);
         return app;

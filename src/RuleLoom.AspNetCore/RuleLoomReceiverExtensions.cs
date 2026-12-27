@@ -14,8 +14,8 @@ public static class RuleLoomReceiverExtensions
     /// <code>
     /// services.AddRuleLoomReceiver(receiver => receiver.RequireAuthorization("schema-publishers"));
     /// </code>
-    /// Only authenticated callers can publish, whatever the policies say, unless <c>AllowAnonymous()</c> is called on the endpoint. The application sets up how they
-    /// authenticate (<c>AddAuthentication</c>). It doesn't need <c>AddRuleLoom</c>, only a store.
+    /// RuleLoom adds no authorization of its own: without a policy, anyone who can reach the endpoint can publish. It doesn't need
+    /// <c>AddRuleLoom</c>, only a store.
     /// </summary>
     public static IServiceCollection AddRuleLoomReceiver(this IServiceCollection services, Action<SchemaReceiverBuilder>? configure = null)
     {
@@ -27,7 +27,6 @@ public static class RuleLoomReceiverExtensions
             services.AddSingleton(receiver);
         }
 
-        services.AddAuthorization();
         configure?.Invoke(new SchemaReceiverBuilder(receiver));
 
         return services;
