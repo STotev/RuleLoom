@@ -16,23 +16,18 @@ consumer would write its own endpoint, client, retries and ownership checks.
 `RuleLoom.AspNetCore`, separate from `MapRuleLoom`:
 
 ```csharp
-services.AddRuleLoomReceiver(receiver => receiver.RequireAuthorization("schema-publishers"));
-
-app.MapRuleLoomReceiver();
+app.MapRuleLoomReceiver().RequireAuthorization("schema-publishers");
 ```
 
 It maps `PUT /ruleloom/v1/scopes/{scope}`. **The path is part of the protocol**, as `/v1/traces` is in OpenTelemetry's: neither
 side can change it, and the producer only gets the receiver's address. `v1` is the protocol's version. The document has its own.
 
 `MapRuleLoomReceiver` returns the endpoint's convention builder. It needs an `ICatalogStore` in the service collection, resolved
-from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered, or without
-`AddRuleLoomReceiver`.
+from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered.
 
-**Authorization is the application's.** RuleLoom adds none of its own, like `MapRuleLoom`: whether and how to secure the endpoint
-is the application's decision, and the guide says that it's open otherwise. `RequireAuthorization(string)` requires a policy of
-the application, several calls require all of them, and ASP.NET Core's conventions work on the endpoint. A policy can check the
-scope through the route value `scope`; ASP.NET Core passes the `HttpContext` to it as the resource. `AddRuleLoomReceiver` doesn't
-register authorization or authentication services.
+**Authorization is the application's.** RuleLoom adds none, like `MapRuleLoom`: whether and how to secure the endpoint is the
+application's decision, with ASP.NET Core's own conventions, and the guide says that it's open otherwise. A policy can check the
+scope through the route value `scope`; ASP.NET Core passes the `HttpContext` to it as the resource.
 
 **The source is the scope's own name.** The store needs a source to tell a scope's owner. Teams agree on who has which scope, so
 the receiver doesn't ask who the caller is. The protection for events defined in code, or stored by a host under another source,
@@ -158,23 +153,31 @@ services.AddRuleLoomPublishing(p => p
 | `ForScope(string)` | Required. A scope that can't be part of a URL path (`.`, `..` or with `/`) is refused |
 | `AddEvent<TSchema>()` | One event. At least one is required |
 | `UseJsonOptions(JsonSerializerOptions)` | The options the events are serialized with, as on `CatalogBuilder`. `JsonSerializerDefaults.Web` unless set, the same default as `EventState.Capture` and `RuleEvent.ToJson` |
-| `UseHttp(Action<SchemaHttpOptions>)` | Required. `Endpoint` is the receiver's address, to which the protocol's path is added, also after a path of its own. `Client` is the `IHttpClientBuilder` for headers and handlers |
+| `UsePublisher<TPublisher>()`, `UsePublisher(Func<IServiceProvider, ISchemaPublisher>)` | Required, once. How to publish |
+| `UseHttp(Action<SchemaHttpOptions>)` | An extension method that calls `UsePublisher` with the HTTP publisher. `Endpoint` is the receiver's address, to which the protocol's path is added, also after a path of its own. `Client` is the `IHttpClientBuilder` for headers and handlers |
 | `PublishOnlyOnDemand()` | Turns background publishing off |
 
 Like `AddRuleLoom`, every `AddRuleLoomPublishing` call configures the same publication, so modules can each add their events.
-Another scope or a second endpoint throws: events under the wrong scope would remove others. One application publishes one
+Another scope or a second publisher throws: events under the wrong scope would remove others. One application publishes one
 scope.
 
-**Startup.** The document is built once, when the host starts. A missing scope, endpoint or event and an invalid schema throw
+**Publishers.** `ISchemaPublisher` makes one attempt to send a `SchemaPublication`, the scope and its document. It returns a
+`SchemaPublishResult`, or `null` when the destination can't tell what changed, and throws a `SchemaPublishException` that says
+whether another attempt can succeed and how long to wait. Everything else is shared: building and checking the document, when to
+publish, retries and logging. Any other exception is a temporary failure that is logged by its type only. HTTP uses nothing that
+another package couldn't: files, gRPC or a message bus can be added the same way, each as an extension method. The interface is
+in `RuleLoom.Schemas`, next to `ICatalogStore`. A publisher limits its own attempts' time, because only it knows what is normal.
+
+**Startup.** The document is built once, when the host starts. A missing scope, publisher or event and an invalid schema throw
 there and stop the host, also with `PublishOnlyOnDemand()`. Publishing itself begins once the application has started, in a
 background service. So an instance that fails to start doesn't publish. No failure after that reaches the host.
 
 **`services.PublishRuleLoomSchemasAsync()`** makes one attempt, without retries, and returns the `SchemaPublishResult`. It
-works without a running host, for a deployment pipeline. Any failure is an `HttpRequestException`, with `StatusCode` when the
-receiver answered. An exception from the app's own handlers is named in the message but not attached, for the reason below:
-pipelines print unhandled exceptions.
+works without a running host, for a deployment pipeline. Any failure is a `SchemaPublishException`. When
+the receiver answered, its inner exception is an `HttpRequestException` with the `StatusCode`. An exception from the app's own
+handlers or publisher is named in the message but not attached, for the reason below: pipelines print unhandled exceptions.
 
-### One attempt
+### One attempt over HTTP
 
 - A `PUT` of the same bytes each time, through a named `IHttpClientFactory` client, with `Expect: 100-continue`. So a refused
   caller doesn't send the document, and a `413` arrives as such. Without it, Kestrel closes the connection while a large
@@ -255,7 +258,7 @@ Category `RuleLoom.Publishing`, on both sides.
 Never logged: headers, tokens, bodies.
 
 - `HttpClient`'s own loggers are removed from the client, because they can write headers. An app can add them again.
-- The address can't contain a user, password, query or fragment; `UseHttp` refuses one, without repeating it.
+- A failure over HTTP names the address. The address can't contain a user, password, query or fragment; `UseHttp` refuses one, without repeating it.
 - Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
 - The warning about incompatible changes names the first 50 and says how many more there are. The receiver has all of them as
   catalog problems. Removed events are always all named.
@@ -271,9 +274,9 @@ Never logged: headers, tokens, bodies.
 
 | Package | Members |
 |---|---|
-| `RuleLoom.Schemas` | `SchemaPublishResult`: `Added`, `Changed`, `Removed`, `RemovedWithoutDeprecation`, `IncompatibleChanges`, `ToJson()`, `Parse(string)` |
-| `RuleLoom.Extensions.DependencyInjection` | `AddRuleLoomPublishing`, `PublishRuleLoomSchemasAsync`, `SchemaPublishingBuilder`, `SchemaHttpOptions` |
-| `RuleLoom.AspNetCore` | `AddRuleLoomReceiver`, `SchemaReceiverBuilder`, `MapRuleLoomReceiver` |
+| `RuleLoom.Schemas` | `ISchemaPublisher`, `SchemaPublication`, `SchemaPublishException`; `SchemaPublishResult`: `Added`, `Changed`, `Removed`, `RemovedWithoutDeprecation`, `IncompatibleChanges`, `ToJson()`, `Parse(string)` |
+| `RuleLoom.Extensions.DependencyInjection` | `AddRuleLoomPublishing`, `PublishRuleLoomSchemasAsync`, `SchemaPublishingBuilder`, `UseHttp`, `SchemaHttpOptions` |
+| `RuleLoom.AspNetCore` | `MapRuleLoomReceiver` |
 
 The result is a portable document, so it's in `RuleLoom.Schemas` with the others, which adds no dependency.
 
@@ -305,7 +308,7 @@ receiver's own catalog right after a publish (its next check does), a sample.
 ## Deviations
 
 - **Changed in the maintainer's review (2026-12-27).** The path is fixed; before, the receiver chose a prefix and the producer had
-  to repeat it. The receiver has its own registration. The issue first derived the source from the authenticated caller, with a
+  to repeat it. How to publish is a strategy, `ISchemaPublisher`, and HTTP one of them. The issue first derived the source from the authenticated caller, with a
   function of the application; that was more than most applications need, so the source is the scope's name. RuleLoom
   doesn't require authorization itself; that would be an assumption about the application.
 - The issue's roadmap and vision updates aren't part of this change. They follow in a separate documentation PR.

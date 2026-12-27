@@ -472,7 +472,7 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
                 }))
                 .BuildServiceProvider();
 
-            Assert.Equal(["OrderPaid"], (await producer.PublishRuleLoomSchemasAsync(Ct)).Added);
+            Assert.Equal(["OrderPaid"], (await producer.PublishRuleLoomSchemasAsync(Ct))!.Added);
         }
 
         await using var restarted = await StartReceiverAsync();
@@ -526,8 +526,7 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         builder.WebHost.UseTestServer();
         builder.Services
             .AddDbContext<ShopContext>(o => o.UseNpgsql(_connectionString))
-            .AddRuleLoom(rules => rules.UseEntityFrameworkCatalogStore<ShopContext>().UseCatalogRefresh(null))
-            .AddRuleLoomReceiver();
+            .AddRuleLoom(rules => rules.UseEntityFrameworkCatalogStore<ShopContext>().UseCatalogRefresh(null));
 
         var app = builder.Build();
         app.MapRuleLoom("/rules");

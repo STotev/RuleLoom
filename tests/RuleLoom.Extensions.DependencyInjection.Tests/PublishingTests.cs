@@ -30,7 +30,7 @@ public class PublishingTests
         var request = Assert.Single(producer.Requests);
         Assert.Equal((HttpMethod.Put, "https://rules.example.com/ruleloom/v1/scopes/orders", $"Bearer {Token}"), (request.Method, request.Address, request.Authorization));
         Assert.Equal(new SchemaCollection().UseScope("orders").Add<OrderPlacedSchema>().ToJson(), request.Body);
-        Assert.Equal("Published the schemas of scope 'orders' to https://rules.example.com/ruleloom/v1/scopes/orders. Added: OrderPlaced. Changed: none",
+        Assert.Equal("Published the schemas of scope 'orders'. Added: OrderPlaced. Changed: none",
             Assert.Single(producer.Logs.Entries).Message);
     }
 
@@ -386,7 +386,7 @@ public class PublishingTests
         Assert.Empty(producer.Requests);
         var result = await producer.Services.PublishRuleLoomSchemasAsync(Ct);
 
-        Assert.Equal(["OrderPlaced"], result.Added);
+        Assert.Equal(["OrderPlaced"], result?.Added);
         Assert.Single(producer.Requests);
         Assert.Equal(LogLevel.Information, Assert.Single(producer.Logs.Entries).Level);
     }
@@ -399,10 +399,11 @@ public class PublishingTests
     {
         await using var producer = new Producer(_ => Answer((HttpStatusCode)status, Token));
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
 
-        Assert.Equal(status, (int?)error.StatusCode);
-        Assert.StartsWith("The schemas of scope 'orders' couldn't be published to https://rules.example.com/ruleloom/v1/scopes/orders: the receiver answered", error.Message);
+        Assert.Equal((status, status == 503), ((int?)(error.InnerException as HttpRequestException)?.StatusCode, error.IsTemporary));
+        Assert.StartsWith($"The schemas of scope 'orders' couldn't be published: the receiver answered {status}, ", error.Message);
+        Assert.EndsWith("(https://rules.example.com/ruleloom/v1/scopes/orders).", error.Message);
         Assert.DoesNotContain(Token, error.ToString());
         Assert.Single(producer.Requests);
         Assert.Equal(TimeSpan.FromSeconds(30), (await producer.Clock.NextTimerAsync()).DueTime);
@@ -422,8 +423,9 @@ public class PublishingTests
 
         (await producer.Clock.NextTimerAsync()).Elapse();
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => publish);
-        Assert.Null(error.StatusCode);
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => publish);
+        Assert.True(error.IsTemporary);
+        Assert.Null(error.InnerException);
         Assert.Contains("no answer in time", error.Message);
     }
 
@@ -433,8 +435,8 @@ public class PublishingTests
         var refused = new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused");
         await using var producer = new Producer(attempt => throw (attempt == 1 ? refused : new FormatException($"Bearer {Token}")));
 
-        var network = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
-        var other = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+        var network = await Assert.ThrowsAsync<SchemaPublishException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
+        var other = await Assert.ThrowsAsync<SchemaPublishException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
 
         Assert.Same(refused, network.InnerException);
         Assert.Contains("System.FormatException", other.Message);
@@ -559,6 +561,80 @@ public class PublishingTests
         Assert.False(sockets.AllowAutoRedirect || sockets.UseCookies);
     }
 
+    // Everything but HTTP, with a publisher of the application's own.
+    [Fact]
+    public async Task OwnPublisher_GetsTheDocument_WithRetries_AndLogs()
+    {
+        await using var app = new OwnPublisherApp(attempt => attempt switch
+        {
+            1 => throw new SchemaPublishException("the disk is full", isTemporary: true) { RetryAfter = TimeSpan.FromMinutes(1) },
+            2 => throw new IOException(Token),
+            _ => null                                      // published, but it can't tell what changed
+        });
+        await app.StartAsync();
+
+        var asked = await app.Clock.NextTimerAsync();
+        asked.Elapse();
+        (await app.Clock.NextTimerAsync()).Elapse();
+        await app.Loop;
+
+        Assert.Equal(TimeSpan.FromMinutes(1), asked.DueTime);
+        Assert.Equal(3, app.Publisher.Published.Count);
+        Assert.All(app.Publisher.Published, p => Assert.Equal(("orders", new SchemaCollection().UseScope("orders").Add<OrderPlacedSchema>().ToJson()), (p.Scope, p.Document)));
+        Assert.Collection(app.Logs.Entries.Select(e => e.Message),
+            m => Assert.StartsWith("The schemas of scope 'orders' couldn't be published: the disk is full. Trying again in 00:01:00", m),
+            m => Assert.StartsWith("The schemas of scope 'orders' couldn't be published: System.IO.IOException was thrown by MemoryPublisher. Trying again", m),
+            m => Assert.Equal("Published the schemas of scope 'orders'. What that changed isn't known", m));
+    }
+
+    [Fact]
+    public async Task OwnPublisher_PermanentFailure_LogsOneError_AndStops()
+    {
+        await using var app = new OwnPublisherApp(_ => throw new SchemaPublishException("the file is read-only", isTemporary: false));
+
+        await app.StartAsync();
+        await app.Loop;
+
+        Assert.Single(app.Publisher.Published);
+        var (level, message) = Assert.Single(app.Logs.Entries);
+        Assert.Equal(LogLevel.Error, level);
+        Assert.Contains("the file is read-only", message);
+    }
+
+    [Fact]
+    public async Task OwnPublisher_OnDemand_ReturnsItsResult()
+    {
+        var result = new SchemaPublishResult { Added = ["OrderPlaced"], Changed = [], Removed = [], RemovedWithoutDeprecation = [], IncompatibleChanges = [] };
+        await using var app = new OwnPublisherApp(attempt => attempt == 1 ? result : throw new IOException(Token));
+
+        Assert.Same(result, await app.Services.PublishRuleLoomSchemasAsync(Ct));
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => app.Services.PublishRuleLoomSchemasAsync(Ct));
+        Assert.DoesNotContain(Token, error.ToString());
+    }
+
+    [Fact]
+    public async Task UsePublisher_ByType_GetsItsServices()
+    {
+        var publisher = new MemoryPublisher(_ => null);
+        await using var services = new ServiceCollection()
+            .AddSingleton(publisher)
+            .AddRuleLoomPublishing(p => p.ForScope("orders").AddEvent<OrderPlacedSchema>().UsePublisher<ForwardingPublisher>())
+            .BuildServiceProvider();
+
+        Assert.Null(await services.PublishRuleLoomSchemasAsync(Ct));
+        Assert.Single(publisher.Published);
+    }
+
+    [Fact]
+    public void SecondPublisher_Throws() =>
+        new ServiceCollection().AddRuleLoomPublishing(p =>
+        {
+            p.UsePublisher<ForwardingPublisher>();
+
+            Assert.Throws<InvalidOperationException>(() => p.UsePublisher(_ => new MemoryPublisher(_ => null)));
+            Assert.Throws<InvalidOperationException>(() => p.UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
+        });
+
     private static void AssertNoSecret(Producer producer)
     {
         Assert.DoesNotContain(producer.Logs.Entries, e => e.Message.Contains(Token));
@@ -570,6 +646,51 @@ public class PublishingTests
 
     private static HttpResponseMessage Answer(HttpStatusCode status, string body = "") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private sealed class MemoryPublisher(Func<int, SchemaPublishResult?> publish) : ISchemaPublisher
+    {
+        public List<SchemaPublication> Published { get; } = [];
+
+        public Task<SchemaPublishResult?> PublishAsync(SchemaPublication publication, CancellationToken cancellationToken)
+        {
+            Published.Add(publication);
+            return Task.FromResult(publish(Published.Count));
+        }
+    }
+
+    private sealed class ForwardingPublisher(MemoryPublisher publisher) : ISchemaPublisher
+    {
+        public Task<SchemaPublishResult?> PublishAsync(SchemaPublication publication, CancellationToken cancellationToken) =>
+            publisher.PublishAsync(publication, cancellationToken);
+    }
+
+    private sealed class OwnPublisherApp : IAsyncDisposable
+    {
+        public OwnPublisherApp(Func<int, SchemaPublishResult?> publish)
+        {
+            Publisher = new MemoryPublisher(publish);
+            Services = AddRuleLoomTests.Build(new ServiceCollection()
+                .AddSingleton<TimeProvider>(Clock)
+                .AddSingleton<ILoggerFactory>(Logs)
+                .AddRuleLoomPublishing(p => p.ForScope("orders").AddEvent<OrderPlacedSchema>().UsePublisher(_ => Publisher)));
+        }
+
+        public MemoryPublisher Publisher { get; }
+
+        public ServiceProvider Services { get; }
+
+        public ManualClock Clock { get; } = new(Now);
+
+        public TestLoggerFactory Logs { get; } = new() { MinimumLevel = LogLevel.Information };
+
+        public Task Loop => Hosted.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        private BackgroundService Hosted => (BackgroundService)Assert.Single(Services.GetServices<IHostedService>());
+
+        public Task StartAsync() => Hosted.StartAsync(Ct);
+
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
+    }
 
     // An application that publishes the scope "orders" to a receiver that answers with "answer", given the attempt's number.
     private sealed class Producer : IAsyncDisposable

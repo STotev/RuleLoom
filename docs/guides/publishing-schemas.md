@@ -13,17 +13,14 @@ dotnet add package RuleLoom.AspNetCore
 ```
 
 ```csharp
-builder.Services.AddRuleLoomReceiver(receiver => receiver.RequireAuthorization("schema-publishers"));
-
-app.MapRuleLoomReceiver();
+app.MapRuleLoomReceiver().RequireAuthorization("schema-publishers");
 ```
 
 The endpoint's path is part of the protocol, so there's nothing to agree on with the producers except this application's address.
 
 **Who may publish is up to you.** RuleLoom adds no authorization of its own. **Unless you secure the endpoint, anyone who can
 reach it can replace or remove the event schemas**, and rules on removed events stop. `schema-publishers` is a policy that your
-application defines, next to its authentication. ASP.NET Core's own conventions work too, for example
-`app.MapRuleLoomReceiver().RequireAuthorization()` for your default policy.
+application defines, next to its authentication. The method returns the endpoint, so all of ASP.NET Core's conventions work.
 
 A caller that may publish can publish **any** scope, so one that is configured with another service's scope would replace
 that service's events. If your services need to be protected from each other, let the policy check the scope too, ignoring case:
@@ -83,10 +80,10 @@ The producer doesn't need `AddRuleLoom`.
   `http.Client.ConfigureHttpClient(c => c.DefaultRequestHeaders.Add("X-Api-Key", key))`.
 
 **When it publishes.** In the background, each time the application has started. Publishing the same schemas again changes
-nothing. A missing scope, endpoint or event and an invalid schema stop the application from starting. After that, nothing about
+nothing. A missing scope, publisher or event and an invalid schema stop the application from starting. After that, nothing about
 publishing affects it.
 
-**When it fails:**
+**When it fails** over HTTP:
 
 | Failure | What happens |
 |---|---|
@@ -100,6 +97,38 @@ They never contain headers, tokens or bodies.
   also needs `AddTransient<TokenHandler>()`.
 - **`417`**: the producer sends `Expect: 100-continue`, so that a refused document isn't sent at all. A proxy that answers `417`
   to that stops publishing until the application starts again. Configure the proxy to pass the header on, or publish past it.
+
+### Publish another way
+
+`UseHttp` is one way to publish. For another one, write an `ISchemaPublisher`. This one writes a file, for example in a build
+pipeline:
+
+```csharp
+public sealed class FilePublisher(IHostEnvironment environment) : ISchemaPublisher
+{
+    public async Task<SchemaPublishResult?> PublishAsync(SchemaPublication publication, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(environment.ContentRootPath, $"{publication.Scope}.schemas.json");
+        await File.WriteAllTextAsync(path, publication.Document, cancellationToken);
+        return null;                                      // a file can't tell what changed
+    }
+}
+
+builder.Services.AddRuleLoomPublishing(p => p
+    .ForScope("orders")
+    .AddEvent<OrderPlacedSchema>()
+    .UsePublisher<FilePublisher>());
+```
+
+A publisher makes one attempt and nothing else. RuleLoom builds and checks the document, publishes after startup, tries again
+and logs. For that it needs to know what went wrong:
+
+- **Throw a `SchemaPublishException`** with the reason, and whether another attempt can succeed. The reason is logged, so keep
+  credentials out of it.
+- **Any other exception** counts as temporary. Only its type is logged, because its message can contain credentials.
+- **Return a `SchemaPublishResult`** if the other side knows what changed. RuleLoom logs the removed events from it.
+
+It's a singleton, and an application has one.
 
 ## 3. Check what a publish removed
 
@@ -152,7 +181,7 @@ if (args.Contains("--publish-schemas"))         // a step of the pipeline: dotne
 }
 ```
 
-`PublishRuleLoomSchemasAsync` makes one attempt, returns what changed, and throws an `HttpRequestException` when it fails, so
+`PublishRuleLoomSchemasAsync` makes one attempt, returns what changed, and throws a `SchemaPublishException` when it fails, so
 the step fails too. Run the step before the new version starts when it adds events or fields, and after the old version has
 stopped when it removes them.
 
