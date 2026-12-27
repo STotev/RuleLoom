@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RuleLoom.EntityFrameworkCore\RuleLoom.EntityFrameworkCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\RuleLoom.Schemas.Tests\CatalogStoreContract.cs" Link="CatalogStoreContract.cs" />
+    <Compile Include="..\RuleLoom.Schemas.Tests\Models.cs" Link="Models.cs" />
+    <Compile Include="..\RuleLoom.Schemas.Tests\ScopeTestData.cs" Link="ScopeTestData.cs" />
+    <Compile Include="..\RuleLoom.Tests\FixedTimeProvider.cs" Link="FixedTimeProvider.cs" />
+  </ItemGroup>
+
+</Project>

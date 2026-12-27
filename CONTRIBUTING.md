@@ -34,6 +34,8 @@ dotnet build
 dotnet test
 ```
 
+The tests of `RuleLoom.EntityFrameworkCore` start PostgreSQL in Docker. Without Docker they're skipped locally and fail in CI.
+
 Tests use xUnit v3 on Microsoft.Testing.Platform, so test projects are passed with `--project`:
 
 ```bash

@@ -23,6 +23,10 @@ _Avoid_: Reload (only the read from the store), sync
 An opaque value that a catalog store changes whenever what it holds changes, so that running applications know when to refresh.
 _Avoid_: Format version (of the catalog document), revision
 
+**Catalog revision**:
+The record of one change to a stored catalog: what was added, changed and removed, by whom, and what was there before. Only the EF Core catalog store keeps them.
+_Avoid_: Store version (the value a revision led to), history
+
 **Catalog problem**:
 Something wrong with a store-contributed entry of a catalog, such as a context with no provider, a removed event or an incompatible change. It affects at most the rules that use that entry.
 _Avoid_: Catalog error, warning

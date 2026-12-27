@@ -19,6 +19,7 @@ runs or schedules their actions.
 | `RuleLoom.Abstractions` | Contracts and models only (no dependencies) |
 | `RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(...)` |
 | `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: the catalog and rule validation endpoints for an authoring UI |
+| `RuleLoom.EntityFrameworkCore` | `UseEntityFrameworkCatalogStore<AppDbContext>()`: the catalog in your PostgreSQL database, with your migrations |
 | `RuleLoom.Schemas` | Event schemas (fields, labels, contexts) as JSON Schema, generated from your DTOs |
 
 ## Example
