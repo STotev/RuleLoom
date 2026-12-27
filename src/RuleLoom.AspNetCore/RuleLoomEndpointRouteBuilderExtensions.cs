@@ -38,7 +38,8 @@ public static class RuleLoomEndpointRouteBuilderExtensions
 
     /// <summary>
     /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>). Requires
-    /// <c>AddRuleLoomReceiver</c>, which decides who may publish. The path is part of the protocol, so producers only need this
+    /// <c>AddRuleLoomReceiver</c>. <b>Anyone who can reach the endpoint can publish</b> unless the application secures it, there or
+    /// with <c>RequireAuthorization()</c> here. The path is part of the protocol, so producers only need this
     /// application's address: <c>PUT /ruleloom/v1/scopes/{scope}</c>, with a catalog document that holds all of the scope's
     /// events. It replaces them in the <see cref="ICatalogStore"/>, as <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and
     /// answers with a <see cref="SchemaPublishResult"/>.
@@ -48,7 +49,7 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     /// source stored them, the answer is a <c>409</c>. Removing all of a scope's events is possible only in code. A document can
     /// have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
     /// </remarks>
-    /// <returns>The endpoint, to add other conventions to, such as rate limiting.</returns>
+    /// <returns>The endpoint, to add authorization or other conventions to, such as rate limiting.</returns>
     /// <exception cref="InvalidOperationException"><c>AddRuleLoomReceiver</c> wasn't called, or no <see cref="ICatalogStore"/>
     /// is registered.</exception>
     public static IEndpointConventionBuilder MapRuleLoomReceiver(this IEndpointRouteBuilder endpoints)
@@ -65,10 +66,10 @@ public static class RuleLoomEndpointRouteBuilderExtensions
         }
 
         // The path is part of the protocol: AddRuleLoomPublishing has it too.
-        return endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
-            .WithMetadata(new PublishEndpoint.DefaultSizeLimit())
-            .RequireAuthorization([.. receiver.Policies])
-            // A named policy replaces the default one, and may check only the scope.
-            .RequireAuthorization(policy => policy.RequireAuthenticatedUser());
+        var endpoint = endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
+            .WithMetadata(new PublishEndpoint.DefaultSizeLimit());
+
+        // Without policies, whether to secure it is the application's decision. An empty list would require its default policy.
+        return receiver.Policies.Count == 0 ? endpoint : endpoint.RequireAuthorization([.. receiver.Policies]);
     }
 }

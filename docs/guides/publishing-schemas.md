@@ -20,16 +20,16 @@ app.MapRuleLoomReceiver();
 
 The endpoint's path is part of the protocol, so there's nothing to agree on with the producers except this application's address.
 
-**Who may publish** is decided by the application's own authentication and authorization. `schema-publishers` is a policy that you
-define with `AddAuthorization`. Without `RequireAuthorization`, your default policy applies, which accepts every authenticated
-caller. Callers must always be authenticated, whatever your policy says, so set up authentication (`AddAuthentication`). Only
-`AllowAnonymous()`, on the endpoint or on a route group around it, opens it, and that also turns your policies off.
+**Who may publish is up to you.** RuleLoom adds no authorization of its own. **Unless you secure the endpoint, anyone who can
+reach it can replace or remove the event schemas**, and rules on removed events stop. `schema-publishers` is a policy that your
+application defines, next to its authentication. ASP.NET Core's own conventions work too, for example
+`app.MapRuleLoomReceiver().RequireAuthorization()` for your default policy.
 
-A caller that meets the policy can publish **any** scope, so one that is configured with another service's scope would replace
+A caller that may publish can publish **any** scope, so one that is configured with another service's scope would replace
 that service's events. If your services need to be protected from each other, let the policy check the scope too, ignoring case:
 
 ```csharp
-builder.Services.AddAuthorization(o => o.AddPolicy("schema-publishers", policy => policy.RequireAssertion(context =>
+builder.Services.AddAuthorization(o => o.AddPolicy("schema-publishers", policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
     context.Resource is HttpContext http && CanPublish(context.User, (string?)http.GetRouteValue("scope")))));
 ```
 
@@ -189,7 +189,7 @@ publish time or removal in the body is ignored.
 |---|---|
 | `200` | Stored. The answer lists what changed; every list is empty when nothing did |
 | `400` | Not a catalog document, no events, an event of another scope, other sections with content, a scope, name, field path or replacement that is too long, too many fields, or a name the store can't keep |
-| `401`, `403` | Not authenticated; refused by your authorization policy |
+| `401`, `403` | Refused by your application's authorization |
 | `409` | The scope has events that a host's code defines, or stored under another source |
 | `413` | The document is too large |
 

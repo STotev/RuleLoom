@@ -28,10 +28,11 @@ side can change it, and the producer only gets the receiver's address. `v1` is t
 from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered, or without
 `AddRuleLoomReceiver`.
 
-**Authorization is ASP.NET Core's.** The endpoint always has authorization metadata: the policies from
-`RequireAuthorization(string)`, all of which a caller must meet, or the application's default policy. An authenticated caller is
-required in addition, because a named policy that checks only the scope would let anyone in. So it isn't open by accident: without authentication set up, requests fail. A policy can check the scope through the route value `scope`; ASP.NET
-Core passes the `HttpContext` to it as the resource. An application that wants an open endpoint says so with `.AllowAnonymous()`.
+**Authorization is the application's.** RuleLoom adds none of its own, like `MapRuleLoom`: whether and how to secure the endpoint
+is the application's decision, and the guide says that it's open otherwise. `RequireAuthorization(string)` requires a policy of
+the application, several calls require all of them, and ASP.NET Core's conventions work on the endpoint. A policy can check the
+scope through the route value `scope`; ASP.NET Core passes the `HttpContext` to it as the resource. `AddRuleLoomReceiver` doesn't
+register authorization or authentication services.
 
 **The source is the scope's own name.** The store needs a source to tell a scope's owner. Teams agree on who has which scope, so
 the receiver doesn't ask who the caller is. The protection for events defined in code, or stored by a host under another source,
@@ -41,7 +42,7 @@ option; scopes that are already published would then have to be reassigned once.
 
 Steps, in this order. Nothing is stored unless all of them succeed:
 
-1. **Authorize**, before the body is read.
+1. **Authorize**, if the application requires it, before the body is read.
 2. **Check the scope**: at most 256 characters, none of them control characters. It's repeated for every event and problem.
 3. **Read the body**, a catalog document (`SchemaCollection.ToJson()`), up to the size limit.
 4. **Check it.** It has at least one event, no content in other sections (`timeZone`, `contexts`, `variables`, `operators`,
@@ -59,8 +60,7 @@ The scope is stored as the URL spells it. That's the spelling that was authorize
 |---|---|
 | `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
 | `400` | Not a catalog document, no events, an event of another scope, other sections, a scope or names over [their limits](#receiver), or refused by the store (a name that is too long or contains a NUL character) |
-| `401` | The caller isn't authenticated |
-| `403` | The app's policy refuses the caller |
+| `401`, `403` | From the app's authorization, if it has any |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
 | `413` | Larger than the limit |
 
@@ -288,7 +288,7 @@ Applications that don't call the new methods behave as before.
 
 - Producer and receiver together over `TestServer`: publish, unchanged retry, additive change, removal, reintroduction,
   another scope untouched, and a running host after a refresh.
-- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope, no authentication set up,
+- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope, an application without authorization,
   malformed, empty, other sections, another scope's event, too large with and without `Content-Length`, owned by another
   source, defined in code. A body with a forged source, time and removal.
 - Retries with a manual clock and a stub handler: delays and their limit, `Retry-After`, each class of answer, the timeout,
@@ -306,5 +306,6 @@ receiver's own catalog right after a publish (its next check does), a sample.
 
 - **Changed in the maintainer's review (2026-12-27).** The path is fixed; before, the receiver chose a prefix and the producer had
   to repeat it. The receiver has its own registration. The issue first derived the source from the authenticated caller, with a
-  function of the application; that was more than most applications need, so the source is the scope's name.
+  function of the application; that was more than most applications need, so the source is the scope's name. RuleLoom
+  doesn't require authorization itself; that would be an assumption about the application.
 - The issue's roadmap and vision updates aren't part of this change. They follow in a separate documentation PR.

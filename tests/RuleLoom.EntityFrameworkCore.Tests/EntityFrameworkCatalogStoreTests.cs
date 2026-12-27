@@ -531,7 +531,7 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
 
         var app = builder.Build();
         app.MapRuleLoom("/rules");
-        app.MapRuleLoomReceiver().AllowAnonymous();
+        app.MapRuleLoomReceiver();
         await app.StartAsync(Ct);
         return app;
     }

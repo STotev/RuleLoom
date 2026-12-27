@@ -10,8 +10,8 @@ public sealed class SchemaReceiverBuilder
     internal SchemaReceiverBuilder(SchemaReceiver receiver) => _receiver = receiver;
 
     /// <summary>
-    /// Requires an authorization policy of the application (<c>AddAuthorization</c>). Without a policy, the application's default
-    /// one applies; with several, a caller must meet all of them. The caller must always be authenticated, whatever they say.
+    /// Requires an authorization policy that the application defines with <c>AddAuthorization</c>. With several, a caller must meet
+    /// all of them. Without any, RuleLoom requires nothing.
     /// </summary>
     public SchemaReceiverBuilder RequireAuthorization(string policy)
     {
