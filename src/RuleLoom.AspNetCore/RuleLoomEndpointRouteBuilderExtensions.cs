@@ -37,47 +37,38 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>), under
-    /// <paramref name="prefix"/>: <c>PUT {prefix}/scopes/{scope}</c>, with a catalog document that holds all of the scope's
-    /// events. It replaces them in the <see cref="ICatalogStore"/>, the only service it requires, as
-    /// <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and answers with a <see cref="SchemaPublishResult"/>.
-    /// <code>
-    /// app.MapRuleLoomPublishing("/rules", async (http, scope) =>
-    ///         await CanPublish(http.User, scope) ? http.User.FindFirst("client_id")?.Value : null)
-    ///    .RequireAuthorization("schema-publishers");
-    /// </code>
+    /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>). Requires
+    /// <c>AddRuleLoomReceiver</c>, which decides who may publish. The path is part of the protocol, so producers only need this
+    /// application's address: <c>PUT /ruleloom/v1/scopes/{scope}</c>, with a catalog document that holds all of the scope's
+    /// events. It replaces them in the <see cref="ICatalogStore"/>, as <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and
+    /// answers with a <see cref="SchemaPublishResult"/>.
     /// </summary>
     /// <remarks>
-    /// The first source that publishes a scope owns it. Others get a <c>409</c>, and so does everyone when a host's code
-    /// defines events in the scope. Handing a scope over and removing all of its events are possible only in code. A document
-    /// can have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
+    /// The scope's own name is the source of what is published. When a host's code defines events in the scope, or another
+    /// source stored them, the answer is a <c>409</c>. Removing all of a scope's events is possible only in code. A document can
+    /// have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
     /// </remarks>
-    /// <param name="endpoints">The route builder, usually the application.</param>
-    /// <param name="prefix">The path before <c>/scopes</c>. <see cref="MapRuleLoom"/> can use the same one.</param>
-    /// <param name="getSource">Decides whether the caller may publish the scope (the second argument, as in the URL: compare
-    /// it ignoring case). Returns the source, a stable name for the <b>authenticated</b> caller, such as its client id, or
-    /// <c>null</c> to refuse. Never take it from something the caller can choose freely: it decides who owns the scope.
-    /// Sources are compared ignoring case.</param>
-    /// <returns>The route group, to add authorization or other conventions to.</returns>
-    /// <exception cref="InvalidOperationException">No <see cref="ICatalogStore"/> is registered.</exception>
-    public static RouteGroupBuilder MapRuleLoomPublishing(this IEndpointRouteBuilder endpoints, string prefix,
-        Func<HttpContext, string, ValueTask<string?>> getSource)
+    /// <returns>The endpoint, to add other conventions to, such as rate limiting.</returns>
+    /// <exception cref="InvalidOperationException"><c>AddRuleLoomReceiver</c> wasn't called, or no <see cref="ICatalogStore"/>
+    /// is registered.</exception>
+    public static IEndpointConventionBuilder MapRuleLoomReceiver(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        ArgumentNullException.ThrowIfNull(prefix);
-        ArgumentNullException.ThrowIfNull(getSource);
+
+        var receiver = endpoints.ServiceProvider.GetService<SchemaReceiver>()
+            ?? throw new InvalidOperationException("MapRuleLoomReceiver needs services.AddRuleLoomReceiver(...).");
 
         if (endpoints.ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ICatalogStore)) == false)
         {
             throw new InvalidOperationException(
-                "MapRuleLoomPublishing needs a catalog store: register an ICatalogStore, or use UseCatalogStore(...) in AddRuleLoom.");
+                "MapRuleLoomReceiver needs a catalog store: register an ICatalogStore, or use UseCatalogStore(...) in AddRuleLoom.");
         }
 
-        var group = endpoints.MapGroup(prefix);
-
-        group.WithMetadata(new PublishEndpoint.DefaultSizeLimit());
-        group.MapPut("/scopes/{scope}", (HttpContext http, string scope) => PublishEndpoint.HandleAsync(http, scope, getSource));
-
-        return group;
+        // The path is part of the protocol: AddRuleLoomPublishing has it too.
+        return endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
+            .WithMetadata(new PublishEndpoint.DefaultSizeLimit())
+            .RequireAuthorization([.. receiver.Policies])
+            // A named policy replaces the default one, and may check only the scope.
+            .RequireAuthorization(policy => policy.RequireAuthenticatedUser());
     }
 }

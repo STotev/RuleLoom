@@ -12,17 +12,17 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class RuleLoomPublishingExtensions
 {
     /// <summary>
-    /// Publishes this application's scope over HTTP to one that maps <c>MapRuleLoomPublishing</c>:
+    /// Publishes this application's scope over HTTP to one that maps <c>MapRuleLoomReceiver</c>:
     /// <code>
     /// services.AddRuleLoomPublishing(p => p
-    ///     .UseScope("orders")
+    ///     .ForScope("orders")
     ///     .AddEvent&lt;OrderPlacedSchema&gt;()
-    ///     .ToHttp(new Uri("https://rules.example.com/rules"), http => http.AddHttpMessageHandler&lt;TokenHandler&gt;()));
+    ///     .UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
     /// </code>
     /// It doesn't need <c>AddRuleLoom</c>. Every call configures the same publication, so modules can each add their events.
     /// </summary>
     /// <remarks>
-    /// The host doesn't start with invalid schemas, or without a scope, an event or an address. Once the application has
+    /// The host doesn't start with invalid schemas, or without a scope, an event or an endpoint. Once the application has
     /// started, the schemas are published in the background, and temporary failures are retried. Failing to publish never
     /// affects the application; it's logged in the category <c>RuleLoom.Publishing</c>.
     /// </remarks>

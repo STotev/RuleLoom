@@ -16,36 +16,51 @@ consumer would write its own endpoint, client, retries and ownership checks.
 `RuleLoom.AspNetCore`, separate from `MapRuleLoom`:
 
 ```csharp
-app.MapRuleLoomPublishing("/rules", async (http, scope) =>
-        await CanPublish(http.User, scope) ? http.User.FindFirst("client_id")?.Value : null)
-   .RequireAuthorization("schema-publishers");
+services.AddRuleLoomReceiver(receiver => receiver.RequireAuthorization("schema-publishers"));
+
+app.MapRuleLoomReceiver();
 ```
 
-It maps `PUT {prefix}/scopes/{scope}` and returns the route group, as `MapRuleLoom` does. It needs an `ICatalogStore` in the
-service collection, resolved from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered.
+It maps `PUT /ruleloom/v1/scopes/{scope}`. **The path is part of the protocol**, as `/v1/traces` is in OpenTelemetry's: neither
+side can change it, and the producer only gets the receiver's address. `v1` is the protocol's version. The document has its own.
+
+`MapRuleLoomReceiver` returns the endpoint's convention builder. It needs an `ICatalogStore` in the service collection, resolved
+from the request's scope, and nothing else of RuleLoom. Mapping throws when none is registered, or without
+`AddRuleLoomReceiver`.
+
+**Authorization is ASP.NET Core's.** The endpoint always has authorization metadata: the policies from
+`RequireAuthorization(string)`, all of which a caller must meet, or the application's default policy. An authenticated caller is
+required in addition, because a named policy that checks only the scope would let anyone in. So it isn't open by accident: without authentication set up, requests fail. A policy can check the scope through the route value `scope`; ASP.NET
+Core passes the `HttpContext` to it as the resource. An application that wants an open endpoint says so with `.AllowAnonymous()`.
+
+**The source is the scope's own name.** The store needs a source to tell a scope's owner. Teams agree on who has which scope, so
+the receiver doesn't ask who the caller is. The protection for events defined in code, or stored by a host under another source,
+stays: `409`. What's given up: a producer that is configured with another service's scope replaces its events, unless the policy
+checks the scope. The receiver's log and the producer's answer name what was removed. Sources per caller can be added later as an
+option; scopes that are already published would then have to be reassigned once.
 
 Steps, in this order. Nothing is stored unless all of them succeed:
 
-1. **Authorize.** The function gets the request and the scope from the URL and returns the source, or `null` (or blank) to
-   refuse. It runs before the body is read. It's the only place the source comes from.
-2. **Read the body**, a catalog document (`SchemaCollection.ToJson()`), up to the size limit.
-3. **Check it.** It has at least one event, no content in other sections (`timeZone`, `contexts`, `variables`, `operators`,
+1. **Authorize**, before the body is read.
+2. **Check the scope**: at most 256 characters, none of them control characters. It's repeated for every event and problem.
+3. **Read the body**, a catalog document (`SchemaCollection.ToJson()`), up to the size limit.
+4. **Check it.** It has at least one event, no content in other sections (`timeZone`, `contexts`, `variables`, `operators`,
    `actions`, `problems`), and no event of another scope. Scopes are compared like `EventKey` does, ignoring case. An event
    without a scope is put in the URL's scope, as `CatalogScopeSnapshot` does.
-4. **Apply it**: `ReplaceScopeAsync` with a new `CatalogScopeSnapshot`, stamped with that source and the receiver's
-   `TimeProvider`. `reassignOwner` is never set, so a transfer is only possible in host code. The snapshot's constructor
-   already drops the source, time, removal and recorded changes that the body claims.
+5. **Apply it**: `ReplaceScopeAsync` with a new `CatalogScopeSnapshot`, stamped with the receiver's `TimeProvider`.
+   `reassignOwner` is never set, so a transfer is only possible in host code. The snapshot's constructor already drops the
+   source, time, removal and recorded changes that the body claims.
 
-The scope is stored as the URL spells it. That's the spelling the function has authorized.
+The scope is stored as the URL spells it. That's the spelling that was authorized.
 
 ### Answers
 
 | Status | When |
 |---|---|
 | `200` | Stored, or unchanged. The body is a `SchemaPublishResult` |
-| `400` | Not a catalog document, no events, an event of another scope, other sections, names over [their limits](#receiver), or refused by the store (a name that is too long or contains a NUL character) |
-| `401` | From the app's authentication. Also when the function refuses a caller that isn't authenticated |
-| `403` | The function refuses an authenticated caller |
+| `400` | Not a catalog document, no events, an event of another scope, other sections, a scope or names over [their limits](#receiver), or refused by the store (a name that is too long or contains a NUL character) |
+| `401` | The caller isn't authenticated |
+| `403` | The app's policy refuses the caller |
 | `409` | The scope belongs to another source, or has events defined in a host's code |
 | `413` | Larger than the limit |
 
@@ -56,7 +71,7 @@ The scope is stored as the URL spells it. That's the spelling the function has a
   "removed": ["OrderDraftSaved", "OrderArchived"],
   "removedWithoutDeprecation": ["OrderArchived"],
   "incompatibleChanges": [
-    { "eventType": "OrderPlaced", "path": "total", "from": "number", "replacedBy": "grossTotal", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" }
+    { "eventType": "OrderPlaced", "path": "total", "from": "number", "replacedBy": "grossTotal", "source": "orders", "changedAt": "2026-12-26T09:00:00+00:00" }
   ]
 }
 ```
@@ -77,7 +92,7 @@ include its message; the receiver's log does.
 **Size limit.** 1 MB, hundreds of events. The endpoint counts the bytes itself, so it also holds for requests without a
 `Content-Length` and on every server. A `413` that the server itself raises gets the same answer and log entry. An app
 changes it with ASP.NET Core's own metadata, for example `.WithMetadata(new RequestSizeLimitAttribute(5_000_000))` on the
-returned group. No RuleLoom option.
+returned builder. No RuleLoom option.
 
 **Name limits.** An event's name and a field's path are repeated for every field that a publish removes or retypes: in the store,
 the answer and the catalog of every host. Without limits, 64 KB with one long name became 86 MB in the store. So the endpoint
@@ -101,8 +116,7 @@ Everything else that a producer sends is bounded, or isn't repeated:
 | Event name | every changed field in the answer; every problem of the event in the hosts' catalogs; removed events in the logs | 256 characters, and the total above. For contexts, the 1 MB: 105,000 contexts with a missing provider took 0.3 GB in a host |
 | Field path | its change, in the store, the answer and the catalog problems | 500 characters, and the total above |
 | Replacement | every change of a field that the new one matches | 500 characters. Not by the total, see [the answer's size](#the-answers-size) |
-| Source | every event, change and problem | Your function chooses it, not the producer |
-| Scope | every event and problem | Your function accepts it; 256 characters in the EF Core store. A function that accepts any scope should limit its length for other stores |
+| Scope, which is also the source | every event, change and problem | 256 characters |
 | Deprecation reason, label, description, enum values | nothing: they stay with their field or event | the 1 MB |
 
 The producer's log names at most 50 changes, without replacements. Reasons for a refusal are cut after 500 characters.
@@ -126,8 +140,7 @@ store's lock for a long time and slow down every host that loads the result. So 
 events and the answer look events up by `EventKey`, and `SchemaChanges` looks up fields by name and recorded changes by the
 paths above them. The results are the same.
 
-**Two callers at once.** The store applies one after the other. Two sources that claim the same new scope: the first one
-owns it and the other gets `409`.
+**Two callers at once.** The store applies one after the other, and the last one wins.
 
 ## Producer
 
@@ -135,24 +148,24 @@ owns it and the other gets `409`.
 
 ```csharp
 services.AddRuleLoomPublishing(p => p
-    .UseScope("orders")
+    .ForScope("orders")
     .AddEvent<OrderPlacedSchema>()
-    .ToHttp(new Uri("https://rules.example.com/rules"), http => { /* headers, handlers */ }));
+    .UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
 ```
 
 | Member | |
 |---|---|
-| `UseScope(string)` | Required. A scope that can't be part of a URL path (`.`, `..` or with `/`) is refused |
+| `ForScope(string)` | Required. A scope that can't be part of a URL path (`.`, `..` or with `/`) is refused |
 | `AddEvent<TSchema>()` | One event. At least one is required |
 | `UseJsonOptions(JsonSerializerOptions)` | The options the events are serialized with, as on `CatalogBuilder`. `JsonSerializerDefaults.Web` unless set, the same default as `EventState.Capture` and `RuleEvent.ToJson` |
-| `ToHttp(Uri, Action<IHttpClientBuilder>?)` | Required. The receiver's prefix, and the client's headers and handlers |
+| `UseHttp(Action<SchemaHttpOptions>)` | Required. `Endpoint` is the receiver's address, to which the protocol's path is added, also after a path of its own. `Client` is the `IHttpClientBuilder` for headers and handlers |
 | `PublishOnlyOnDemand()` | Turns background publishing off |
 
 Like `AddRuleLoom`, every `AddRuleLoomPublishing` call configures the same publication, so modules can each add their events.
-Another scope or a second address throws: events under the wrong scope would remove others. One application publishes one
+Another scope or a second endpoint throws: events under the wrong scope would remove others. One application publishes one
 scope.
 
-**Startup.** The document is built once, when the host starts. A missing scope, address or event and an invalid schema throw
+**Startup.** The document is built once, when the host starts. A missing scope, endpoint or event and an invalid schema throw
 there and stop the host, also with `PublishOnlyOnDemand()`. Publishing itself begins once the application has started, in a
 background service. So an instance that fails to start doesn't publish. No failure after that reaches the host.
 
@@ -234,7 +247,7 @@ Category `RuleLoom.Publishing`, on both sides.
 
 | Level | Producer | Receiver |
 |---|---|---|
-| Information | Published, with the added and changed events | Published, by whom, with counts |
+| Information | Published, with the added and changed events | Published, with counts |
 | Warning | The removed events, and which weren't deprecated; the incompatible changes; a temporary failure and the next attempt | The removed events, and which weren't deprecated; a refused document or a conflict, with the reason |
 | Error | A permanent failure | |
 | Debug | | The exception with which the store refused a publish, for its stack trace |
@@ -242,7 +255,7 @@ Category `RuleLoom.Publishing`, on both sides.
 Never logged: headers, tokens, bodies.
 
 - `HttpClient`'s own loggers are removed from the client, because they can write headers. An app can add them again.
-- The address can't contain a user, password, query or fragment; `ToHttp` refuses one, without repeating it.
+- The address can't contain a user, password, query or fragment; `UseHttp` refuses one, without repeating it.
 - Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
 - The warning about incompatible changes names the first 50 and says how many more there are. The receiver has all of them as
   catalog problems. Removed events are always all named.
@@ -259,8 +272,8 @@ Never logged: headers, tokens, bodies.
 | Package | Members |
 |---|---|
 | `RuleLoom.Schemas` | `SchemaPublishResult`: `Added`, `Changed`, `Removed`, `RemovedWithoutDeprecation`, `IncompatibleChanges`, `ToJson()`, `Parse(string)` |
-| `RuleLoom.Extensions.DependencyInjection` | `AddRuleLoomPublishing`, `PublishRuleLoomSchemasAsync`, `SchemaPublishingBuilder` |
-| `RuleLoom.AspNetCore` | `MapRuleLoomPublishing` |
+| `RuleLoom.Extensions.DependencyInjection` | `AddRuleLoomPublishing`, `PublishRuleLoomSchemasAsync`, `SchemaPublishingBuilder`, `SchemaHttpOptions` |
+| `RuleLoom.AspNetCore` | `AddRuleLoomReceiver`, `SchemaReceiverBuilder`, `MapRuleLoomReceiver` |
 
 The result is a portable document, so it's in `RuleLoom.Schemas` with the others, which adds no dependency.
 
@@ -275,7 +288,7 @@ Applications that don't call the new methods behave as before.
 
 - Producer and receiver together over `TestServer`: publish, unchanged retry, additive change, removal, reintroduction,
   another scope untouched, and a running host after a refresh.
-- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope,
+- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope, no authentication set up,
   malformed, empty, other sections, another scope's event, too large with and without `Content-Length`, owned by another
   source, defined in code. A body with a forged source, time and removal.
 - Retries with a manual clock and a stub handler: delays and their limit, `Retry-After`, each class of answer, the timeout,
@@ -286,9 +299,12 @@ Applications that don't call the new methods behave as before.
 
 ## Not in this slice
 
-Built-in API keys, a message-bus publisher, a queue, assembly scanning, several scopes per application, refreshing the
+Built-in API keys, sources per caller, a message-bus publisher, a queue, assembly scanning, several scopes per application, refreshing the
 receiver's own catalog right after a publish (its next check does), a sample.
 
 ## Deviations
 
+- **Changed in the maintainer's review (2026-12-27).** The path is fixed; before, the receiver chose a prefix and the producer had
+  to repeat it. The receiver has its own registration. The issue first derived the source from the authenticated caller, with a
+  function of the application; that was more than most applications need, so the source is the scope's name.
 - The issue's roadmap and vision updates aren't part of this change. They follow in a separate documentation PR.

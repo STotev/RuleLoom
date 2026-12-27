@@ -21,7 +21,7 @@ public sealed class SchemaPublishingBuilder
     /// <exception cref="ArgumentException"><paramref name="scope"/> is empty, or can't be part of a URL path (<c>.</c>,
     /// <c>..</c>, or with a <c>/</c>).</exception>
     /// <exception cref="InvalidOperationException">Another scope is already set.</exception>
-    public SchemaPublishingBuilder UseScope(string scope)
+    public SchemaPublishingBuilder ForScope(string scope)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
 
@@ -58,41 +58,39 @@ public sealed class SchemaPublishingBuilder
     }
 
     /// <summary>
-    /// Where to publish (required).
+    /// Publishes over HTTP (required), to the application at <see cref="SchemaHttpOptions.Endpoint"/>:
+    /// <code>
+    /// .UseHttp(http => http.Endpoint = new Uri("https://rules.example.com"))
+    /// </code>
     /// </summary>
-    /// <param name="address">The prefix that the receiving application gave to <c>MapRuleLoomPublishing</c>, e.g.
-    /// <c>https://rules.example.com/rules</c>.</param>
-    /// <param name="configure">Configures the HTTP client, e.g. <c>http.ConfigureHttpClient(...)</c> for a header or
-    /// <c>http.AddHttpMessageHandler(...)</c> for a token. The client doesn't follow redirects, keeps no cookies and has no
-    /// loggers unless configured here.</param>
-    /// <exception cref="ArgumentException"><paramref name="address"/> isn't an absolute HTTP address, or has a user, a query
-    /// or a fragment.</exception>
-    /// <exception cref="InvalidOperationException">The address is already set.</exception>
-    public SchemaPublishingBuilder ToHttp(Uri address, Action<IHttpClientBuilder>? configure = null)
+    /// <exception cref="ArgumentException">The endpoint is missing, isn't an absolute HTTP address, or has a user, a query or a
+    /// fragment.</exception>
+    /// <exception cref="InvalidOperationException">The endpoint is already set.</exception>
+    public SchemaPublishingBuilder UseHttp(Action<SchemaHttpOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(address);
+        ArgumentNullException.ThrowIfNull(configure);
 
-        // The address is logged, so it can't hold credentials. Neither can this message.
-        if (!address.IsAbsoluteUri || address.Scheme is not ("http" or "https") ||
-            address.UserInfo.Length > 0 || address.Query.Length > 0 || address.Fragment.Length > 0)
-        {
-            throw new ArgumentException(
-                "The address must be an absolute http or https address without a user, query or fragment. Send credentials in a header.",
-                nameof(address));
-        }
-
-        if (_publication.Address is not null)
-            throw new InvalidOperationException("The address to publish to is already set.");
-
-        _publication.Address = address;
+        if (_publication.Endpoint is not null)
+            throw new InvalidOperationException("The endpoint to publish to is already set.");
 
         // Following a redirect would send custom headers, such as an API key, to another address. The attempt has its own
         // timeout, and the default loggers can write headers.
-        var client = _services.AddHttpClient(SchemaPublisher.HttpClientName, http => http.Timeout = Timeout.InfiniteTimeSpan)
+        var options = new SchemaHttpOptions(_services
+            .AddHttpClient(SchemaPublisher.HttpClientName, http => http.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
-            .RemoveAllLoggers();
-        configure?.Invoke(client);
+            .RemoveAllLoggers());
+        configure(options);
 
+        // The address is logged, so it can't hold credentials. Neither can this message.
+        if (options.Endpoint is not { } endpoint || !endpoint.IsAbsoluteUri || endpoint.Scheme is not ("http" or "https") ||
+            endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0)
+        {
+            throw new ArgumentException(
+                "The endpoint must be an absolute http or https address without a user, query or fragment. Send credentials in a header.",
+                nameof(configure));
+        }
+
+        _publication.Endpoint = endpoint;
         return this;
     }
 
