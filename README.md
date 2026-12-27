@@ -135,9 +135,9 @@ Add your own by implementing `IConditionOperator`; see the [quick start](docs/gu
 ## Status
 
 RuleLoom is **pre-1.0**: the API is settling, and minor versions can contain breaking changes, each listed in the
-[upgrading guide](docs/guides/upgrading.md). 0.9 makes the breaking changes planned before 1.0, and
-adds scopes (several services' events on one engine) and tenants. Next on the [roadmap](docs/roadmap.md): publishing event
-schemas between services, a PostgreSQL catalog store and a state snapshotter (0.10).
+[upgrading guide](docs/guides/upgrading.md). 0.9 made the breaking changes planned before 1.0, and added scopes (several
+services' events on one engine) and tenants. 0.10 lets services publish their event schemas to the one that runs the rules, and
+keeps the catalog in PostgreSQL. Next on the [roadmap](docs/roadmap.md): 1.0, after both have run in a real service.
 
 ## Contributing
 

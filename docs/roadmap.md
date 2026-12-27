@@ -1,6 +1,6 @@
 # RuleLoom Roadmap
 
-**Last reviewed**: 2026-12-25
+**Last reviewed**: 2026-12-27
 
 The single overview of what has been built, what is next, and what is planned but not yet scheduled.
 Details live in GitHub issues and in [`specs/`](specs/); this page links to them rather than repeating them.
@@ -32,18 +32,6 @@ connect to historical docs — they were reused inconsistently between documents
 | 0.9.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.9.0) 2026-12-25 | Everything breaking before 1.0 (PRD #170): scopes, tenants, scope snapshots in the catalog store, the path model, the public-API review and its guardrails |
 
 ---
-
-## 0.10 — Service to service ([PRD #190](https://github.com/STotev/RuleLoom/issues/190))
-
-These deliverables can use the 0.9 contracts independently. AFK allows autonomous implementation.
-HITL identifies a maintainer decision before dependent work. The maintainer merges all PRs.
-
-| Issue | Outcome | Decision point |
-|---|---|---|
-| [#191](https://github.com/STotev/RuleLoom/issues/191) | Evolving event schemas guide | AFK |
-| [#192](https://github.com/STotev/RuleLoom/issues/192) | Explicit state capture | HITL — public API and projection |
-| [#193](https://github.com/STotev/RuleLoom/issues/193) | PostgreSQL catalog store | HITL — provider and schema setup |
-| [#194](https://github.com/STotev/RuleLoom/issues/194) | Publish a scope and report incompatible changes | HITL — protocol, authorization, refresh and reporting |
 
 ## ✅ Done
 
@@ -145,7 +133,7 @@ From 0.5.0: NuGet packages published by the release workflow with trusted publis
 ## 🎯 Milestones
 
 Agreed 2026-10-07 after settling the deployment and ownership questions in [`vision.md`](vision.md). Each milestone
-becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), and **0.9** is done (PRD #170, below); next is **0.10**;
+becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), **0.9** is done (PRD #170, below), and **0.10** is done (PRD #190, below), waiting for its release; next is **1.0**;
 the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings) shaped 0.7–0.8 below.
 
 | Milestone | Contents | Notes |
@@ -153,7 +141,7 @@ the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings
 | **0.7: Typed actions & authoring endpoints** ([PRD #113](https://github.com/STotev/RuleLoom/issues/113)) | **Typed actions** (`IAction<TParameters>`, parameters described by their type and `ActionDescriptor<TAction, TParameters>`, in the catalog document as JSON Schema); **paths in parameters** (`{ "$path": "@customer.Email" }`, [ADR 0003](adr/0003-paths-in-parameters-are-marked.md)); parameters validated against their schema; `RuleLoom.AspNetCore` with `MapRuleLoom` (catalog, validate); rule arrays parsed rule by rule (#81); every context declaration naming its provider | One application first; no rule CRUD. Detail below |
 | **0.8: Time, scheduled actions & observability** ([PRD #134](https://github.com/STotev/RuleLoom/issues/134)) | **Time semantics** (catalog time zone, calendar dates, `TemporalRules`; [ADR 0004](adr/0004-time-zone-and-calendar-dates.md)); **event envelope** `RuleEvent` with `$event.` paths; **subjects** loaded fresh for scheduled actions; `ExecuteScheduledAsync` re-checking rules when due ([ADR 0005](adr/0005-scheduled-actions-are-rechecked-when-due.md)); keys and JSON for persistent job stores; due times in the past and overdue actions (`RuleEngineOptions`); **OpenTelemetry** and `ILogger`; "dispatching scheduled actions" guide | Designed 2026-10-28/29: [time semantics](specs/2026-10-28-time-semantics-design.md), [envelope and scheduled actions](specs/2026-10-29-rule-event-and-scheduled-actions-design.md), [observability](specs/2026-10-29-observability-design.md). Detail below |
 | **0.9: Everything breaking** | The path model ([variables proposal](proposals/variables-and-functions.md)); [#165](https://github.com/STotev/RuleLoom/issues/165); **scope** on rules, events and schemas, and scope matching; `RuleEvent.Tenant` and the tenant in scheduled-action keys; catalog document format version and per-schema `source`/`publishedAt`/hash; `ICatalogStore` scope replace; telemetry tags; a public-API review (smaller surface, sealing, consistent contracts); public API tracking and package validation in CI | Decided 2026-11-28/29 in the [road to 1.0](proposals/road-to-1.0.md); PRD [#170](https://github.com/STotev/RuleLoom/issues/170), detail below |
-| **0.10: Service to service** | **Schema publishing** (a publish is a snapshot of one scope; change detection); a **PostgreSQL catalog store**; the **state snapshotter** (explicit API first); "Evolving event schemas" guide | Ends monolith-first: several services share one engine |
+| **0.10: Service to service** ([PRD #190](https://github.com/STotev/RuleLoom/issues/190)) | **Schema publishing over HTTP** (`AddRuleLoomPublishing`, `MapRuleLoomReceiver`; other ways through `ISchemaPublisher`); **catalog refresh** without a restart ([ADR 0006](adr/0006-catalog-is-refreshed-from-its-store.md)); **incompatible changes** recorded and reported; **deprecation** of events and fields; the catalog in PostgreSQL with **EF Core** (`RuleLoom.EntityFrameworkCore`); `EventState.Capture`; "Evolving event schemas" guide | Ends monolith-first: several services share one engine. Detail below |
 | **1.0: Stable** | The promise in the [road to 1.0](proposals/road-to-1.0.md) (decision 14), after 0.9–0.10 run in a real service (and a small 0.11 if that use requires fixes). Release readiness: benchmarks ([#27](https://github.com/STotev/RuleLoom/issues/27)), XML docs, guides, a **documentation site** (see below) | Packages are already published from 0.5.0 |
 | **1.x** | Functions (`[Experimental]`); rule storage, history and tracking with tenancy (a layer above the engine); **first-match / exclusive groups**; **rule chaining**; operations dashboard; EF Core snapshotter; scheduler integration packages; list operations; the **fluent rule builder** (pushed back 2026-11-28, when needed) | All additive by design; order to be decided |
 
@@ -210,6 +198,24 @@ Everything breaking before 1.0, from the [road to 1.0](proposals/road-to-1.0.md)
 | [#175](https://github.com/STotev/RuleLoom/issues/175) | Public-API review before 1.0 | HITL | #171, #165, #172–#174 | [#185](https://github.com/STotev/RuleLoom/pull/185) | [public-api-review](specs/2026-11-30-public-api-review-design.md) |
 | [#176](https://github.com/STotev/RuleLoom/issues/176) | Public API tracking and package validation in CI | AFK | #175 | [#187](https://github.com/STotev/RuleLoom/pull/187) | [public-api-guardrails](specs/2026-12-22-public-api-guardrails-design.md) |
 | [#177](https://github.com/STotev/RuleLoom/issues/177) | 0.9 docs, upgrading guide and samples | HITL | #171–#176, #165 | [#188](https://github.com/STotev/RuleLoom/pull/188) | [docs-and-samples](specs/2026-12-22-0.9-docs-and-samples-design.md) |
+
+### 0.10 — PRD [#190](https://github.com/STotev/RuleLoom/issues/190) ✅
+
+Several services share one engine: each publishes its own event schemas, and running hosts pick them up.
+
+| Issue | Slice | Type | Blocked by | PR | Spec |
+|---|---|---|---|---|---|
+| [#191](https://github.com/STotev/RuleLoom/issues/191) | Evolving event schemas guide | AFK | — | [#196](https://github.com/STotev/RuleLoom/pull/196) | [evolving-event-schemas](specs/2026-12-25-evolving-event-schemas-design.md) |
+| [#192](https://github.com/STotev/RuleLoom/issues/192) | Capture event state as JSON (`EventState`) | AFK | — | [#201](https://github.com/STotev/RuleLoom/pull/201) | [event-state-capture](specs/2026-12-25-event-state-capture-design.md) |
+| [#197](https://github.com/STotev/RuleLoom/issues/197) | Hosts save only what their code defines; complete ownership transfers | AFK | — | [#202](https://github.com/STotev/RuleLoom/pull/202) | [catalog-write-back](specs/2026-12-25-catalog-write-back-design.md) |
+| [#198](https://github.com/STotev/RuleLoom/issues/198) | Refresh the catalog when its store changes; health check | AFK | #197 | [#204](https://github.com/STotev/RuleLoom/pull/204) | [catalog-refresh](specs/2026-12-25-catalog-refresh-design.md) |
+| [#199](https://github.com/STotev/RuleLoom/issues/199) | Record and report incompatible schema changes | AFK | #197 | [#205](https://github.com/STotev/RuleLoom/pull/205) | [incompatible-changes](specs/2026-12-25-incompatible-changes-design.md) |
+| [#193](https://github.com/STotev/RuleLoom/issues/193) | `RuleLoom.EntityFrameworkCore`: the catalog in PostgreSQL | AFK | #198 | [#206](https://github.com/STotev/RuleLoom/pull/206) | [ef-core-catalog-store](specs/2026-12-26-ef-core-catalog-store-design.md) |
+| [#200](https://github.com/STotev/RuleLoom/issues/200) | Deprecate events and fields | AFK | #199 | [#207](https://github.com/STotev/RuleLoom/pull/207) | [deprecation](specs/2026-12-26-deprecation-design.md) |
+| [#194](https://github.com/STotev/RuleLoom/issues/194) | Publish a scope's event schemas over HTTP | AFK | #198, #199 | [#209](https://github.com/STotev/RuleLoom/pull/209) | [http-publishing](specs/2026-12-26-http-publishing-design.md) |
+
+Left for later: publishing several scopes from one application, a source per caller, faster catalog building for schemas with thousands of
+contexts, and refusing replacements whose names start with `@`, `$` or `#`.
 
 ---
 
