@@ -19,8 +19,9 @@ public sealed class RuleValidator(Catalog catalog)
     /// that isn't in the catalog, unknown fields and contexts (including contexts the event doesn't declare or whose link
     /// is broken), paths into lists, and a typed action's unknown or missing parameters and values of the wrong type are
     /// errors; comparisons that can't match, parameter paths whose fields the action can't read and paths into contexts
-    /// without a schema are warnings. Untyped actions' parameters aren't checked. When the event's subject has a loader,
-    /// the paths a scheduled action reads when it's due must be fields of the loaded subject too.
+    /// without a schema are warnings, and so is using a deprecated event, field or parameter. Untyped actions' parameters
+    /// aren't checked. When the event's subject has a loader, the paths a scheduled action reads when it's due must be
+    /// fields of the loaded subject too.
     /// </summary>
     public RuleValidationResult Validate(RuleDefinition rule)
     {

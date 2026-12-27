@@ -24,7 +24,7 @@ internal sealed class RequiredFieldsCheck : RuleCheck
     }
 }
 
-/// <summary>A rule's event type must be in the catalog.</summary>
+/// <summary>A rule's event type must be in the catalog; a deprecated one is a warning.</summary>
 internal sealed class EventTypeCheck(Catalog catalog) : RuleCheck
 {
     public override void Rule(RuleDefinition rule, ValidationProblems problems)
@@ -33,8 +33,12 @@ internal sealed class EventTypeCheck(Catalog catalog) : RuleCheck
             return;
 
         var key = new EventKey(rule.Scope, rule.EventType);
-        if (catalog.TryGetEvent(key, out _))
+        if (catalog.TryGetEvent(key, out var schema))
+        {
+            if (schema.IsDeprecated)
+                problems.Deprecated("$.eventType", $"Event '{schema.Key}'", schema.DeprecationReason);
             return;
+        }
 
         // A removed event is a catalog problem, which says why it's gone.
         var problem = catalog.Problems.FirstOrDefault(p => p.Kind == CatalogEntryKind.Event && new EventKey(p.Scope, p.Name).Equals(key));

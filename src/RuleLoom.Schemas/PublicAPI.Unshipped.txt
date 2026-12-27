@@ -1,6 +1,17 @@
 #nullable enable
 RuleLoom.Schemas.CatalogStoreExtensions
+RuleLoom.Schemas.EventBuilder.Deprecated(string? reason = null) -> RuleLoom.Schemas.EventBuilder!
+RuleLoom.Schemas.EventSchema<T>.Field<TProperty, TDeprecated>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! property, System.Linq.Expressions.Expression<System.Func<T, TDeprecated>!>! deprecates) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.EventSchemaDefinition.DeprecationReason.get -> string?
 RuleLoom.Schemas.EventSchemaDefinition.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.EventSchemaDefinition.IsDeprecated.get -> bool
+RuleLoom.Schemas.FieldBuilder.Deprecated(string? reason = null) -> RuleLoom.Schemas.FieldBuilder!
+RuleLoom.Schemas.FieldDefinition.DeprecationReason.get -> string?
+RuleLoom.Schemas.FieldDefinition.DeprecationReason.init -> void
+RuleLoom.Schemas.FieldDefinition.IsDeprecated.get -> bool
+RuleLoom.Schemas.FieldDefinition.IsDeprecated.init -> void
+RuleLoom.Schemas.FieldDefinition.ReplacedBy.get -> string?
+RuleLoom.Schemas.FieldDefinition.ReplacedBy.init -> void
 RuleLoom.Schemas.ICatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.InMemoryCatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.IncompatibleChange
@@ -15,6 +26,8 @@ RuleLoom.Schemas.IncompatibleChange.From.init -> void
 RuleLoom.Schemas.IncompatibleChange.IncompatibleChange() -> void
 RuleLoom.Schemas.IncompatibleChange.Path.get -> string!
 RuleLoom.Schemas.IncompatibleChange.Path.init -> void
+RuleLoom.Schemas.IncompatibleChange.ReplacedBy.get -> string?
+RuleLoom.Schemas.IncompatibleChange.ReplacedBy.init -> void
 RuleLoom.Schemas.IncompatibleChange.Source.get -> string!
 RuleLoom.Schemas.IncompatibleChange.Source.init -> void
 RuleLoom.Schemas.IncompatibleChange.To.get -> RuleLoom.Schemas.FieldType?

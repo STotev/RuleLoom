@@ -3,7 +3,7 @@
 RuleLoom is pre-1.0, so minor versions can contain breaking changes. This page lists every breaking change, newest
 first, with what to change. Each version's GitHub release notes link the pull requests with the full details.
 
-- [0.9 → 0.10](#09--010): building with a store saves only what code defines; transferring a scope changes the owner of all its events; running apps pick up changes in the catalog store; removed and retyped fields are catalog problems; optionally, the catalog in PostgreSQL
+- [0.9 → 0.10](#09--010): building with a store saves only what code defines; transferring a scope changes the owner of all its events; removed and retyped fields are catalog problems; running apps pick up changes in the catalog store; optionally, the catalog in PostgreSQL, deprecated events and fields
 - [0.8 → 0.9](#08--09): `PathRoot`/`InState` are `PathKind`/`Name`/`InPreviousState()`; `[` and `]` are reserved in paths; some `$event` messages changed; `changed` is false without a previous state; catalog lookups take an `EventKey`; scheduled-action keys include the tenant; `CatalogProblem` has a scope; `ICatalogStore` has `ReplaceScopeAsync`; public-API review (renames, read-only definitions, init-property documents, internal and sealed types); optionally, scopes and tenants
 - [0.7 → 0.8](#07--08): `ValueComparer` and `ValueConverter` take `TemporalRules`; impossible `Local` times are rejected; `ExecutedImmediately` is `Executed`; `ScheduledAction` is a keyed reference; past due times run immediately; dates are calendar days; optionally, a time zone, the envelope, scheduled actions run by RuleLoom, observability
 - [0.6 → 0.7](#06--07): a parameter `{ "$path": ... }` is a path; `FieldDefinition` has `IsRequired`; optionally, typed actions, path parameters and `MapRuleLoom`
@@ -58,6 +58,13 @@ A hosted app now asks its catalog store for changes every 10 seconds and replace
 The new package `RuleLoom.EntityFrameworkCore` keeps the catalog in your database with EF Core and your own migrations
 ([guide](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core)). It can replace a store you wrote: each app
 saves its code's entries when it starts, and producers publish their scopes again.
+
+### Optional: deprecate events and fields
+
+Instead of announcing a removal in a field's description, declare it with `.Deprecated("reason")` or
+`Field(o => o.New, deprecates: o => o.Old)`. Rules that use it get a validator warning
+([guide](evolving-event-schemas.md#deprecate-a-field-or-an-event)). If a schema you wrote by hand already has the JSON Schema
+keyword `deprecated: true`, rules that use it now get that warning too.
 
 ---
 

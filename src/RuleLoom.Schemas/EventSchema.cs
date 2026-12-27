@@ -52,6 +52,22 @@ public abstract class EventSchema<T> : IEventSchema
     }
 
     /// <summary>
+    /// Configures a field of the subject that replaces another one: <paramref name="deprecates"/> becomes deprecated, and
+    /// rules that use it get a warning naming <paramref name="property"/>. Give a reason with
+    /// <c>Field(o =&gt; o.Old).Deprecated("...")</c>, before or after.
+    /// </summary>
+    /// <param name="property">The new field, at any depth.</param>
+    /// <param name="deprecates">The field it replaces, at any depth.</param>
+    /// <returns>The builder of the new field.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="deprecates"/> already has another replacement.</exception>
+    protected FieldBuilder Field<TProperty, TDeprecated>(Expression<Func<T, TProperty>> property, Expression<Func<T, TDeprecated>> deprecates)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(deprecates);
+        return _fields.Field(property, deprecates);
+    }
+
+    /// <summary>
     /// Declares a context the event relates to: an entity rules can use as <c>@name</c>, loaded by the context provider
     /// registered under that name. Its fields are described where the provider is registered.
     /// </summary>
@@ -87,8 +103,8 @@ public abstract class EventSchema<T> : IEventSchema
     }
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">The event wasn't named, or a configured field isn't part of the
-    /// serialized form.</exception>
+    /// <exception cref="InvalidOperationException">The event wasn't named, a configured field isn't part of the
+    /// serialized form, or rules can't use a deprecated field's replacement or would lose it with that field.</exception>
     public EventSchemaDefinition Build(JsonSerializerOptions? options = null)
     {
         if (_event is null)

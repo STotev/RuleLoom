@@ -20,6 +20,10 @@ public sealed record IncompatibleChange
     /// <summary>The field's type now; <c>null</c> when it was removed.</summary>
     public FieldType? To { get; init; }
 
+    /// <summary>The path of the field to use instead, when the field was deprecated with a replacement
+    /// (<see cref="FieldDefinition.ReplacedBy"/>); <c>null</c> otherwise.</summary>
+    public string? ReplacedBy { get; init; }
+
     /// <summary>Who published the change.</summary>
     public required string Source { get; init; }
 

@@ -35,6 +35,10 @@ _Avoid_: Catalog error, warning
 A field that a producer removed or gave a type with which existing rules may stop working or change meaning. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.
 _Avoid_: Breaking change (that's about RuleLoom's own API)
 
+**Deprecated**:
+Said of an event or field that still works but that its producer plans to remove, optionally with a reason and the field that replaces it. Rules that use it stay valid and get a warning.
+_Avoid_: Obsolete, removed (that's when it's gone)
+
 **Event type**:
 The name of something that happened in the application (`order-placed`), which a rule reacts to. Within a scope, event types are unique.
 
