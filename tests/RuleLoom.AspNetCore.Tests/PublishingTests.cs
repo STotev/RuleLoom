@@ -504,7 +504,8 @@ public class PublishingTests
         var store = new InMemoryCatalogStore();
         await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse(Schema("OrderPlaced", "orders"))] }, Ct);
         await using var receiver = await Receiver.StartAsync(store);
-        await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
+        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
 
         await store.ReassignScopeAsync("orders", "orders", Ct);
 
@@ -637,14 +638,45 @@ public class PublishingTests
         Assert.Equal(status, response.StatusCode);
     }
 
-    // An application that forgot AddAuthentication: it fails instead of letting everyone publish.
     [Fact]
-    public async Task WithoutAuthentication_NobodyCanPublish()
+    public async Task PolicyThatIgnoresTheCaller_StillNeedsAnAuthenticatedOne()
+    {
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), receive: r => r.RequireAuthorization("anyone"),
+            services: s => s.AddAuthorization(o => o.AddPolicy("anyone", p => p.RequireAssertion(_ => true))));
+
+        using var anonymous = await receiver.PutAsync("orders", Document("OrderPlaced"), client: null);
+        using var authenticated = await receiver.PutAsync("orders", Document("OrderPlaced"), "orders-service");
+
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.OK), (anonymous.StatusCode, authenticated.StatusCode));
+    }
+
+    // Whoever may publish the scope can take it over, however the URL spells it.
+    [Fact]
+    public async Task AnotherAuthorizedCaller_CanPublishTheSameScope()
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+        await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
+
+        var result = await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>().AddEvent<OrderShipped>(), "any-scope", "ORDERS");
+
+        Assert.Equal(["OrderShipped"], result.Added);
+        Assert.Empty(result.Removed);
+        Assert.Equal(2, (await store.LoadAsync(Ct)).Events.Count);
+    }
+
+    // An application that forgot AddAuthentication: it fails instead of letting everyone publish.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithoutAuthentication_NobodyCanPublish(bool withPolicy)
     {
         var store = new InMemoryCatalogStore();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddSingleton<ICatalogStore>(store).AddRuleLoomReceiver();
+        builder.Services.AddSingleton<ICatalogStore>(store)
+            .AddAuthorization(o => o.AddPolicy("anyone", p => p.RequireAssertion(_ => true)))
+            .AddRuleLoomReceiver(withPolicy ? r => r.RequireAuthorization("anyone") : null);
         await using var app = builder.Build();
         app.MapRuleLoomReceiver();
         await app.StartAsync(Ct);

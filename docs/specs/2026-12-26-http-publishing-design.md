@@ -29,8 +29,8 @@ from the request's scope, and nothing else of RuleLoom. Mapping throws when none
 `AddRuleLoomReceiver`.
 
 **Authorization is ASP.NET Core's.** The endpoint always has authorization metadata: the policies from
-`RequireAuthorization(string)`, all of which a caller must meet, or the application's default policy. So it isn't open by
-accident: without authentication set up, requests fail. A policy can check the scope through the route value `scope`; ASP.NET
+`RequireAuthorization(string)`, all of which a caller must meet, or the application's default policy. An authenticated caller is
+required in addition, because a named policy that checks only the scope would let anyone in. So it isn't open by accident: without authentication set up, requests fail. A policy can check the scope through the route value `scope`; ASP.NET
 Core passes the `HttpContext` to it as the resource. An application that wants an open endpoint says so with `.AllowAnonymous()`.
 
 **The source is the scope's own name.** The store needs a source to tell a scope's owner. Teams agree on who has which scope, so
@@ -305,6 +305,6 @@ receiver's own catalog right after a publish (its next check does), a sample.
 ## Deviations
 
 - **Changed in the maintainer's review (2026-12-27).** The path is fixed; before, the receiver chose a prefix and the producer had
-  to repeat it. The receiver has its own registration. The issue derives the source from the authenticated caller, with a
+  to repeat it. The receiver has its own registration. The issue first derived the source from the authenticated caller, with a
   function of the application; that was more than most applications need, so the source is the scope's name.
 - The issue's roadmap and vision updates aren't part of this change. They follow in a separate documentation PR.

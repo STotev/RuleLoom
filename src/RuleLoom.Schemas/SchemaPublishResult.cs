@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace RuleLoom.Schemas;
 
 /// <summary>
-/// What publishing a scope to another service changed there: the answer to <c>PUT {prefix}/scopes/{scope}</c>. Every list is
+/// What publishing a scope to another service changed there: the answer to <c>PUT /ruleloom/v1/scopes/{scope}</c>. Every list is
 /// empty when the same schemas were already published.
 /// </summary>
 public sealed class SchemaPublishResult

@@ -67,6 +67,8 @@ public static class RuleLoomEndpointRouteBuilderExtensions
         // The path is part of the protocol: AddRuleLoomPublishing has it too.
         return endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
             .WithMetadata(new PublishEndpoint.DefaultSizeLimit())
-            .RequireAuthorization([.. receiver.Policies]);
+            .RequireAuthorization([.. receiver.Policies])
+            // A named policy replaces the default one, and may check only the scope.
+            .RequireAuthorization(policy => policy.RequireAuthenticatedUser());
     }
 }

@@ -332,7 +332,8 @@ that use them. Fields that a producer removed or retyped are listed there too (s
 [incompatible changes](#10-keeping-the-catalog-in-a-store)).
 
 **Publishing a scope.** A service that only raises events publishes all of its scope's events at once. Over HTTP, use the
-ready-made producer and endpoint in [publishing schemas](publishing-schemas.md). This is what they do with the store:
+ready-made producer and endpoint in [publishing schemas](publishing-schemas.md), which use the scope's name as the source. With
+code of your own, choose the source:
 
 ```csharp
 var events = new SchemaCollection().UseScope("orders").AddFromAssemblyOf<OrderPlacedSchema>().Build().Events;
@@ -374,8 +375,9 @@ What is reported, and for how long:
   replacement is somewhere else.
 - What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 
-**Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an
-operational script or a migration:
+**Handing a scope over.** When another service takes over a scope that your own code stores with `ReplaceScopeAsync`, for
+example after a rename, reassign it once, from an operational script or a migration. Scopes published over HTTP don't need this
+([why](publishing-schemas.md#5-when-a-scope-is-already-taken)):
 
 ```csharp
 await store.ReassignScopeAsync("orders", "sales-service");

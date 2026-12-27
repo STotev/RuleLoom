@@ -22,7 +22,8 @@ The endpoint's path is part of the protocol, so there's nothing to agree on with
 
 **Who may publish** is decided by the application's own authentication and authorization. `schema-publishers` is a policy that you
 define with `AddAuthorization`. Without `RequireAuthorization`, your default policy applies, which accepts every authenticated
-caller. Set up authentication (`AddAuthentication`), or nobody can publish.
+caller. Callers must always be authenticated, whatever your policy says, so set up authentication (`AddAuthentication`). Only
+`app.MapRuleLoomReceiver().AllowAnonymous()` opens the endpoint, and it also turns your policies off.
 
 A caller that meets the policy can publish **any** scope, so one that is configured with another service's scope would replace
 that service's events. If your services need to be protected from each other, let the policy check the scope too, ignoring case:
@@ -164,7 +165,7 @@ stopped when it removes them.
 ## 5. When a scope is already taken
 
 Every scope in the store has a [source](../../GLOSSARY.md) that owns it. For a scope published over HTTP, that's the scope's own
-name, whichever service publishes it. So another service can take the scope over without a change on the receiver.
+name, whichever service publishes it. So another service can take the scope over without a change in the store. If your policy checks the scope, update it.
 
 `409` means that the scope's events came from somewhere else:
 
