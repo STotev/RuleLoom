@@ -13,30 +13,36 @@ dotnet add package RuleLoom.AspNetCore
 ```
 
 ```csharp
-app.MapRuleLoomPublishing("/rules", async (http, scope) =>
-        await CanPublish(http.User, scope) ? http.User.FindFirst("client_id")?.Value : null)
-   .RequireAuthorization("schema-publishers");
+builder.Services.AddRuleLoomReceiver(receiver => receiver.RequireAuthorization("schema-publishers"));
+
+app.MapRuleLoomReceiver();
 ```
 
-This maps `PUT /rules/scopes/{scope}`. The function decides who may publish what:
+The endpoint's path is part of the protocol, so there's nothing to agree on with the producers except this application's address.
 
-- It returns the **source**, a stable name for the authenticated caller, or `null` to refuse. The first source that publishes a
-  scope owns it, and from then on only that source can publish it.
-- **Take the source from the caller's credentials**, never from a header, query or body that the caller can choose freely.
-- **Check the scope.** A caller that may publish `payments` must not be able to claim `orders`. Compare scopes and sources
-  ignoring case, as RuleLoom does.
+**Who may publish** is decided by the application's own authentication and authorization. `schema-publishers` is a policy that you
+define with `AddAuthorization`. Without `RequireAuthorization`, your default policy applies, which accepts every authenticated
+caller. Set up authentication (`AddAuthentication`), or nobody can publish.
+
+A caller that meets the policy can publish **any** scope, so one that is configured with another service's scope would replace
+that service's events. If your services need to be protected from each other, let the policy check the scope too, ignoring case:
+
+```csharp
+builder.Services.AddAuthorization(o => o.AddPolicy("schema-publishers", policy => policy.RequireAssertion(context =>
+    context.Resource is HttpContext http && CanPublish(context.User, (string?)http.GetRouteValue("scope")))));
+```
 
 The endpoint only needs a catalog store, which it gets from the request's DI scope. A receiver that doesn't run rules can
 register one without `AddRuleLoom`: `services.AddScoped<ICatalogStore, MyStore>()`. The
 [EF Core store](schemas-and-contexts.md#12-the-catalog-in-postgresql-with-ef-core) needs `AddRuleLoom`.
 
-Documents can have up to 1 MB, event names up to 256 characters, and field paths as rules write them
+Documents can have up to 1 MB, scopes and event names up to 256 characters, and field paths as rules write them
 (`customer.address.city`, `lines[].sku`) up to 500. The same goes for the replacement of a deprecated field. Over all fields,
 the path and the event's name can add up to 1,000,000 characters. That's 25,000 fields with 40 characters each, more than a
 document from `AddRuleLoomPublishing` normally has in 1 MB. Only the document's size can be changed:
 
 ```csharp
-app.MapRuleLoomPublishing("/rules", GetSource).WithMetadata(new RequestSizeLimitAttribute(5_000_000));
+app.MapRuleLoomReceiver().WithMetadata(new RequestSizeLimitAttribute(5_000_000));
 ```
 
 A higher limit also raises the memory that a publish can need, on the receiver and on every host that loads the catalog. It
@@ -52,10 +58,14 @@ dotnet add package RuleLoom.Extensions.DependencyInjection
 ```csharp
 builder.Services.AddTransient<TokenHandler>();
 builder.Services.AddRuleLoomPublishing(p => p
-    .UseScope("orders")
+    .ForScope("orders")
     .AddEvent<OrderPlacedSchema>()
     .AddEvent<OrderPaidSchema>()
-    .ToHttp(new Uri("https://rules.example.com/rules"), http => http.AddHttpMessageHandler<TokenHandler>()));
+    .UseHttp(http =>
+    {
+        http.Endpoint = new Uri("https://rules.example.com");
+        http.Client.AddHttpMessageHandler<TokenHandler>();
+    }));
 ```
 
 The producer doesn't need `AddRuleLoom`.
@@ -65,12 +75,14 @@ The producer doesn't need `AddRuleLoom`.
 - **Use the options your events are serialized with.** Schemas name fields as `JsonSerializerDefaults.Web` does
   (`grossTotal`), which is also the default of `EventState.Capture` and `RuleEvent.ToJson`. If you serialize events with other
   options, pass the same ones to `UseJsonOptions(options)`, or rules won't find the fields.
-- `http` is an `IHttpClientBuilder`. For a fixed header use
-  `http.ConfigureHttpClient(c => c.DefaultRequestHeaders.Add("X-Api-Key", key))`. Use an `https` address. Redirects aren't
-  followed, because custom headers would be sent to the new address too.
+- **`Endpoint` is the receiver's address**, without the protocol's path. If a reverse proxy serves the receiver under a path,
+  include that: `https://example.com/rules-app`. Use `https`. Redirects aren't followed, because custom headers would be sent to
+  the new address too.
+- **`Client` is an `IHttpClientBuilder`.** For a fixed header use
+  `http.Client.ConfigureHttpClient(c => c.DefaultRequestHeaders.Add("X-Api-Key", key))`.
 
 **When it publishes.** In the background, each time the application has started. Publishing the same schemas again changes
-nothing. A missing scope, address or event and an invalid schema stop the application from starting. After that, nothing about
+nothing. A missing scope, endpoint or event and an invalid schema stop the application from starting. After that, nothing about
 publishing affects it.
 
 **When it fails:**
@@ -96,7 +108,7 @@ The producer logs a warning with every event that the publish removed, and says 
 > Publishing scope 'orders' removed events, so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without
 > having been deprecated: OrderArchived
 
-The receiver logs the same, with the source. Look there if the producer lost the answer, for example to a timeout: its next
+The receiver logs the same. Look there if the producer lost the answer, for example to a timeout: its next
 attempt changes nothing, so it has no removals to report.
 
 Another warning lists fields that were removed or retyped in ways existing rules may not work with: the first 50, and how many
@@ -125,9 +137,9 @@ If that matters to you, publish once from the deployment pipeline instead:
 
 ```csharp
 builder.Services.AddRuleLoomPublishing(p => p
-    .UseScope("orders")
+    .ForScope("orders")
     .AddEvent<OrderPlacedSchema>()
-    .ToHttp(new Uri("https://rules.example.com/rules"), http => http.AddHttpMessageHandler<TokenHandler>())
+    .UseHttp(http => http.Endpoint = new Uri("https://rules.example.com"))
     .PublishOnlyOnDemand());                    // instances don't publish when they start
 
 await using var app = builder.Build();          // disposing it writes the last log entries
@@ -149,31 +161,35 @@ stopped when it removes them.
 | Receiver is down | Retried until it's back | The step fails; repeat it |
 | Old instance restarts or tries again during a deployment | Publishes older schemas | Publishes nothing |
 
-## 5. Hand a scope over
+## 5. When a scope is already taken
 
-A publish never takes over another source's scope and can't empty one. Both are only possible in a host's code, for example in an
-operational script. After `sales-service` takes over from `orders-service`:
+Every scope in the store has a [source](../../GLOSSARY.md) that owns it. For a scope published over HTTP, that's the scope's own
+name, whichever service publishes it. So another service can take the scope over without a change on the receiver.
+
+`409` means that the scope's events came from somewhere else:
+
+- **A host defines, or used to define, them in its own code.** Remove them from the code first. The store still has them.
+- **A host stored them** with `ReplaceScopeAsync` and a source of its own.
+
+Then hand the scope over in a host's code, for example in an operational script, and start the producer again:
 
 ```csharp
-await store.ReassignScopeAsync("orders", "sales-service");
+await store.ReassignScopeAsync("orders", "orders");      // the scope, and its new source: the same name
 ```
 
-A new owner that tried before this got a `409` and has stopped trying. Restart it, or make the one-off call.
-
-`409` also means that a host defines, or used to define, events of the scope in its own code. Remove them from the code, and
-then hand the scope over in the same way: the store still has them, without a source.
+A publish can't empty a scope either. That's also possible only in a host's code.
 
 ## The HTTP contract
 
-`PUT {prefix}/scopes/{scope}` with a catalog document that has only events, as `SchemaCollection.ToJson()` writes it. A source,
+`PUT /ruleloom/v1/scopes/{scope}` with a catalog document that has only events, as `SchemaCollection.ToJson()` writes it. A source,
 publish time or removal in the body is ignored.
 
 | Status | Meaning |
 |---|---|
 | `200` | Stored. The answer lists what changed; every list is empty when nothing did |
-| `400` | Not a catalog document, no events, an event of another scope, other sections with content, a name, field path or replacement that is too long, too many fields, or a name the store can't keep |
-| `401`, `403` | Not authenticated; refused by your function |
-| `409` | The scope belongs to another source, or has events defined in a host's code |
+| `400` | Not a catalog document, no events, an event of another scope, other sections with content, a scope, name, field path or replacement that is too long, too many fields, or a name the store can't keep |
+| `401`, `403` | Not authenticated; refused by your authorization policy |
+| `409` | The scope has events that a host's code defines, or stored under another source |
 | `413` | The document is too large |
 
 ```json
@@ -183,7 +199,7 @@ publish time or removal in the body is ignored.
   "removed": ["OrderDraftSaved", "OrderArchived"],
   "removedWithoutDeprecation": ["OrderArchived"],
   "incompatibleChanges": [
-    { "eventType": "OrderPlaced", "path": "total", "from": "number", "replacedBy": "grossTotal", "source": "orders-service", "changedAt": "2026-12-26T09:00:00+00:00" }
+    { "eventType": "OrderPlaced", "path": "total", "from": "number", "replacedBy": "grossTotal", "source": "orders", "changedAt": "2026-12-26T09:00:00+00:00" }
   ]
 }
 ```

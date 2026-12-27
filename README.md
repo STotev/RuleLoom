@@ -47,7 +47,7 @@ dotnet add package RuleLoom.EntityFrameworkCore               # optional: the ca
 | `RuleLoom` | The engine, built-in operators, validation |
 | `RuleLoom.Abstractions` | Contracts and models only, e.g. for projects that write actions or operators |
 | `RuleLoom.Extensions.DependencyInjection` | Registration with `Microsoft.Extensions.DependencyInjection`, and publishing event schemas to another service |
-| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: endpoints serving the catalog and validating rules, for your authoring UI; `app.MapRuleLoomPublishing(...)`: receiving other services' event schemas |
+| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: endpoints serving the catalog and validating rules, for your authoring UI; `app.MapRuleLoomReceiver()`: receiving other services' event schemas |
 | `RuleLoom.EntityFrameworkCore` | Keeping the catalog in your PostgreSQL database with EF Core and your own migrations |
 | `RuleLoom.Schemas` | Describing events (fields, labels, contexts) as JSON Schema, for the services that raise events and those that run rules |
 

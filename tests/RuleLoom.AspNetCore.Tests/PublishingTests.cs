@@ -59,7 +59,7 @@ public class PublishingTests
         Assert.Equal(["OrderArchived", "OrderDraftSaved"], removed.Removed.Order());
         Assert.Equal(["OrderArchived"], removed.RemovedWithoutDeprecation);
         var change = Assert.Single(removed.IncompatibleChanges);
-        Assert.Equal(("OrderPlaced", "total", FieldType.Number, null, "orders-service", Now),
+        Assert.Equal(("OrderPlaced", "total", FieldType.Number, null, "orders", Now),
             (change.EventType, change.Path, change.From, change.To, change.Source, change.ChangedAt));
 
         var back = await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>().AddEvent<OrderShipped>().AddEvent<OrderArchived>());
@@ -68,7 +68,7 @@ public class PublishingTests
         Assert.Equal(["OrderPlaced"], back.Changed);
         var events = (await store.LoadAsync(Ct)).Events;
         Assert.Equal(["OrderArchived", "OrderPlaced", "OrderShipped"], events.Where(e => e is { Scope: "orders", RemovedAt: null }).Select(e => e.EventType).Order());
-        Assert.All(events.Where(e => e.Scope == "orders"), e => Assert.Equal(("orders-service", Now), (e.Source, e.PublishedAt)));
+        Assert.All(events.Where(e => e.Scope == "orders"), e => Assert.Equal(("orders", Now), (e.Source, e.PublishedAt)));
         Assert.Equal(payments, await PaymentsAsync(store));
     }
 
@@ -108,7 +108,7 @@ public class PublishingTests
         for (var start = 0; start < 2; start++)
         {
             var builder = Host.CreateApplicationBuilder();
-            builder.Services.AddRuleLoomPublishing(p => receiver.Connect(p.UseScope("orders").AddEvent<OrderPlaced>()));
+            builder.Services.AddRuleLoomPublishing(p => receiver.Connect(p.ForScope("orders").AddEvent<OrderPlaced>()));
             using var producer = builder.Build();
 
             await producer.StartAsync(Ct);
@@ -116,7 +116,7 @@ public class PublishingTests
             await producer.StopAsync(Ct);
         }
 
-        Assert.Equal("orders-service", Assert.Single((await store.LoadAsync(Ct)).Events).Source);
+        Assert.Equal("orders", Assert.Single((await store.LoadAsync(Ct)).Events).Source);
         Assert.Equal("1", await store.GetVersionAsync(Ct));
         Assert.Equal(2, receiver.Requests);
     }
@@ -137,15 +137,14 @@ public class PublishingTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var stored = Assert.Single((await store.LoadAsync(Ct)).Events);
-        Assert.Equal(("orders", "orders-service", Now, null), (stored.Scope, stored.Source, stored.PublishedAt, stored.RemovedAt));
+        Assert.Equal(("orders", "orders", Now, null), (stored.Scope, stored.Source, stored.PublishedAt, stored.RemovedAt));
         Assert.Empty(stored.IncompatibleChanges);
     }
 
     [Theory]
-    [InlineData(null, "orders", 401)]                      // stopped by RequireAuthorization
+    [InlineData(null, "orders", 401)]
     [InlineData("payments-service", "orders", 403)]        // may publish another scope
     [InlineData("payments-service", "ORDERS", 403)]
-    [InlineData("nameless", "orders", 403)]                // the function returns a blank source
     [InlineData("unknown", "orders", 403)]
     public async Task UnauthorizedCaller_IsRefused_AndNothingIsStored(string? client, string scope, int status)
     {
@@ -158,18 +157,6 @@ public class PublishingTests
 
         Assert.Equal(status, (int)response.StatusCode);
         Assert.Equal(before, await StateAsync(store));
-    }
-
-    [Fact]
-    public async Task AnonymousCaller_WithoutRequireAuthorization_IsRefusedByTheFunction()
-    {
-        var store = new InMemoryCatalogStore();
-        await using var receiver = await Receiver.StartAsync(store, authorize: false);
-
-        using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client: null);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("0", await store.GetVersionAsync(Ct));
     }
 
     [Fact]
@@ -213,7 +200,7 @@ public class PublishingTests
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains(detail, (string?)(await JsonAsync(response))["detail"]);
         Assert.Equal(before, await StateAsync(store));
-        Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.StartsWith("'orders-service' couldn't publish scope 'orders'"));
+        Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.StartsWith("Scope 'orders' couldn't be published"));
     }
 
     // 1 KB that would be 2^40 fields if references were expanded, at any step until a host uses it.
@@ -265,7 +252,7 @@ public class PublishingTests
     public async Task Body_LargerThanTheLimit_IsRefused(bool hasLength, int size, int status)
     {
         var store = new InMemoryCatalogStore();
-        await using var receiver = await Receiver.StartAsync(store, group => group.WithMetadata(new RequestSizeLimitAttribute(200)));
+        await using var receiver = await Receiver.StartAsync(store, endpoint => endpoint.WithMetadata(new RequestSizeLimitAttribute(200)));
         var body = Encoding.UTF8.GetBytes(Document("OrderPlaced").PadRight(size));
 
         using var response = await receiver.SendAsync("orders", hasLength ? new ByteArrayContent(body) : new ContentWithoutLength(body), "orders-service");
@@ -293,8 +280,11 @@ public class PublishingTests
     {
         await using var app = await StartKestrelAsync(new TestLoggerFactory());
         await using var producer = new ServiceCollection()
-            .AddRuleLoomPublishing(p => p.UseScope("orders").AddEvent<HugeEvent>().ToHttp(new Uri($"{app.Urls.Single()}/rules"), http => http
-                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30) })))
+            .AddRuleLoomPublishing(p => p.ForScope("orders").AddEvent<HugeEvent>().UseHttp(http =>
+            {
+                http.Endpoint = new Uri(app.Urls.Single());
+                http.Client.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30) });
+            }))
             .BuildServiceProvider();
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.PublishRuleLoomSchemasAsync(Ct));
@@ -307,15 +297,15 @@ public class PublishingTests
     public async Task Body_LargerThanTheServersLimit_IsRefused_AndLogged()
     {
         var logs = new TestLoggerFactory { MinimumLevel = LogLevel.Warning };
-        await using var app = await StartKestrelAsync(logs, group => group.WithMetadata(new RequestSizeLimitAttribute(200)));
+        await using var app = await StartKestrelAsync(logs, endpoint => endpoint.WithMetadata(new RequestSizeLimitAttribute(200)));
         using var client = new HttpClient();
 
-        using var response = await client.PutAsync($"{app.Urls.Single()}/rules/scopes/orders",
+        using var response = await client.PutAsync($"{app.Urls.Single()}/ruleloom/v1/scopes/orders",
             new ContentWithoutLength(Encoding.UTF8.GetBytes(Document("OrderPlaced").PadRight(201))), Ct);
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
         Assert.Equal("The document is too large.", (string?)(await JsonAsync(response))["title"]);
-        Assert.Equal("'orders-service' couldn't publish scope 'orders': The document is too large.", Assert.Single(logs.Entries).Message);
+        Assert.Equal("Scope 'orders' couldn't be published: The document is too large.", Assert.Single(logs.Entries).Message);
     }
 
     [Fact]
@@ -451,7 +441,7 @@ public class PublishingTests
         await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
         await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
 
-        Assert.Equal("'orders-service' removed events of scope 'orders', so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without having been deprecated: OrderArchived",
+        Assert.Equal("Publishing scope 'orders' removed events, so rules on them no longer run: OrderDraftSaved, OrderArchived. Removed without having been deprecated: OrderArchived",
             Assert.Single(receiver.Logs.Entries, e => e.Message.Contains("removed events")).Message);
     }
 
@@ -468,7 +458,7 @@ public class PublishingTests
         builder.Services
             .AddSingleton<TimeProvider>(clock)
             .AddSingleton<ILoggerFactory>(logs)
-            .AddRuleLoomPublishing(p => p.UseScope("orders").AddEvent<OrderPlaced>().ToHttp(new Uri($"http://{down.LocalEndPoint}/rules")))
+            .AddRuleLoomPublishing(p => p.ForScope("orders").AddEvent<OrderPlaced>().UseHttp(http => http.Endpoint = new Uri($"http://{down.LocalEndPoint}")))
             .AddHealthChecks();
         await using var app = builder.Build();
         app.MapHealthChecks("/health/ready");
@@ -486,27 +476,39 @@ public class PublishingTests
         await app.StopAsync(Ct);
     }
 
+    // Stored by a host's own code with ReplaceScopeAsync, not over HTTP.
     [Fact]
-    public async Task ScopeOfAnotherSource_IsAConflict_WithoutNamingTheOwner()
+    public async Task ScopeOfAnotherSource_IsAConflict_UntilItIsHandedOver()
     {
         var store = new InMemoryCatalogStore();
+        await SeedPaymentsAsync(store);
         await using var receiver = await Receiver.StartAsync(store);
-        await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>());
         var before = await StateAsync(store);
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "sales-service"));
-        using var response = await receiver.PutAsync("ORDERS?reassignOwner=true", Document("OrderShipped"), "sales-service");
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "payments-service", "payments"));
+        using var response = await receiver.PutAsync("PAYMENTS?reassignOwner=true", Document("OrderShipped"), "payments-service");
 
         Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (error.StatusCode, response.StatusCode));
-        Assert.DoesNotContain("orders-service", await response.Content.ReadAsStringAsync(Ct));
+        Assert.DoesNotContain("payments-service", await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal(before, await StateAsync(store));
-        Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("is published by 'orders-service'"));
+        Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("is published by 'payments-service'"));
 
-        await store.ReassignScopeAsync("orders", "sales-service", Ct);
+        await store.ReassignScopeAsync("payments", "payments", Ct);
 
-        Assert.Equal(["OrderShipped"], (await receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "sales-service")).Added);
-        error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal(["OrderShipped"], (await receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "payments-service", "payments")).Added);
+    }
+
+    [Fact]
+    public async Task ScopeDefinedInTheHostsCode_CanBeHandedOver_OnceTheCodeIsGone()
+    {
+        var store = new InMemoryCatalogStore();
+        await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse(Schema("OrderPlaced", "orders"))] }, Ct);
+        await using var receiver = await Receiver.StartAsync(store);
+        await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
+
+        await store.ReassignScopeAsync("orders", "orders", Ct);
+
+        Assert.Equal(["OrderPlaced"], (await receiver.PublishAsync(p => p.AddEvent<OrderPlaced>())).Changed);
     }
 
     [Fact]
@@ -522,20 +524,6 @@ public class PublishingTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("It has events that are defined in a host's code.", (string?)(await JsonAsync(response))["detail"]);
         Assert.Equal(before, await StateAsync(store));
-    }
-
-    [Fact]
-    public async Task TwoSources_ClaimingANewScopeAtOnce_OneOwnsIt()
-    {
-        var store = new InMemoryCatalogStore();
-        await using var receiver = await Receiver.StartAsync(store);
-
-        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i =>
-            receiver.PutAsync("orders", Document("OrderPlaced"), i % 2 == 0 ? "orders-service" : "sales-service")));
-
-        Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
-        Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
-        Assert.Equal("1", await store.GetVersionAsync(Ct));
     }
 
     [Theory]
@@ -574,7 +562,7 @@ public class PublishingTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.DoesNotContain("Secret", await response.Content.ReadAsStringAsync(Ct));
-        Assert.Contains(receiver.Logs.Entries, e => e.Message == "The catalog store refused what 'orders-service' published in scope 'orders': Column Secret is too short.");
+        Assert.Contains(receiver.Logs.Entries, e => e.Message == "The catalog store refused what was published in scope 'orders': Column Secret is too short.");
         Assert.Contains(receiver.Logs.Exceptions, e => e is { Level: LogLevel.Debug, Exception: ArgumentException { StackTrace: not null } });
         Assert.All(receiver.Logs.Exceptions, e => Assert.Equal(LogLevel.Debug, e.Level));
     }
@@ -610,7 +598,7 @@ public class PublishingTests
     }
 
     [Fact]
-    public async Task MapRuleLoom_CanShareThePrefix()
+    public async Task PublishedSchemas_AreInTheCatalogThatMapRuleLoomServes()
     {
         var store = new InMemoryCatalogStore();
         await using var receiver = await Receiver.StartAsync(store, services: s => s.AddRuleLoom(r => r.UseCatalogStore(store)), app: app => app.MapRuleLoom("/rules"));
@@ -622,32 +610,97 @@ public class PublishingTests
         Assert.Equal("OrderPlaced", (string?)Assert.Single(catalog["events"]!.AsArray())!["x-ruleloom-event"]);
     }
 
-    [Fact]
-    public async Task MapRuleLoomPublishing_WithoutAStore_Throws()
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("anyone", HttpStatusCode.OK)]
+    public async Task WithoutAPolicy_OnlyAuthenticatedCallersCanPublish(string? client, HttpStatusCode status)
     {
-        await using var app = WebApplication.CreateBuilder().Build();
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store, receive: _ => { });
 
-        Assert.Throws<InvalidOperationException>(() => app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service")));
+        using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client);
+
+        Assert.Equal((status, status == HttpStatusCode.OK ? "1" : "0"), (response.StatusCode, await store.GetVersionAsync(Ct)));
     }
 
-    private static async Task<WebApplication> StartKestrelAsync(TestLoggerFactory logs, Action<RouteGroupBuilder>? group = null)
+    [Theory]
+    [InlineData("orders-service", HttpStatusCode.OK)]
+    [InlineData("any-scope", HttpStatusCode.Forbidden)]      // meets only one of them
+    public async Task SeveralPolicies_AreAllRequired(string client, HttpStatusCode status)
+    {
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(),
+            receive: r => r.RequireAuthorization("schema-publishers").RequireAuthorization("orders-only"),
+            services: s => s.AddAuthorization(o => o.AddPolicy("orders-only", p => p.RequireClaim("client_id", "orders-service"))));
+
+        using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client);
+
+        Assert.Equal(status, response.StatusCode);
+    }
+
+    // An application that forgot AddAuthentication: it fails instead of letting everyone publish.
+    [Fact]
+    public async Task WithoutAuthentication_NobodyCanPublish()
+    {
+        var store = new InMemoryCatalogStore();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<ICatalogStore>(store).AddRuleLoomReceiver();
+        await using var app = builder.Build();
+        app.MapRuleLoomReceiver();
+        await app.StartAsync(Ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            app.GetTestClient().PutAsync("/ruleloom/v1/scopes/orders", new StringContent(Document("OrderPlaced")), Ct));
+
+        Assert.Equal("0", await store.GetVersionAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(256, "", HttpStatusCode.OK)]
+    [InlineData(257, "", HttpStatusCode.BadRequest)]
+    [InlineData(1, "%0A", HttpStatusCode.BadRequest)]
+    public async Task Scope_TooLongOrWithControlCharacters_IsABadRequest(int length, string end, HttpStatusCode status)
+    {
+        var store = new InMemoryCatalogStore();
+        await using var receiver = await Receiver.StartAsync(store);
+
+        using var response = await receiver.PutAsync(new string('x', length) + end, Document("OrderPlaced"), "any-scope");
+
+        Assert.Equal((status, status == HttpStatusCode.OK ? "1" : "0"), (response.StatusCode, await store.GetVersionAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task MapRuleLoomReceiver_WithoutAddRuleLoomReceiverOrAStore_Throws()
+    {
+        await using var app = WebApplication.CreateBuilder().Build();
+        Assert.Contains("AddRuleLoomReceiver", Assert.Throws<InvalidOperationException>(() => app.MapRuleLoomReceiver()).Message);
+
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRuleLoomReceiver();
+        await using var withoutStore = builder.Build();
+        Assert.Contains("catalog store", Assert.Throws<InvalidOperationException>(() => withoutStore.MapRuleLoomReceiver()).Message);
+    }
+
+    private static async Task<WebApplication> StartKestrelAsync(TestLoggerFactory logs, Action<IEndpointConventionBuilder>? endpoint = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs);
+        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs).AddRuleLoomReceiver();
         var app = builder.Build();
-        var publishing = app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service"));
-        group?.Invoke(publishing);
+        var publishing = app.MapRuleLoomReceiver().AllowAnonymous();
+        endpoint?.Invoke(publishing);
         await app.StartAsync(Ct);
         return app;
     }
 
-    private static string Document(string eventType, string? scope = null)
+    private static string Document(string eventType, string? scope = null) => $$"""{ "events": [{{Schema(eventType, scope)}}] }""";
+
+    private static string Schema(string eventType, string? scope)
     {
         var schema = new JsonObject { ["x-ruleloom-event"] = eventType, ["type"] = "object" };
         if (scope is not null)
             schema["x-ruleloom-scope"] = scope;
-        return new JsonObject { ["events"] = new JsonArray(schema) }.ToJsonString();
+        return schema.ToJsonString();
     }
 
     private static async Task SeedPaymentsAsync(ICatalogStore store) =>
@@ -666,14 +719,14 @@ public class PublishingTests
 
     private sealed class Receiver(WebApplication app, TestLoggerFactory logs) : IAsyncDisposable
     {
-        // Who may publish what.
-        private static readonly (string Client, string Scope, string? Source)[] Publishers =
-        [
-            ("orders-service", "orders", "orders-service"),
-            ("sales-service", "orders", "sales-service"),
-            ("payments-service", "payments", "payments-service"),
-            ("nameless", "orders", " ")
-        ];
+        // Who may publish what, as an application would check it in its policy.
+        private static bool MayPublish(ClaimsPrincipal user, string? scope) => user.FindFirst("client_id")?.Value switch
+        {
+            "orders-service" => string.Equals(scope, "orders", StringComparison.OrdinalIgnoreCase),
+            "payments-service" => string.Equals(scope, "payments", StringComparison.OrdinalIgnoreCase),
+            "any-scope" => true,
+            _ => false
+        };
 
         private int _requests;
 
@@ -685,8 +738,8 @@ public class PublishingTests
 
         public int Requests => _requests;
 
-        public static async Task<Receiver> StartAsync(ICatalogStore store, Action<RouteGroupBuilder>? group = null, bool authorize = true,
-            Action<IServiceCollection>? services = null, Action<WebApplication>? app = null)
+        public static async Task<Receiver> StartAsync(ICatalogStore store, Action<IEndpointConventionBuilder>? endpoint = null,
+            Action<SchemaReceiverBuilder>? receive = null, Action<IServiceCollection>? services = null, Action<WebApplication>? app = null)
         {
             var logs = new TestLoggerFactory { MinimumLevel = LogLevel.Information };
             var builder = WebApplication.CreateBuilder();
@@ -695,7 +748,9 @@ public class PublishingTests
                 .AddSingleton(store)
                 .AddSingleton<TimeProvider>(new FixedTimeProvider(Now))
                 .AddSingleton<ILoggerFactory>(logs)
-                .AddAuthorization(o => o.AddPolicy("schema-publishers", p => p.RequireAuthenticatedUser()))
+                .AddRuleLoomReceiver(receive ?? (r => r.RequireAuthorization("schema-publishers")))
+                .AddAuthorization(o => o.AddPolicy("schema-publishers", p => p.RequireAssertion(context =>
+                    context.Resource is HttpContext http && MayPublish(context.User, (string?)http.GetRouteValue("scope")))))
                 .AddAuthentication("Client").AddScheme<AuthenticationSchemeOptions, ClientAuthentication>("Client", null);
             services?.Invoke(builder.Services);
 
@@ -708,13 +763,8 @@ public class PublishingTests
             });
             app?.Invoke(application);
 
-            var publishing = application.MapRuleLoomPublishing("/rules", (http, scope) => ValueTask.FromResult(
-                http.User.FindFirst("client_id")?.Value is not { } client ? null
-                : client == "any-scope" ? client
-                : Publishers.FirstOrDefault(p => p.Client == client && string.Equals(p.Scope, scope, StringComparison.OrdinalIgnoreCase)).Source));
-            if (authorize)
-                publishing.RequireAuthorization("schema-publishers");
-            group?.Invoke(publishing);
+            var mapped = application.MapRuleLoomReceiver();
+            endpoint?.Invoke(mapped);
 
             await application.StartAsync(Ct);
             return receiver;
@@ -722,15 +772,19 @@ public class PublishingTests
 
         // Points a producer at this receiver.
         public void Connect(SchemaPublishingBuilder producer, string client = "orders-service") =>
-            producer.ToHttp(new Uri("http://localhost/rules/"), http => http
-                .ConfigurePrimaryHttpMessageHandler(() => app.GetTestServer().CreateHandler())
-                .ConfigureHttpClient(c => c.DefaultRequestHeaders.Add("Authorization", $"Client {client}")));
+            producer.UseHttp(http =>
+            {
+                http.Endpoint = new Uri("http://localhost");
+                http.Client
+                    .ConfigurePrimaryHttpMessageHandler(() => app.GetTestServer().CreateHandler())
+                    .ConfigureHttpClient(c => c.DefaultRequestHeaders.Add("Authorization", $"Client {client}"));
+            });
 
         public async Task<SchemaPublishResult> PublishAsync(Action<SchemaPublishingBuilder> events, string client = "orders-service", string scope = "orders")
         {
             await using var producer = new ServiceCollection().AddRuleLoomPublishing(p =>
             {
-                Connect(p.UseScope(scope), client);
+                Connect(p.ForScope(scope), client);
                 events(p);
             }).BuildServiceProvider();
             return await producer.PublishRuleLoomSchemasAsync(Ct);
@@ -741,7 +795,7 @@ public class PublishingTests
 
         public async Task<HttpResponseMessage> SendAsync(string scope, HttpContent content, string? client, Action<HttpRequestMessage>? configure = null)
         {
-            using var message = new HttpRequestMessage(HttpMethod.Put, $"/rules/scopes/{scope}") { Content = content };
+            using var message = new HttpRequestMessage(HttpMethod.Put, $"/ruleloom/v1/scopes/{scope}") { Content = content };
             if (client is not null)
                 message.Headers.Add("Authorization", $"Client {client}");
             configure?.Invoke(message);

@@ -463,9 +463,13 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         await using (var receiver = await StartReceiverAsync())
         {
             await using var producer = new ServiceCollection().AddRuleLoomPublishing(p => p
-                .UseScope("orders")
+                .ForScope("orders")
                 .AddEvent<PaidSchema>()
-                .ToHttp(new Uri("http://localhost/rules"), http => http.ConfigurePrimaryHttpMessageHandler(() => receiver.GetTestServer().CreateHandler())))
+                .UseHttp(http =>
+                {
+                    http.Endpoint = new Uri("http://localhost");
+                    http.Client.ConfigurePrimaryHttpMessageHandler(() => receiver.GetTestServer().CreateHandler());
+                }))
                 .BuildServiceProvider();
 
             Assert.Equal(["OrderPaid"], (await producer.PublishRuleLoomSchemasAsync(Ct)).Added);
@@ -508,7 +512,7 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         await using var receiver = await StartReceiverAsync();
         var version = await Store(Host<ShopContext>()).GetVersionAsync(Ct);
 
-        using var response = await receiver.GetTestClient().PutAsync("/rules/scopes/orders", new StringContent(
+        using var response = await receiver.GetTestClient().PutAsync("/ruleloom/v1/scopes/orders", new StringContent(
             new CatalogDocument { Events = [Event("Ok"), Event(new string('x', length) + end)] }.ToJson(), Encoding.UTF8, "application/json"), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -522,11 +526,12 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         builder.WebHost.UseTestServer();
         builder.Services
             .AddDbContext<ShopContext>(o => o.UseNpgsql(_connectionString))
-            .AddRuleLoom(rules => rules.UseEntityFrameworkCatalogStore<ShopContext>().UseCatalogRefresh(null));
+            .AddRuleLoom(rules => rules.UseEntityFrameworkCatalogStore<ShopContext>().UseCatalogRefresh(null))
+            .AddRuleLoomReceiver();
 
         var app = builder.Build();
         app.MapRuleLoom("/rules");
-        app.MapRuleLoomPublishing("/rules", (_, _) => ValueTask.FromResult<string?>("orders-service"));
+        app.MapRuleLoomReceiver().AllowAnonymous();
         await app.StartAsync(Ct);
         return app;
     }

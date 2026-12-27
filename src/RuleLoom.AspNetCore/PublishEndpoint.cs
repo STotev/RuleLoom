@@ -9,7 +9,7 @@ using RuleLoom.Schemas;
 
 namespace RuleLoom.AspNetCore;
 
-/// <summary><c>PUT {prefix}/scopes/{scope}</c>: replaces the scope's event schemas with the ones in the body.</summary>
+/// <summary><c>PUT /ruleloom/v1/scopes/{scope}</c>: replaces the scope's event schemas with the ones in the body.</summary>
 internal static partial class PublishEndpoint
 {
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -25,35 +25,36 @@ internal static partial class PublishEndpoint
     private const int MaxReasonLength = 500;
     private const string TooLarge = "The document is too large.";
 
-    public static async Task<IResult> HandleAsync(HttpContext http, string scope, Func<HttpContext, string, ValueTask<string?>> getSource)
+    public static async Task<IResult> HandleAsync(HttpContext http, string scope)
     {
-        // Before anything of the body is read. The source comes from here only.
-        var source = await getSource(http, scope);
-        if (string.IsNullOrWhiteSpace(source))
+        var logger = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RuleLoom.Publishing");
+
+        // Like an event's name, it's repeated for every event and problem.
+        if (scope.Length > MaxNameLength || scope.Any(char.IsControl))
         {
-            return http.User.Identity?.IsAuthenticated == true
-                ? Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The caller may not publish this scope.")
-                : Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "The caller isn't authenticated.");
+            var reason = $"The scope is longer than {MaxNameLength} characters or contains control characters.";
+            LogRejected(logger, Shorten(scope, 100), reason);
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: reason);
         }
 
-        var logger = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RuleLoom.Publishing");
         CatalogScopeSnapshot snapshot;
 
         try
         {
             if (await ReadBodyAsync(http) is not { } body)
             {
-                LogRejected(logger, scope, source, TooLarge);
+                LogRejected(logger, scope, TooLarge);
                 return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: TooLarge);
             }
 
-            // Refuses an event of another scope, and drops what the document says about source, times and removal.
-            snapshot = new CatalogScopeSnapshot(scope, source, Now(http), ReadEvents(body));
+            // Refuses an event of another scope, and drops what the document says about source, times and removal. The scope is its
+            // own source, so any instance or deployment of its producer can publish it.
+            snapshot = new CatalogScopeSnapshot(scope, scope, Now(http), ReadEvents(body));
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             var reason = Shorten(ex.Message);
-            LogRejected(logger, scope, source, reason);
+            LogRejected(logger, scope, reason);
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The body can't be published as the scope's event schemas.",
                 detail: reason);
         }
@@ -61,7 +62,7 @@ internal static partial class PublishEndpoint
         {
             // From the server. Without a Content-Length, Kestrel notices before ReadBodyAsync that the body is too large.
             var title = ex.StatusCode == StatusCodes.Status413PayloadTooLarge ? TooLarge : "The body couldn't be read.";
-            LogRejected(logger, scope, source, title);
+            LogRejected(logger, scope, title);
             return Results.Problem(statusCode: ex.StatusCode, title: title);
         }
 
@@ -74,7 +75,7 @@ internal static partial class PublishEndpoint
         catch (ScopeOwnershipException ex)
         {
             // The owner's name is for the log only.
-            LogRejected(logger, scope, source, ex.Message);
+            LogRejected(logger, scope, ex.Message);
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "The scope belongs to another source.",
                 detail: ex.Owner is null
                     ? "It has events that are defined in a host's code."
@@ -82,7 +83,7 @@ internal static partial class PublishEndpoint
         }
         catch (ArgumentException ex)
         {
-            LogRefusedByStore(logger, scope, source, Shorten(ex.Message));
+            LogRefusedByStore(logger, scope, Shorten(ex.Message));
             LogStoreException(logger, ex, scope);
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The catalog store can't keep these event schemas.",
                 detail: "A name may be too long or contain a NUL character. The reason is in the receiver's log.");
@@ -91,12 +92,12 @@ internal static partial class PublishEndpoint
         var deprecated = replacement.Events.Where(e => e.IsDeprecated).Select(e => e.Key).ToHashSet();
         string[] removedWithoutDeprecation = [.. replacement.Removed.Where(type => !deprecated.Contains(new EventKey(scope, type)))];
 
-        LogPublished(logger, scope, source, replacement.Added.Count, replacement.Changed.Count, replacement.Removed.Count);
+        LogPublished(logger, scope, replacement.Added.Count, replacement.Changed.Count, replacement.Removed.Count);
 
         // By name here too: the answer can be lost, and the producer's next attempt changes nothing.
         if (replacement.Removed.Count > 0)
         {
-            LogRemoved(logger, scope, source, string.Join(", ", replacement.Removed),
+            LogRemoved(logger, scope, string.Join(", ", replacement.Removed),
                 removedWithoutDeprecation.Length == 0 ? "none" : string.Join(", ", removedWithoutDeprecation));
         }
 
@@ -207,18 +208,18 @@ internal static partial class PublishEndpoint
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "'{Source}' published scope '{Scope}': {Added} events added, {Changed} changed, {Removed} removed")]
-    private static partial void LogPublished(ILogger logger, string scope, string source, int added, int changed, int removed);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scope '{Scope}' was published: {Added} events added, {Changed} changed, {Removed} removed")]
+    private static partial void LogPublished(ILogger logger, string scope, int added, int changed, int removed);
 
     [LoggerMessage(Level = LogLevel.Warning,
-        Message = "'{Source}' removed events of scope '{Scope}', so rules on them no longer run: {Removed}. Removed without having been deprecated: {RemovedWithoutDeprecation}")]
-    private static partial void LogRemoved(ILogger logger, string scope, string source, string removed, string removedWithoutDeprecation);
+        Message = "Publishing scope '{Scope}' removed events, so rules on them no longer run: {Removed}. Removed without having been deprecated: {RemovedWithoutDeprecation}")]
+    private static partial void LogRemoved(ILogger logger, string scope, string removed, string removedWithoutDeprecation);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "'{Source}' couldn't publish scope '{Scope}': {Reason}")]
-    private static partial void LogRejected(ILogger logger, string scope, string source, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope '{Scope}' couldn't be published: {Reason}")]
+    private static partial void LogRejected(ILogger logger, string scope, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The catalog store refused what '{Source}' published in scope '{Scope}': {Reason}")]
-    private static partial void LogRefusedByStore(ILogger logger, string scope, string source, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The catalog store refused what was published in scope '{Scope}': {Reason}")]
+    private static partial void LogRefusedByStore(ILogger logger, string scope, string reason);
 
     // Its stack trace, in case it's a mistake in the store.
     [LoggerMessage(Level = LogLevel.Debug, Message = "The catalog store's exception for scope '{Scope}'")]

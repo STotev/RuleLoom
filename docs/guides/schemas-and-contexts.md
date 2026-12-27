@@ -447,7 +447,7 @@ One application can do everything, or these roles can be deployed separately, on
 | Host | Needs |
 |---|---|
 | Rule runner: receives events and runs the rules | `AddRuleLoom` with the store and every action, operator and context provider |
-| Publish API: receives producers' schemas ([`MapRuleLoomPublishing`](publishing-schemas.md)) | The store. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
+| Publish API: receives producers' schemas ([`MapRuleLoomReceiver`](publishing-schemas.md)) | The store. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
 | Authoring API: serves the catalog and validates rules (`MapRuleLoom`) | `AddRuleLoom` with the store and **the same actions, operators and context providers as the runner** |
 
 Actions and operators only ever come from code: the store keeps their descriptions, but a catalog doesn't read them back.

@@ -8,6 +8,9 @@ namespace RuleLoom.Extensions.DependencyInjection;
 /// </summary>
 internal sealed class SchemaPublication
 {
+    // Part of the protocol, as in MapRuleLoomReceiver: PUT {ReceiverPath}/{scope}.
+    private const string ReceiverPath = "/ruleloom/v1/scopes";
+
     private readonly Lazy<Request> _request;
 
     public SchemaPublication() => _request = new Lazy<Request>(Build);
@@ -18,7 +21,8 @@ internal sealed class SchemaPublication
 
     public JsonSerializerOptions? JsonOptions { get; set; }
 
-    public Uri? Address { get; set; }
+    /// <summary>The receiving application's address, without the protocol's path.</summary>
+    public Uri? Endpoint { get; set; }
 
     public bool IsOnDemand { get; set; }
 
@@ -31,9 +35,9 @@ internal sealed class SchemaPublication
     private Request Build()
     {
         if (Scope is null)
-            throw new InvalidOperationException("No scope to publish: call UseScope(\"...\") in AddRuleLoomPublishing.");
-        if (Address is null)
-            throw new InvalidOperationException($"Nowhere to publish the scope '{Scope}' to: call ToHttp(...) in AddRuleLoomPublishing.");
+            throw new InvalidOperationException("No scope to publish: call ForScope(\"...\") in AddRuleLoomPublishing.");
+        if (Endpoint is null)
+            throw new InvalidOperationException($"Nowhere to publish the scope '{Scope}' to: call UseHttp(...) in AddRuleLoomPublishing.");
         if (Events.Count == 0)
         {
             throw new InvalidOperationException(
@@ -44,7 +48,7 @@ internal sealed class SchemaPublication
         foreach (var schema in Events)
             schemas.Add(schema);
 
-        return new Request(Scope, new Uri($"{Address.AbsoluteUri.TrimEnd('/')}/scopes/{Uri.EscapeDataString(Scope)}"), schemas.ToJson());
+        return new Request(Scope, new Uri($"{Endpoint.AbsoluteUri.TrimEnd('/')}{ReceiverPath}/{Uri.EscapeDataString(Scope)}"), schemas.ToJson());
     }
 
     public sealed record Request(string Scope, Uri Address, string Document);

@@ -44,8 +44,8 @@ The application that accepts what producers publish and keeps it in its catalog 
 _Avoid_: Server, central service
 
 **Source**:
-The name under which a producer publishes. The source that first publishes a scope owns it; only a host's code can hand it over.
-_Avoid_: Owner (say "the source that owns the scope"), client id (where the name may come from)
+The name under which a scope's events are stored. The first source of a scope owns it; only a host's code can hand it over. Over HTTP it's the scope's own name.
+_Avoid_: Owner (say "the source that owns the scope")
 
 **Incompatible change**:
 A field that a producer removed or gave a type with which existing rules may stop working or change meaning. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.

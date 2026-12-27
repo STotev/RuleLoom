@@ -28,10 +28,24 @@ public class PublishingTests
         await producer.Loop;
 
         var request = Assert.Single(producer.Requests);
-        Assert.Equal((HttpMethod.Put, "https://rules.example.com/rules/scopes/orders", $"Bearer {Token}"), (request.Method, request.Address, request.Authorization));
+        Assert.Equal((HttpMethod.Put, "https://rules.example.com/ruleloom/v1/scopes/orders", $"Bearer {Token}"), (request.Method, request.Address, request.Authorization));
         Assert.Equal(new SchemaCollection().UseScope("orders").Add<OrderPlacedSchema>().ToJson(), request.Body);
-        Assert.Equal("Published the schemas of scope 'orders' to https://rules.example.com/rules/scopes/orders. Added: OrderPlaced. Changed: none",
+        Assert.Equal("Published the schemas of scope 'orders' to https://rules.example.com/ruleloom/v1/scopes/orders. Added: OrderPlaced. Changed: none",
             Assert.Single(producer.Logs.Entries).Message);
+    }
+
+    [Theory]
+    [InlineData("https://rules.example.com/", "https://rules.example.com")]
+    [InlineData("http://10.0.0.5:8080", "http://10.0.0.5:8080")]
+    [InlineData("https://example.com/rules-app", "https://example.com/rules-app")]      // behind a reverse proxy
+    [InlineData("https://example.com/rules-app/", "https://example.com/rules-app")]
+    public async Task Endpoint_GetsTheProtocolsPath(string endpoint, string prefix)
+    {
+        await using var producer = new Producer(_ => Published(), endpoint: endpoint);
+
+        await producer.Services.PublishRuleLoomSchemasAsync(Ct);
+
+        Assert.Equal($"{prefix}/ruleloom/v1/scopes/orders", Assert.Single(producer.Requests).Address);
     }
 
     [Fact]
@@ -388,7 +402,7 @@ public class PublishingTests
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.Services.PublishRuleLoomSchemasAsync(Ct));
 
         Assert.Equal(status, (int?)error.StatusCode);
-        Assert.StartsWith("The schemas of scope 'orders' couldn't be published to https://rules.example.com/rules/scopes/orders: the receiver answered", error.Message);
+        Assert.StartsWith("The schemas of scope 'orders' couldn't be published to https://rules.example.com/ruleloom/v1/scopes/orders: the receiver answered", error.Message);
         Assert.DoesNotContain(Token, error.ToString());
         Assert.Single(producer.Requests);
         Assert.Equal(TimeSpan.FromSeconds(30), (await producer.Clock.NextTimerAsync()).DueTime);
@@ -449,11 +463,11 @@ public class PublishingTests
     [InlineData(true)]     // also when it doesn't publish
     public async Task InvalidConfiguration_FailsStartupAndTheCall(bool onDemand)
     {
-        await FailsAsync("No scope to publish", p => p.AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com")));
-        await FailsAsync("Nowhere to publish the scope 'orders' to", p => p.UseScope("orders").AddEvent<OrderPlacedSchema>());
-        await FailsAsync("No events to publish in the scope 'orders'", p => p.UseScope("orders").ToHttp(new Uri("https://rules.example.com")));
-        await FailsAsync("NamelessSchema doesn't name its event", p => p.UseScope("orders").AddEvent<NamelessSchema>().ToHttp(new Uri("https://rules.example.com")));
-        await FailsAsync("appears more than once", p => p.UseScope("orders").AddEvent<OrderPlacedSchema>().AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com")));
+        await FailsAsync("No scope to publish", p => p.AddEvent<OrderPlacedSchema>().UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
+        await FailsAsync("Nowhere to publish the scope 'orders' to", p => p.ForScope("orders").AddEvent<OrderPlacedSchema>());
+        await FailsAsync("No events to publish in the scope 'orders'", p => p.ForScope("orders").UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
+        await FailsAsync("NamelessSchema doesn't name its event", p => p.ForScope("orders").AddEvent<NamelessSchema>().UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
+        await FailsAsync("appears more than once", p => p.ForScope("orders").AddEvent<OrderPlacedSchema>().AddEvent<OrderPlacedSchema>().UseHttp(http => http.Endpoint = new Uri("https://rules.example.com")));
 
         async Task FailsAsync(string message, Action<SchemaPublishingBuilder> configure)
         {
@@ -476,7 +490,7 @@ public class PublishingTests
     public async Task SeveralCalls_ConfigureOnePublication()
     {
         await using var producer = new Producer(_ => Published(), services: s => s
-            .AddRuleLoomPublishing(p => p.UseScope("ORDERS").AddEvent<OrderShippedSchema>())
+            .AddRuleLoomPublishing(p => p.ForScope("ORDERS").AddEvent<OrderShippedSchema>())
             .AddRuleLoom());
 
         await producer.Services.PublishRuleLoomSchemasAsync(Ct);
@@ -485,28 +499,31 @@ public class PublishingTests
     }
 
     [Fact]
-    public void AnotherScopeOrAddress_Throws()
+    public void AnotherScopeOrEndpoint_Throws()
     {
         new ServiceCollection().AddRuleLoomPublishing(p =>
         {
-            p.UseScope("orders").ToHttp(new Uri("https://rules.example.com/rules"));
+            p.ForScope("orders").UseHttp(http => http.Endpoint = new Uri("https://rules.example.com"));
 
-            Assert.Throws<InvalidOperationException>(() => p.UseScope("payments"));
-            Assert.Throws<InvalidOperationException>(() => p.ToHttp(new Uri("https://other.example.com/rules")));
+            Assert.Throws<InvalidOperationException>(() => p.ForScope("payments"));
+            Assert.Throws<InvalidOperationException>(() => p.UseHttp(http => http.Endpoint = new Uri("https://other.example.com")));
         });
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("rules")]
     [InlineData("/rules")]
     [InlineData("ftp://rules.example.com")]
     [InlineData("https://orders:s3cret-token@rules.example.com/rules")]
     [InlineData("https://rules.example.com/rules?key=s3cret-token")]
     [InlineData("https://rules.example.com/rules#s3cret-token")]
-    public void AddressThatCannotBeLogged_Throws_WithoutRepeatingIt(string address)
+    public void InvalidEndpoint_Throws_WithoutRepeatingIt(string? address)
     {
         new ServiceCollection().AddRuleLoomPublishing(p =>
         {
-            var error = Assert.Throws<ArgumentException>(() => p.ToHttp(new Uri(address, UriKind.RelativeOrAbsolute)));
+            var error = Assert.Throws<ArgumentException>(() => p.UseHttp(http =>
+                http.Endpoint = address is null ? null : new Uri(address, UriKind.RelativeOrAbsolute)));
             Assert.DoesNotContain(Token, error.Message);
         });
     }
@@ -518,7 +535,7 @@ public class PublishingTests
     [InlineData("..")]
     [InlineData("orders/eu")]
     public void ScopeThatCannotBeInAUrl_Throws(string scope) =>
-        new ServiceCollection().AddRuleLoomPublishing(p => Assert.Throws<ArgumentException>(() => p.UseScope(scope)));
+        new ServiceCollection().AddRuleLoomPublishing(p => Assert.Throws<ArgumentException>(() => p.ForScope(scope)));
 
     [Fact]
     public async Task Publish_WithoutRegistration_Throws()
@@ -532,7 +549,7 @@ public class PublishingTests
     public async Task DefaultHandler_DoesNotFollowRedirects_OrKeepCookies()
     {
         await using var services = new ServiceCollection()
-            .AddRuleLoomPublishing(p => p.ToHttp(new Uri("https://rules.example.com/rules"))).BuildServiceProvider();
+            .AddRuleLoomPublishing(p => p.UseHttp(http => http.Endpoint = new Uri("https://rules.example.com"))).BuildServiceProvider();
 
         var handler = services.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("RuleLoom.Publishing");
         while (handler is DelegatingHandler { InnerHandler: { } inner })
@@ -560,12 +577,13 @@ public class PublishingTests
         private readonly Receiver _receiver;
 
         public Producer(Func<int, HttpResponseMessage> answer, Action<SchemaPublishingBuilder>? configure = null, Action<IServiceCollection>? services = null,
-            LogLevel minimumLevel = LogLevel.Information) : this((attempt, _) => Task.FromResult(answer(attempt)), configure, services, minimumLevel)
+            LogLevel minimumLevel = LogLevel.Information, string endpoint = "https://rules.example.com")
+            : this((attempt, _) => Task.FromResult(answer(attempt)), configure, services, minimumLevel, endpoint)
         {
         }
 
         public Producer(Func<int, CancellationToken, Task<HttpResponseMessage>> answer, Action<SchemaPublishingBuilder>? configure = null,
-            Action<IServiceCollection>? services = null, LogLevel minimumLevel = LogLevel.Information)
+            Action<IServiceCollection>? services = null, LogLevel minimumLevel = LogLevel.Information, string endpoint = "https://rules.example.com")
         {
             _receiver = new Receiver(answer);
             Logs = new TestLoggerFactory { MinimumLevel = minimumLevel };
@@ -574,9 +592,13 @@ public class PublishingTests
                 .AddSingleton<ILoggerFactory>(Logs)
                 .AddRuleLoomPublishing(p =>
                 {
-                    p.UseScope("orders").AddEvent<OrderPlacedSchema>().ToHttp(new Uri("https://rules.example.com/rules"), http => http
-                        .ConfigurePrimaryHttpMessageHandler(() => _receiver)
-                        .ConfigureHttpClient(c => c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token)));
+                    p.ForScope("orders").AddEvent<OrderPlacedSchema>().UseHttp(http =>
+                    {
+                        http.Endpoint = new Uri(endpoint);
+                        http.Client
+                            .ConfigurePrimaryHttpMessageHandler(() => _receiver)
+                            .ConfigureHttpClient(c => c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token));
+                    });
                     configure?.Invoke(p);
                 });
             services?.Invoke(collection);
