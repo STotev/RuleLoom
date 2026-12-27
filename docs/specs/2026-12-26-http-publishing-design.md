@@ -123,8 +123,8 @@ sixth that brought fields back with another type left 37 MB and needed 2 GB of m
 
 A new field also matches all recorded ones that differ from it only in case, and each of them gets its replacement. After one
 publish with 37,000 such fields, a second one with the longest replacements left 25 MB in the store, or 116 MB with emoji, which
-JSON escapes. After five, it left 126 MB and needed 2.7 GB. Only an authorized producer can do any of this, and only to its own
-scope.
+JSON escapes. After five, it left 126 MB and needed 2.7 GB. Anyone who may publish can do this, so an endpoint
+that others can reach should be secured.
 
 **References.** Fields that have a `$ref` to the same target share what was read from it, such as a long list of enum values. A
 reference isn't expanded: the field gets its target's type but not its fields. So definitions that refer to each other can't
@@ -262,8 +262,8 @@ Never logged: headers, tokens, bodies.
 - Error bodies aren't read. The log explains the status in RuleLoom's own words and points to the receiver's log.
 - The warning about incompatible changes names the first 50 and says how many more there are. The receiver has all of them as
   catalog problems. Removed events are always all named.
-- An exception is logged by its type. Its message is added only if it's a network error of .NET itself. Others can contain a
-  token: a header with a line break fails with a `FormatException` that quotes it.
+- An exception is logged by its type. Its message is added only if it's a network error of .NET itself, but not a proxy's, which
+  quotes the proxy's address with its password. Others can contain a token: a header with a line break fails with a `FormatException` that quotes it.
 - The receiver names removed events too, because the producer never learns of them when the answer is lost: the retry changes
   nothing.
 - The receiver's reason for a `400` can name an event or a field. It never contains the body, and it's cut after 500 characters
@@ -291,12 +291,13 @@ Applications that don't call the new methods behave as before.
 
 - Producer and receiver together over `TestServer`: publish, unchanged retry, additive change, removal, reintroduction,
   another scope untouched, and a running host after a refresh.
-- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope, an application without authorization,
+- Rejections, each comparing the store's version and content before and after: anonymous, refused, authorized for another scope,
   malformed, empty, other sections, another scope's event, too large with and without `Content-Length`, owned by another
   source, defined in code. A body with a forged source, time and removal.
 - Retries with a manual clock and a stub handler: delays and their limit, `Retry-After`, each class of answer, the timeout,
   shutdown during a wait and during an attempt, the one-off call.
-- Logs that contain no secret, checked with secrets in headers, address, bodies and exceptions.
+- Logs that contain no secret, checked with secrets in headers, address, proxy, bodies and exceptions.
+- A publisher that isn't HTTP: retries, failures, cancellation and the one-off call.
 - The PRD's combined test against PostgreSQL 15 and 19: publish over HTTP, restart the receiver, refresh a running host, and
   run a rule on state captured with `EventState.Capture`.
 

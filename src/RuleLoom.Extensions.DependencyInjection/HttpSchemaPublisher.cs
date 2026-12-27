@@ -44,9 +44,11 @@ internal sealed class HttpSchemaPublisher(Uri endpoint, IHttpClientFactory clien
         {
             // Also what the application's own handlers throw, e.g. because the service that issues tokens is down. Only a network
             // error of .NET itself is kept: the message of any other exception can quote a token, e.g. the FormatException for a
-            // header with a line break.
-            var isNetworkError = ex is HttpRequestException { HttpRequestError: not HttpRequestError.Unknown };
+            // header with a line break. So does a proxy's: it has the proxy's address, with its password.
+            var isProxyError = ex is HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError };
+            var isNetworkError = !isProxyError && ex is HttpRequestException { HttpRequestError: not HttpRequestError.Unknown };
             var problem = isNetworkError ? Describe(ex)
+                : isProxyError ? "the proxy refused to connect to the receiver"
                 : ex is OperationCanceledException ? "there was no answer in time"
                 : $"{ex.GetType().FullName} was thrown while sending the request";
             throw new SchemaPublishException($"{problem} ({address})", isTemporary: true, isNetworkError ? ex : null);

@@ -117,7 +117,8 @@ public sealed class FilePublisher(IHostEnvironment environment) : ISchemaPublish
 builder.Services.AddRuleLoomPublishing(p => p
     .ForScope("orders")
     .AddEvent<OrderPlacedSchema>()
-    .UsePublisher<FilePublisher>());
+    .UsePublisher<FilePublisher>()
+    .PublishOnlyOnDemand());                              // the pipeline calls PublishRuleLoomSchemasAsync()
 ```
 
 A publisher makes one attempt and nothing else. RuleLoom builds and checks the document, publishes after startup, tries again
@@ -128,7 +129,7 @@ and logs. For that it needs to know what went wrong:
 - **Any other exception** counts as temporary. Only its type is logged, because its message can contain credentials.
 - **Return a `SchemaPublishResult`** if the other side knows what changed. RuleLoom logs the removed events from it.
 
-It's a singleton, and an application has one.
+It's a singleton, so for scoped services such as a `DbContext` inject `IServiceScopeFactory`. An application has one publisher.
 
 ## 3. Check what a publish removed
 

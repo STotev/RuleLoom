@@ -85,7 +85,12 @@ internal sealed partial class SchemaPublishingRunner(SchemaPublishingConfigurati
         {
             return await publisher.PublishAsync(publication, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not SchemaPublishException && !cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Not a failure, whatever the publisher made of it.
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not SchemaPublishException)
         {
             // Without the exception itself: its message can contain credentials.
             throw new SchemaPublishException($"{ex.GetType().FullName} was thrown by {publisher.GetType().Name}", isTemporary: true);
