@@ -23,7 +23,7 @@ The endpoint's path is part of the protocol, so there's nothing to agree on with
 **Who may publish** is decided by the application's own authentication and authorization. `schema-publishers` is a policy that you
 define with `AddAuthorization`. Without `RequireAuthorization`, your default policy applies, which accepts every authenticated
 caller. Callers must always be authenticated, whatever your policy says, so set up authentication (`AddAuthentication`). Only
-`app.MapRuleLoomReceiver().AllowAnonymous()` opens the endpoint, and it also turns your policies off.
+`AllowAnonymous()`, on the endpoint or on a route group around it, opens it, and that also turns your policies off.
 
 A caller that meets the policy can publish **any** scope, so one that is configured with another service's scope would replace
 that service's events. If your services need to be protected from each other, let the policy check the scope too, ignoring case:

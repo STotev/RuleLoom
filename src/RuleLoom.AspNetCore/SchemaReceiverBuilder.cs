@@ -10,8 +10,8 @@ public sealed class SchemaReceiverBuilder
     internal SchemaReceiverBuilder(SchemaReceiver receiver) => _receiver = receiver;
 
     /// <summary>
-    /// Requires an authorization policy of the application (<c>AddAuthorization</c>), and always an authenticated caller. Without one, the application's default
-    /// policy applies: any authenticated caller, unless the application changed it. With several, a caller must meet all of them.
+    /// Requires an authorization policy of the application (<c>AddAuthorization</c>). Without a policy, the application's default
+    /// one applies; with several, a caller must meet all of them. The caller must always be authenticated, whatever they say.
     /// </summary>
     public SchemaReceiverBuilder RequireAuthorization(string policy)
     {
