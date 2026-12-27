@@ -1,2 +1,1 @@
 #nullable enable
-RuleLoom.CatalogBuilder.Build(RuleLoom.Schemas.CatalogDocument! stored) -> RuleLoom.Abstractions.Catalog!
