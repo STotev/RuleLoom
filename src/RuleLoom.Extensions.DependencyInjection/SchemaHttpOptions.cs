@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace RuleLoom.Extensions.DependencyInjection;
 
 /// <summary>
-/// Configures <see cref="SchemaPublishingBuilder.UseHttp"/>: where to publish, and the HTTP client.
+/// Configures <see cref="SchemaPublishingBuilderHttpExtensions.UseHttp"/>: where to publish, and the HTTP client.
 /// </summary>
 public sealed class SchemaHttpOptions
 {

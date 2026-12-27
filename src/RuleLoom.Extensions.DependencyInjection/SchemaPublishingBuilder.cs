@@ -5,20 +5,24 @@ using RuleLoom.Schemas;
 namespace RuleLoom.Extensions.DependencyInjection;
 
 /// <summary>
-/// Configures <c>AddRuleLoomPublishing</c>: which scope and events this application publishes, and where to.
+/// Configures <c>AddRuleLoomPublishing</c>: which scope and events this application publishes, and how.
 /// </summary>
 public sealed class SchemaPublishingBuilder
 {
-    private readonly IServiceCollection _services;
-    private readonly SchemaPublication _publication;
+    private readonly SchemaPublishingConfiguration _configuration;
 
-    internal SchemaPublishingBuilder(IServiceCollection services, SchemaPublication publication) =>
-        (_services, _publication) = (services, publication);
+    internal SchemaPublishingBuilder(IServiceCollection services, SchemaPublishingConfiguration configuration) =>
+        (Services, _configuration) = (services, configuration);
+
+    /// <summary>
+    /// The service collection being configured, for what a publisher needs.
+    /// </summary>
+    public IServiceCollection Services { get; }
 
     /// <summary>
     /// The scope to publish (required): the service or module that raises the events, e.g. <c>orders</c>.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="scope"/> is empty, or can't be part of a URL path (<c>.</c>,
+    /// <exception cref="ArgumentException"><paramref name="scope"/> is empty, or can't be a segment of a path (<c>.</c>,
     /// <c>..</c>, or with a <c>/</c>).</exception>
     /// <exception cref="InvalidOperationException">Another scope is already set.</exception>
     public SchemaPublishingBuilder ForScope(string scope)
@@ -26,12 +30,12 @@ public sealed class SchemaPublishingBuilder
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
 
         if (scope is "." or ".." || scope.Contains('/'))
-            throw new ArgumentException($"The scope '{scope}' can't be published over HTTP: it can't be part of a URL path.", nameof(scope));
+            throw new ArgumentException($"The scope '{scope}' can't be published: publishers use it in paths and addresses.", nameof(scope));
 
-        if (_publication.Scope is { } current && !string.Equals(current, scope, StringComparison.OrdinalIgnoreCase))
+        if (_configuration.Scope is { } current && !string.Equals(current, scope, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"This application already publishes the scope '{current}', so it can't publish '{scope}' too.");
 
-        _publication.Scope ??= scope;
+        _configuration.Scope ??= scope;
         return this;
     }
 
@@ -41,7 +45,7 @@ public sealed class SchemaPublishingBuilder
     /// </summary>
     public SchemaPublishingBuilder AddEvent<TSchema>() where TSchema : IEventSchema, new()
     {
-        _publication.Events.Add(new TSchema());
+        _configuration.Events.Add(new TSchema());
         return this;
     }
 
@@ -53,44 +57,35 @@ public sealed class SchemaPublishingBuilder
     public SchemaPublishingBuilder UseJsonOptions(JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _publication.JsonOptions = options;
+        _configuration.JsonOptions = options;
         return this;
     }
 
     /// <summary>
-    /// Publishes over HTTP (required), to the application at <see cref="SchemaHttpOptions.Endpoint"/>:
-    /// <code>
-    /// .UseHttp(http => http.Endpoint = new Uri("https://rules.example.com"))
-    /// </code>
+    /// How to publish (required): over HTTP with <c>UseHttp</c>, which is built on this method, or with a
+    /// <typeparamref name="TPublisher"/> of your own. It's a singleton.
     /// </summary>
-    /// <exception cref="ArgumentException">The endpoint is missing, isn't an absolute HTTP address, or has a user, a query or a
-    /// fragment.</exception>
-    /// <exception cref="InvalidOperationException">The endpoint is already set.</exception>
-    public SchemaPublishingBuilder UseHttp(Action<SchemaHttpOptions> configure)
+    /// <exception cref="InvalidOperationException">A publisher is already set.</exception>
+    public SchemaPublishingBuilder UsePublisher<TPublisher>() where TPublisher : class, ISchemaPublisher =>
+        UsePublisher(ServiceDescriptor.Singleton<ISchemaPublisher, TPublisher>());
+
+    /// <summary>
+    /// How to publish, like <see cref="UsePublisher{TPublisher}"/>, with a publisher that needs more than services.
+    /// </summary>
+    /// <param name="create">Creates the publisher, once.</param>
+    /// <exception cref="InvalidOperationException">A publisher is already set.</exception>
+    public SchemaPublishingBuilder UsePublisher(Func<IServiceProvider, ISchemaPublisher> create)
     {
-        ArgumentNullException.ThrowIfNull(configure);
+        ArgumentNullException.ThrowIfNull(create);
+        return UsePublisher(ServiceDescriptor.Singleton(create));
+    }
 
-        if (_publication.Endpoint is not null)
-            throw new InvalidOperationException("The endpoint to publish to is already set.");
+    private SchemaPublishingBuilder UsePublisher(ServiceDescriptor publisher)
+    {
+        if (Services.Any(d => d.ServiceType == typeof(ISchemaPublisher)))
+            throw new InvalidOperationException("How to publish the schemas is already set. An application has one publisher.");
 
-        // Following a redirect would send custom headers, such as an API key, to another address. The attempt has its own
-        // timeout, and the default loggers can write headers.
-        var options = new SchemaHttpOptions(_services
-            .AddHttpClient(SchemaPublisher.HttpClientName, http => http.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
-            .RemoveAllLoggers());
-        configure(options);
-
-        // The address is logged, so it can't hold credentials. Neither can this message.
-        if (options.Endpoint is not { } endpoint || !endpoint.IsAbsoluteUri || endpoint.Scheme is not ("http" or "https") ||
-            endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0)
-        {
-            throw new ArgumentException(
-                "The endpoint must be an absolute http or https address without a user, query or fragment. Send credentials in a header.",
-                nameof(configure));
-        }
-
-        _publication.Endpoint = endpoint;
+        Services.Add(publisher);
         return this;
     }
 
@@ -100,7 +95,7 @@ public sealed class SchemaPublishingBuilder
     /// </summary>
     public SchemaPublishingBuilder PublishOnlyOnDemand()
     {
-        _publication.IsOnDemand = true;
+        _configuration.IsOnDemand = true;
         return this;
     }
 }

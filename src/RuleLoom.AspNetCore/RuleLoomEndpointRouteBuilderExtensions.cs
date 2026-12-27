@@ -37,12 +37,14 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>). Requires
-    /// <c>AddRuleLoomReceiver</c>. <b>Anyone who can reach the endpoint can publish</b> unless the application secures it, there or
-    /// with <c>RequireAuthorization()</c> here. The path is part of the protocol, so producers only need this
-    /// application's address: <c>PUT /ruleloom/v1/scopes/{scope}</c>, with a catalog document that holds all of the scope's
-    /// events. It replaces them in the <see cref="ICatalogStore"/>, as <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and
-    /// answers with a <see cref="SchemaPublishResult"/>.
+    /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>):
+    /// <code>
+    /// app.MapRuleLoomReceiver().RequireAuthorization("schema-publishers");
+    /// </code>
+    /// <b>Anyone who can reach the endpoint can publish</b> unless the application secures it like this. The path is part of the
+    /// protocol, so producers only need this application's address: <c>PUT /ruleloom/v1/scopes/{scope}</c>, with a catalog
+    /// document that holds all of the scope's events. It replaces them in the <see cref="ICatalogStore"/>, the only service it
+    /// needs, as <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and answers with a <see cref="SchemaPublishResult"/>.
     /// </summary>
     /// <remarks>
     /// The scope's own name is the source of what is published. When a host's code defines events in the scope, or another
@@ -50,14 +52,10 @@ public static class RuleLoomEndpointRouteBuilderExtensions
     /// have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
     /// </remarks>
     /// <returns>The endpoint, to add authorization or other conventions to, such as rate limiting.</returns>
-    /// <exception cref="InvalidOperationException"><c>AddRuleLoomReceiver</c> wasn't called, or no <see cref="ICatalogStore"/>
-    /// is registered.</exception>
+    /// <exception cref="InvalidOperationException">No <see cref="ICatalogStore"/> is registered.</exception>
     public static IEndpointConventionBuilder MapRuleLoomReceiver(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-
-        var receiver = endpoints.ServiceProvider.GetService<SchemaReceiver>()
-            ?? throw new InvalidOperationException("MapRuleLoomReceiver needs services.AddRuleLoomReceiver(...).");
 
         if (endpoints.ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ICatalogStore)) == false)
         {
@@ -65,11 +63,8 @@ public static class RuleLoomEndpointRouteBuilderExtensions
                 "MapRuleLoomReceiver needs a catalog store: register an ICatalogStore, or use UseCatalogStore(...) in AddRuleLoom.");
         }
 
-        // The path is part of the protocol: AddRuleLoomPublishing has it too.
-        var endpoint = endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
+        // The path is part of the protocol: HttpSchemaPublisher has it too.
+        return endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
             .WithMetadata(new PublishEndpoint.DefaultSizeLimit());
-
-        // Without policies, whether to secure it is the application's decision. An empty list would require its default policy.
-        return receiver.Policies.Count == 0 ? endpoint : endpoint.RequireAuthorization([.. receiver.Policies]);
     }
 }

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using RuleLoom.Extensions.DependencyInjection;
 using RuleLoom.Schemas;
 
@@ -12,7 +11,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class RuleLoomPublishingExtensions
 {
     /// <summary>
-    /// Publishes this application's scope over HTTP to one that maps <c>MapRuleLoomReceiver</c>:
+    /// Publishes this application's scope, here over HTTP to an application that maps <c>MapRuleLoomReceiver</c>:
     /// <code>
     /// services.AddRuleLoomPublishing(p => p
     ///     .ForScope("orders")
@@ -22,7 +21,7 @@ public static class RuleLoomPublishingExtensions
     /// It doesn't need <c>AddRuleLoom</c>. Every call configures the same publication, so modules can each add their events.
     /// </summary>
     /// <remarks>
-    /// The host doesn't start with invalid schemas, or without a scope, an event or an endpoint. Once the application has
+    /// The host doesn't start with invalid schemas, or without a scope, an event or a publisher. Once the application has
     /// started, the schemas are published in the background, and temporary failures are retried. Failing to publish never
     /// affects the application; it's logged in the category <c>RuleLoom.Publishing</c>.
     /// </remarks>
@@ -31,19 +30,17 @@ public static class RuleLoomPublishingExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        if (services.FirstOrDefault(d => d.ServiceType == typeof(SchemaPublication))?.ImplementationInstance is not SchemaPublication publication)
+        if (services.FirstOrDefault(d => d.ServiceType == typeof(SchemaPublishingConfiguration))?.ImplementationInstance is not SchemaPublishingConfiguration configuration)
         {
-            publication = new SchemaPublication();
-            services.AddSingleton(publication);
+            configuration = new SchemaPublishingConfiguration();
+            services.AddSingleton(configuration);
         }
 
-        services.AddHttpClient();
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton(sp => new SchemaPublisher(publication, sp.GetRequiredService<IHttpClientFactory>(),
-            sp.GetRequiredService<TimeProvider>(), sp.GetService<ILoggerFactory>()));
+        services.TryAddSingleton<SchemaPublishingRunner>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SchemaPublishingHostedService>());
 
-        configure(new SchemaPublishingBuilder(services, publication));
+        configure(new SchemaPublishingBuilder(services, configuration));
 
         return services;
     }
@@ -52,18 +49,18 @@ public static class RuleLoomPublishingExtensions
     /// Publishes the schemas configured in <c>AddRuleLoomPublishing</c> now, with one attempt, e.g. as a step of a deployment
     /// pipeline. The host doesn't have to run. Publishing the same schemas again changes nothing.
     /// </summary>
-    /// <returns>What it changed.</returns>
-    /// <exception cref="HttpRequestException">The schemas weren't stored, or there was no answer that says so. Its
-    /// <see cref="HttpRequestException.StatusCode"/> is set when there was an answer. An exception thrown by the
-    /// application's own HTTP handlers is only named, because its message can contain credentials.</exception>
+    /// <returns>What it changed; <c>null</c> when the publisher can't tell. Over HTTP it's never <c>null</c>.</returns>
+    /// <exception cref="SchemaPublishException">The schemas weren't published, or there was no answer that says so. Over HTTP, when
+    /// there was an answer, the inner exception is an <see cref="HttpRequestException"/> with its status. An exception that a
+    /// publisher or the application's own HTTP handlers threw is only named, because its message can contain credentials.</exception>
     /// <exception cref="InvalidOperationException"><c>AddRuleLoomPublishing</c> wasn't called or is incomplete, or a schema is
     /// invalid.</exception>
-    public static Task<SchemaPublishResult> PublishRuleLoomSchemasAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    public static Task<SchemaPublishResult?> PublishRuleLoomSchemasAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        var publisher = services.GetService<SchemaPublisher>()
+        var runner = services.GetService<SchemaPublishingRunner>()
             ?? throw new InvalidOperationException("Nothing to publish: call services.AddRuleLoomPublishing(...) first.");
-        return publisher.PublishOnceAsync(cancellationToken);
+        return runner.PublishOnceAsync(cancellationToken);
     }
 }

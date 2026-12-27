@@ -287,9 +287,9 @@ public class PublishingTests
             }))
             .BuildServiceProvider();
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => producer.PublishRuleLoomSchemasAsync(Ct));
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => producer.PublishRuleLoomSchemasAsync(Ct));
 
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, error.StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, StatusOf(error));
     }
 
     // Without a Content-Length, Kestrel is the one that notices.
@@ -485,10 +485,10 @@ public class PublishingTests
         await using var receiver = await Receiver.StartAsync(store);
         var before = await StateAsync(store);
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "payments-service", "payments"));
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => receiver.PublishAsync(p => p.AddEvent<OrderShipped>(), "payments-service", "payments"));
         using var response = await receiver.PutAsync("PAYMENTS?reassignOwner=true", Document("OrderShipped"), "payments-service");
 
-        Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (error.StatusCode, response.StatusCode));
+        Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (StatusOf(error), response.StatusCode));
         Assert.DoesNotContain("payments-service", await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal(before, await StateAsync(store));
         Assert.Contains(receiver.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("is published by 'payments-service'"));
@@ -504,8 +504,8 @@ public class PublishingTests
         var store = new InMemoryCatalogStore();
         await store.SaveAsync(new CatalogDocument { Events = [EventSchemaDefinition.Parse(Schema("OrderPlaced", "orders"))] }, Ct);
         await using var receiver = await Receiver.StartAsync(store);
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
-        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        var error = await Assert.ThrowsAsync<SchemaPublishException>(() => receiver.PublishAsync(p => p.AddEvent<OrderPlaced>()));
+        Assert.Equal(HttpStatusCode.Conflict, StatusOf(error));
 
         await store.ReassignScopeAsync("orders", "orders", Ct);
 
@@ -615,7 +615,7 @@ public class PublishingTests
     [Fact]
     public async Task WithoutAPolicy_AnyoneCanPublish()
     {
-        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), receive: _ => { });
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), authorize: false);
 
         using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client: null);
 
@@ -627,21 +627,7 @@ public class PublishingTests
     [InlineData("anyone", HttpStatusCode.OK)]
     public async Task RequireAuthorization_OnTheEndpoint_AppliesTheDefaultPolicy(string? client, HttpStatusCode status)
     {
-        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), endpoint => endpoint.RequireAuthorization(), receive: _ => { });
-
-        using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client);
-
-        Assert.Equal(status, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData("orders-service", HttpStatusCode.OK)]
-    [InlineData("any-scope", HttpStatusCode.Forbidden)]      // meets only one of them
-    public async Task SeveralPolicies_AreAllRequired(string client, HttpStatusCode status)
-    {
-        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(),
-            receive: r => r.RequireAuthorization("schema-publishers").RequireAuthorization("orders-only"),
-            services: s => s.AddAuthorization(o => o.AddPolicy("orders-only", p => p.RequireClaim("client_id", "orders-service"))));
+        await using var receiver = await Receiver.StartAsync(new InMemoryCatalogStore(), endpoint => endpoint.RequireAuthorization(), authorize: false);
 
         using var response = await receiver.PutAsync("orders", Document("OrderPlaced"), client);
 
@@ -678,22 +664,20 @@ public class PublishingTests
     }
 
     [Fact]
-    public async Task MapRuleLoomReceiver_WithoutAddRuleLoomReceiverOrAStore_Throws()
+    public async Task MapRuleLoomReceiver_WithoutAStore_Throws()
     {
         await using var app = WebApplication.CreateBuilder().Build();
-        Assert.Contains("AddRuleLoomReceiver", Assert.Throws<InvalidOperationException>(() => app.MapRuleLoomReceiver()).Message);
 
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddRuleLoomReceiver();
-        await using var withoutStore = builder.Build();
-        Assert.Contains("catalog store", Assert.Throws<InvalidOperationException>(() => withoutStore.MapRuleLoomReceiver()).Message);
+        Assert.Throws<InvalidOperationException>(() => app.MapRuleLoomReceiver());
     }
+
+    private static HttpStatusCode? StatusOf(SchemaPublishException error) => (error.InnerException as HttpRequestException)?.StatusCode;
 
     private static async Task<WebApplication> StartKestrelAsync(TestLoggerFactory logs, Action<IEndpointConventionBuilder>? endpoint = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs).AddRuleLoomReceiver();
+        builder.Services.AddSingleton<ICatalogStore>(new InMemoryCatalogStore()).AddSingleton<ILoggerFactory>(logs);
         var app = builder.Build();
         var publishing = app.MapRuleLoomReceiver();
         endpoint?.Invoke(publishing);
@@ -747,7 +731,7 @@ public class PublishingTests
         public int Requests => _requests;
 
         public static async Task<Receiver> StartAsync(ICatalogStore store, Action<IEndpointConventionBuilder>? endpoint = null,
-            Action<SchemaReceiverBuilder>? receive = null, Action<IServiceCollection>? services = null, Action<WebApplication>? app = null)
+            bool authorize = true, Action<IServiceCollection>? services = null, Action<WebApplication>? app = null)
         {
             var logs = new TestLoggerFactory { MinimumLevel = LogLevel.Information };
             var builder = WebApplication.CreateBuilder();
@@ -756,7 +740,6 @@ public class PublishingTests
                 .AddSingleton(store)
                 .AddSingleton<TimeProvider>(new FixedTimeProvider(Now))
                 .AddSingleton<ILoggerFactory>(logs)
-                .AddRuleLoomReceiver(receive ?? (r => r.RequireAuthorization("schema-publishers")))
                 .AddAuthorization(o => o.AddPolicy("schema-publishers", p => p.RequireAssertion(context =>
                     context.Resource is HttpContext http && MayPublish(context.User, (string?)http.GetRouteValue("scope")))))
                 .AddAuthentication("Client").AddScheme<AuthenticationSchemeOptions, ClientAuthentication>("Client", null);
@@ -772,6 +755,8 @@ public class PublishingTests
             app?.Invoke(application);
 
             var mapped = application.MapRuleLoomReceiver();
+            if (authorize)
+                mapped.RequireAuthorization("schema-publishers");
             endpoint?.Invoke(mapped);
 
             await application.StartAsync(Ct);
@@ -795,7 +780,7 @@ public class PublishingTests
                 Connect(p.ForScope(scope), client);
                 events(p);
             }).BuildServiceProvider();
-            return await producer.PublishRuleLoomSchemasAsync(Ct);
+            return (await producer.PublishRuleLoomSchemasAsync(Ct))!;
         }
 
         public Task<HttpResponseMessage> PutAsync(string scope, string body, string? client, Action<HttpRequestMessage>? configure = null) =>

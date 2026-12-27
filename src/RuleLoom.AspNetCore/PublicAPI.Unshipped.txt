@@ -2,7 +2,3 @@
 Microsoft.Extensions.DependencyInjection.RuleLoomHealthChecksBuilderExtensions
 static Microsoft.Extensions.DependencyInjection.RuleLoomHealthChecksBuilderExtensions.AddRuleLoom(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!
 static Microsoft.AspNetCore.Builder.RuleLoomEndpointRouteBuilderExtensions.MapRuleLoomReceiver(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
-Microsoft.Extensions.DependencyInjection.RuleLoomReceiverExtensions
-static Microsoft.Extensions.DependencyInjection.RuleLoomReceiverExtensions.AddRuleLoomReceiver(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<RuleLoom.AspNetCore.SchemaReceiverBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-RuleLoom.AspNetCore.SchemaReceiverBuilder
-RuleLoom.AspNetCore.SchemaReceiverBuilder.RequireAuthorization(string! policy) -> RuleLoom.AspNetCore.SchemaReceiverBuilder!

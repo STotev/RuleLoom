@@ -54,3 +54,14 @@ RuleLoom.Schemas.SchemaPublishResult.RemovedWithoutDeprecation.init -> void
 RuleLoom.Schemas.SchemaPublishResult.SchemaPublishResult() -> void
 RuleLoom.Schemas.SchemaPublishResult.ToJson() -> string!
 static RuleLoom.Schemas.SchemaPublishResult.Parse(string! json) -> RuleLoom.Schemas.SchemaPublishResult!
+RuleLoom.Schemas.ISchemaPublisher
+RuleLoom.Schemas.ISchemaPublisher.PublishAsync(RuleLoom.Schemas.SchemaPublication! publication, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<RuleLoom.Schemas.SchemaPublishResult?>!
+RuleLoom.Schemas.SchemaPublication
+RuleLoom.Schemas.SchemaPublication.Document.get -> string!
+RuleLoom.Schemas.SchemaPublication.SchemaPublication(string! scope, string! document) -> void
+RuleLoom.Schemas.SchemaPublication.Scope.get -> string!
+RuleLoom.Schemas.SchemaPublishException
+RuleLoom.Schemas.SchemaPublishException.IsTemporary.get -> bool
+RuleLoom.Schemas.SchemaPublishException.RetryAfter.get -> System.TimeSpan?
+RuleLoom.Schemas.SchemaPublishException.RetryAfter.init -> void
+RuleLoom.Schemas.SchemaPublishException.SchemaPublishException(string! message, bool isTemporary, System.Exception? innerException = null) -> void

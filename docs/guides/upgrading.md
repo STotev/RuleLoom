@@ -61,7 +61,7 @@ saves its code's entries when it starts, and producers publish their scopes agai
 
 ### Optional: publish schemas over HTTP
 
-`AddRuleLoomPublishing` sends a service's event schemas to an application that calls `AddRuleLoomReceiver`
+`AddRuleLoomPublishing` sends a service's event schemas to an application that maps `MapRuleLoomReceiver`
 ([guide](publishing-schemas.md)). They can replace a client and an endpoint you wrote around `ReplaceScopeAsync`: first
 [hand each scope over](publishing-schemas.md#5-when-a-scope-is-already-taken) to the source with its own name.
 `RuleLoom.Extensions.DependencyInjection` now depends on `Microsoft.Extensions.Http`.

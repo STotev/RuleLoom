@@ -6,12 +6,12 @@ namespace RuleLoom.Extensions.DependencyInjection;
 /// <summary>
 /// Checks the schemas when the host starts, and publishes them in the background once it has started.
 /// </summary>
-internal sealed class SchemaPublishingHostedService(IServiceProvider services, SchemaPublication publication, SchemaPublisher publisher) : BackgroundService
+internal sealed class SchemaPublishingHostedService(IServiceProvider services, SchemaPublishingConfiguration configuration, SchemaPublishingRunner runner) : BackgroundService
 {
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        publication.GetRequest();
-        return publication.IsOnDemand ? Task.CompletedTask : base.StartAsync(cancellationToken);
+        runner.Prepare();
+        return configuration.IsOnDemand ? Task.CompletedTask : base.StartAsync(cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -26,7 +26,7 @@ internal sealed class SchemaPublishingHostedService(IServiceProvider services, S
         try
         {
             stoppingToken.ThrowIfCancellationRequested();
-            await publisher.PublishWithRetriesAsync(stoppingToken).ConfigureAwait(false);
+            await runner.PublishWithRetriesAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (Exception) when (stoppingToken.IsCancellationRequested)
         {
@@ -35,7 +35,7 @@ internal sealed class SchemaPublishingHostedService(IServiceProvider services, S
         catch (Exception ex)
         {
             // Thrown from here, it would stop the host.
-            publisher.LogUnexpected(ex);
+            runner.LogUnexpected(ex);
         }
     }
 }
