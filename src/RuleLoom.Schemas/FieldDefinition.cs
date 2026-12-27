@@ -68,10 +68,6 @@ public sealed record FieldDefinition
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(name);
 
-        if (fields.FirstOrDefault(f => f.Name == name) is { } exact)
-            return exact;
-
-        var matches = fields.Where(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
-        return matches.Count == 1 ? matches[0] : null;
+        return new FieldIndex(fields.Where(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))).Find(name);
     }
 }

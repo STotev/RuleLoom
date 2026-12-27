@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using RuleLoom.Abstractions;
 using RuleLoom.AspNetCore;
+using RuleLoom.Schemas;
 
 namespace Microsoft.AspNetCore.Builder;
 
 /// <summary>
-/// Maps RuleLoom's authoring endpoints.
+/// Maps RuleLoom's endpoints: for authoring UIs, and for services that publish their event schemas.
 /// </summary>
 public static class RuleLoomEndpointRouteBuilderExtensions
 {
@@ -32,5 +34,37 @@ public static class RuleLoomEndpointRouteBuilderExtensions
         group.MapPost("/validate", ValidateEndpoint.HandleAsync);
 
         return group;
+    }
+
+    /// <summary>
+    /// Maps the endpoint that other services publish their event schemas to (<c>AddRuleLoomPublishing</c>):
+    /// <code>
+    /// app.MapRuleLoomReceiver().RequireAuthorization("schema-publishers");
+    /// </code>
+    /// <b>Anyone who can reach the endpoint can publish</b> unless the application secures it like this. The path is part of the
+    /// protocol, so producers only need this application's address: <c>PUT /ruleloom/v1/scopes/{scope}</c>, with a catalog
+    /// document that holds all of the scope's events. It replaces them in the <see cref="ICatalogStore"/>, the only service it
+    /// needs, as <see cref="ICatalogStore.ReplaceScopeAsync"/> does, and answers with a <see cref="SchemaPublishResult"/>.
+    /// </summary>
+    /// <remarks>
+    /// The scope's own name is the source of what is published. When a host's code defines events in the scope, or another
+    /// source stored them, the answer is a <c>409</c>. Removing all of a scope's events is possible only in code. A document can
+    /// have up to 1 MB; set another limit with <c>.WithMetadata(new RequestSizeLimitAttribute(...))</c>.
+    /// </remarks>
+    /// <returns>The endpoint, to add authorization or other conventions to, such as rate limiting.</returns>
+    /// <exception cref="InvalidOperationException">No <see cref="ICatalogStore"/> is registered.</exception>
+    public static IEndpointConventionBuilder MapRuleLoomReceiver(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        if (endpoints.ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ICatalogStore)) == false)
+        {
+            throw new InvalidOperationException(
+                "MapRuleLoomReceiver needs a catalog store: register an ICatalogStore, or use UseCatalogStore(...) in AddRuleLoom.");
+        }
+
+        // The path is part of the protocol: HttpSchemaPublisher has it too.
+        return endpoints.MapPut("/ruleloom/v1/scopes/{scope}", PublishEndpoint.HandleAsync)
+            .WithMetadata(new PublishEndpoint.DefaultSizeLimit());
     }
 }

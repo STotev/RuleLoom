@@ -1,13 +1,20 @@
+using System.Net;
+using System.Text;
 using System.Transactions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using RuleLoom.Abstractions;
+using RuleLoom.Abstractions.Rule;
 using RuleLoom.Engine;
 using RuleLoom.Schemas;
 using RuleLoom.Schemas.Tests;
 using RuleLoom.Tests;
+using RuleLoom.Validation;
 using static RuleLoom.Schemas.Tests.ScopeTestData;
 
 namespace RuleLoom.EntityFrameworkCore.Tests;
@@ -106,6 +113,20 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
 
         await store.SaveAsync(document, Ct);
 
+        Assert.Equal(version, await store.GetVersionAsync(Ct));
+    }
+
+    // PostgreSQL can't store it in text.
+    [Fact]
+    public async Task NameWithANulCharacter_IsRejected_AndNothingIsStored()
+    {
+        var store = await CreateStoreAsync();
+        var version = await store.GetVersionAsync(Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.ReplaceScopeAsync(Snapshot("orders-service", Monday, Event("Ok"), Event("Order\0Placed")), cancellationToken: Ct).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => store.SaveAsync(new CatalogDocument { Events = [Event("Ok").WithScope("ord\0ers")] }, Ct).AsTask());
+
+        Assert.Empty((await store.LoadAsync(Ct)).Events);
         Assert.Equal(version, await store.GetVersionAsync(Ct));
     }
 
@@ -431,6 +452,89 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
         Assert.Equal(3, (await RevisionsAsync()).Count);
     }
 
+    // Everything of service to service together: publish over HTTP, restart the receiver, refresh a running host, and run a
+    // rule there on the state the producer captured.
+    [Fact]
+    public async Task PublishedOverHttp_SurvivesARestart_ReachesARunningHost_AndItsRulesRunOnCapturedState()
+    {
+        await CreateTablesAsync<ShopContext>();
+        var runner = await StartAsync();
+
+        await using (var receiver = await StartReceiverAsync())
+        {
+            await using var producer = new ServiceCollection().AddRuleLoomPublishing(p => p
+                .ForScope("orders")
+                .AddEvent<PaidSchema>()
+                .UseHttp(http =>
+                {
+                    http.Endpoint = new Uri("http://localhost");
+                    http.Client.ConfigurePrimaryHttpMessageHandler(() => receiver.GetTestServer().CreateHandler());
+                }))
+                .BuildServiceProvider();
+
+            Assert.Equal(["OrderPaid"], (await producer.PublishRuleLoomSchemasAsync(Ct))!.Added);
+        }
+
+        await using var restarted = await StartReceiverAsync();
+        Assert.Contains("\"x-ruleloom-event\": \"OrderPaid\"", await restarted.GetTestClient().GetStringAsync("/rules/catalog?scope=orders", Ct));
+
+        Assert.Equal(["OrderPlaced"], Events(runner));
+        Assert.True(await runner.RefreshRuleLoomAsync(Ct));
+        Assert.Equal(["OrderPaid", "OrderPlaced"], Events(runner));
+
+        var order = new Payable { Status = "AwaitingPayment", Total = 640 };
+        var before = EventState.Capture(order);
+        order.Status = "Paid";
+        var message = new RuleEvent("OrderPaid", EventState.Capture(order), before) { Scope = "orders" }.ToJson();
+        order.Status = "Shipped";
+
+        var rule = RuleJsonParser.Parse("""
+            { "id": "big-order-paid", "name": "Big order paid", "scope": "orders", "eventType": "OrderPaid",
+              "condition": { "operator": "and", "operands": [
+                { "operator": "changed", "operands": [{ "path": "status" }] },
+                { "operator": "eq", "operands": [{ "path": "status" }, { "value": "Paid" }] },
+                { "operator": "eq", "operands": [{ "path": "$previous.status" }, { "value": "AwaitingPayment" }] },
+                { "operator": "gte", "operands": [{ "path": "total" }, { "value": 500 }] }] } }
+            """);
+        using var scope = runner.CreateScope();
+
+        Assert.True(scope.ServiceProvider.GetRequiredService<RuleValidator>().Validate(rule).IsValid);
+        var result = await scope.ServiceProvider.GetRequiredService<RuleEngine>().ExecuteAsync(RuleEvent.Parse(message), [rule], Ct);
+        Assert.Equal(RuleExecutionStatus.Matched, Assert.Single(result.Rules).Status);
+    }
+
+    [Theory]
+    [InlineData(257, "")]
+    [InlineData(1, "\0")]
+    public async Task PublishedOverHttp_WithANameThatCannotBeStored_IsABadRequest_AndNothingIsStored(int length, string end)
+    {
+        await CreateTablesAsync<ShopContext>();
+        await using var receiver = await StartReceiverAsync();
+        var version = await Store(Host<ShopContext>()).GetVersionAsync(Ct);
+
+        using var response = await receiver.GetTestClient().PutAsync("/ruleloom/v1/scopes/orders", new StringContent(
+            new CatalogDocument { Events = [Event("Ok"), Event(new string('x', length) + end)] }.ToJson(), Encoding.UTF8, "application/json"), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(version, await Store(Host<ShopContext>()).GetVersionAsync(Ct));
+    }
+
+    // An app that receives publishes and serves the catalog.
+    private async Task<WebApplication> StartReceiverAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services
+            .AddDbContext<ShopContext>(o => o.UseNpgsql(_connectionString))
+            .AddRuleLoom(rules => rules.UseEntityFrameworkCatalogStore<ShopContext>().UseCatalogRefresh(null));
+
+        var app = builder.Build();
+        app.MapRuleLoom("/rules");
+        app.MapRuleLoomReceiver();
+        await app.StartAsync(Ct);
+        return app;
+    }
+
     private TContext Context<TContext>() where TContext : DbContext =>
         (TContext)Activator.CreateInstance(typeof(TContext), new DbContextOptionsBuilder<TContext>().UseNpgsql(_connectionString).Options)!;
 
@@ -511,6 +615,17 @@ public abstract class EntityFrameworkCatalogStoreTests(PostgreSqlServer server) 
     }
 
     private sealed record Revision(long Version, DateTimeOffset ChangedAt, string? Scope, string? Source, List<string> Added, List<string> Changed, List<string> Removed, string Before);
+
+    public sealed class Payable
+    {
+        public string Status { get; set; } = "";
+        public decimal Total { get; set; }
+    }
+
+    public sealed class PaidSchema : EventSchema<Payable>
+    {
+        public PaidSchema() => Event("OrderPaid");
+    }
 
     public sealed record Placed(decimal Total);
 

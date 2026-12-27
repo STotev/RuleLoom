@@ -31,6 +31,22 @@ _Avoid_: Store version (the value a revision led to), history
 Something wrong with a store-contributed entry of a catalog, such as a context with no provider, a removed event or an incompatible change. It affects at most the rules that use that entry.
 _Avoid_: Catalog error, warning
 
+**Publish**:
+To replace everything a catalog store holds for one scope with the event schemas its producer has now. Events that are missing are marked removed.
+_Avoid_: Register, upload, send (that's for events)
+
+**Producer**:
+The service that raises a scope's events and publishes their schemas.
+_Avoid_: Publisher (of events), client
+
+**Receiver**:
+The application that accepts what producers publish and keeps it in its catalog store.
+_Avoid_: Server, central service
+
+**Source**:
+The name under which a scope's events are stored. The first source of a scope owns it; only a host's code can hand it over. Over HTTP it's the scope's own name.
+_Avoid_: Owner (say "the source that owns the scope")
+
 **Incompatible change**:
 A field that a producer removed or gave a type with which existing rules may stop working or change meaning. It's recorded on the event schema until the field is back with a compatible type, and reported as a catalog problem that only informs.
 _Avoid_: Breaking change (that's about RuleLoom's own API)

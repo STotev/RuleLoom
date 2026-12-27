@@ -13,7 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\RuleLoom.Extensions.DependencyInjection.Tests\ManualClock.cs" Link="ManualClock.cs" />
     <Compile Include="..\RuleLoom.Schemas.Tests\InterleavedStore.cs" Link="InterleavedStore.cs" />
+    <Compile Include="..\RuleLoom.Tests\FixedTimeProvider.cs" Link="FixedTimeProvider.cs" />
+    <Compile Include="..\RuleLoom.Tests\TestLoggerFactory.cs" Link="TestLoggerFactory.cs" />
   </ItemGroup>
 
 </Project>

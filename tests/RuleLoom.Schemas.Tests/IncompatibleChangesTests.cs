@@ -96,6 +96,129 @@ public class IncompatibleChangesTests
         Assert.Equal([("total", FieldType.Number, null, 2)], changes);
     }
 
+    // Names are found as rule paths find them.
+    [Theory]
+    [InlineData("""  "total": { "type": "number" } """, """ "Total": { "type": "string" }, "total": { "type": "number" }, "TOTAL": { "type": "string" } """, "")]
+    [InlineData("""  "total": { "type": "number" } """, """ "Total": { "type": "number" }, "total": { "type": "string" } """, "total Number String")]
+    [InlineData("""  "total": { "type": "number" }, "Total": { "type": "string" } """, """ "TOTAL": { "type": "number" } """, "Total String Number")]
+    [InlineData("""  "total": { "type": "number" }, "Total": { "type": "string" } """, """ "Total": { "type": "string" } """, "total Number String")]
+    [InlineData("""  "o": { "type": "object", "properties": { "a": { "type": "string" } } } """, """ "O": { "type": "object", "properties": { "A": { "type": "string" }, "a": { "type": "integer" } } } """, "o.a String Integer")]
+    public void ApplyTo_NamesThatDifferInCase_ExactMatchWins(string before, string after, string expected)
+    {
+        Assert.Equal(expected, string.Join(", ", Current(Publish(before, after)).Select(c => $"{c.Path} {c.From} {c.To}")));
+    }
+
+    [Theory]
+    [InlineData("name", "name")]
+    [InlineData("NAME", "NAME")]
+    [InlineData("Name", null)]    // two others match it
+    [InlineData("other", "Other")]
+    [InlineData("twice", "twice")]
+    [InlineData("Twice", null)]
+    [InlineData("missing", null)]
+    [InlineData("", null)]
+    public void Find_ExactMatchWins_ThenASingleOneIgnoringCase(string name, string? expected)
+    {
+        FieldDefinition Field(string field, FieldType type = FieldType.String) => new() { Name = field, Type = type };
+        FieldDefinition[] fields = [Field("NAME"), Field("name"), Field("Other"), Field("twice", FieldType.Number), Field("twice")];
+
+        var found = FieldDefinition.Find(fields, name);
+
+        Assert.Equal(expected, found?.Name);
+        Assert.Equal(expected == "twice" ? FieldType.Number : FieldType.String, found?.Type ?? FieldType.String);   // the first of two
+    }
+
+    [Fact]
+    public void ApplyTo_SeveralLevels_ReportsInTheOrderOfTheOldFields_AfterEarlierChanges()
+    {
+        const string first = """
+            "note": { "type": "string" },
+            "orders": { "type": "array", "items": { "type": "object", "properties": {
+              "lines": { "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "quantity": { "type": "integer" } } } },
+              "matrix": { "type": "array", "items": { "type": "array", "items": { "type": "integer" } } } } } },
+            "total": { "type": "number" }
+            """;
+        var second = first.Replace("\"quantity\": { \"type\": \"integer\" }", "\"quantity\": { \"type\": \"string\" }");
+        var third = second.Replace("\"note\": { \"type\": \"string\" },", "").Replace("\"sku\"", "\"code\"")
+            .Replace("\"items\": { \"type\": \"integer\" }", "\"items\": { \"type\": \"boolean\" }");
+
+        Assert.Equal(
+        [
+            ("orders[].lines[].quantity", FieldType.Integer, FieldType.String, 2),
+            ("note", FieldType.String, null, 3),
+            ("orders[].lines[].sku", FieldType.String, null, 3),
+            ("orders[].matrix[][]", FieldType.Integer, FieldType.Boolean, 3)
+        ], Current(Publish(first, second, third)));
+        Assert.Equal([("note", FieldType.String, null, 3), ("orders", FieldType.Array, null, 4), ("total", FieldType.Number, null, 4)],
+            Current(Publish(first, second, third, "")));
+        Assert.Equal([("orders[].lines[].code", FieldType.String, null, 4)], Current(Publish(first, second, third, "", first)));   // only in the third
+    }
+
+    [Fact]
+    public void ApplyTo_RetypedThenRemovedParent_HidesItsFieldsUntilTheObjectIsBack()
+    {
+        const string customer = """ "customer": { "type": "object", "properties": { "tier": { "type": "string" }, "email": { "type": "string" } } } """;
+        const string text = """ "customer": { "type": "string" } """;
+        const string withTier = """ "Customer": { "type": "object", "properties": { "tier": { "type": "string" } } } """;
+
+        Assert.Equal([("customer", FieldType.Object, FieldType.String, 2)], Current(Publish(customer, text)));
+        Assert.Equal([("customer", FieldType.Object, null, 3)], Current(Publish(customer, text, "")));
+        Assert.Equal([("customer.email", FieldType.String, null, 2)], Current(Publish(customer, text, "", withTier)));
+        Assert.Equal([("Customer", FieldType.Object, null, 5)], Current(Publish(customer, text, "", withTier, "")));
+    }
+
+    // Recorded by other versions or by hand: paths may differ only in case or name nothing.
+    [Theory]
+    [InlineData("customer:object, customer.tier", "customer, customer.tier")]                          // the object is back
+    [InlineData("customer:object, CUSTOMER, Customer.tier", "customer, CUSTOMER")]           // one of them explains it
+    [InlineData("customer.tier.level, customer, customer.tier:object", "customer")]
+    [InlineData("customer:array, customer[].tier, customer.tier, customer[]:object", "customer, customer[].tier, customer[]")]
+    [InlineData("customers.tier, customer, customer-tier", "customers.tier, customer, customer-tier")]
+    [InlineData("a..b, a, .b, [x, a[", "a, .b, [x")]
+    [InlineData("customer, customer.tier>buyer.tier, customer.level>CUSTOMER.tier, customer.name>customer", "customer, customer.tier")]
+    [InlineData("a, a.b, a.b.c>a.d, a.b.e>f", "a, a.b.e")]
+    public void Parse_RecordedChanges_ListsThoseNoOtherOneExplains(string recorded, string expected)
+    {
+        var changes = recorded.Split(", ").Select(text =>
+        {
+            var (path, replacement) = text.Split('>') is [var before, var by] ? (before, by) : (text, null);
+            var entry = new JsonObject { ["path"] = path.Split(':')[0], ["from"] = "string", ["source"] = "s", ["changedAt"] = "2026-12-01T09:00:00.0000000+00:00" };
+            if (path.Split(':') is [_, var to])
+                entry["to"] = to;
+            if (replacement is not null)
+                entry["replacedBy"] = replacement;
+            return (JsonNode)entry;
+        });
+
+        var schema = EventSchemaDefinition.Parse(new JsonObject { ["x-ruleloom-event"] = "OrderPlaced", ["x-ruleloom-incompatible-changes"] = new JsonArray([.. changes]) }.ToJsonString());
+
+        Assert.Equal(expected, string.Join(", ", schema.IncompatibleChanges.Select(c => c.Path)));
+        Assert.Equal(recorded.Split(", ").Length, schema.RecordedChanges.Count);
+    }
+
+    [Fact]
+    public void ApplyTo_RecordedForFieldsThatNoLongerExist_AreKeptUntilTheyAreBack()
+    {
+        var stored = Event(""" "total": { "type": "number" } """).WithScope("orders").Published("orders-service", Day(1)).WithRecordedChanges(
+        [
+            Recorded("lines[].sku", null), Recorded("Total.net", null), Recorded("TOTAL", FieldType.String), Recorded("tags[][]", FieldType.Integer), Recorded("a..b", null)
+        ]);
+
+        var kept = Snapshot(2, Event(""" "total": { "type": "integer" } """)).ApplyTo([stored]).Events[0];
+        var back = Snapshot(2, Event(""" "total": { "type": "string" }, "Lines": { "type": "array", "items": { "type": "object", "properties": { "SKU": { "enum": ["x"] } } } } """)).ApplyTo([stored]);
+
+        // "TOTAL" is the field "total", so it keeps the type it was recorded from.
+        Assert.Equal(["lines[].sku - 1", "Total.net - 1", "TOTAL Integer 2", "tags[][] - 2", "a..b - 1"], kept.RecordedChanges.Select(Text));
+        Assert.Equal(["tags[][] - 2", "a..b - 1"], back.Events[0].RecordedChanges.Select(Text));
+        Assert.Equal(["tags[][]"], back.IncompatibleChanges.Select(c => c.Path));
+
+        static string Text(IncompatibleChange change) => $"{change.Path} {change.To?.ToString() ?? "-"} {change.ChangedAt.Day}";
+        static IncompatibleChange Recorded(string path, FieldType? to) => new()
+        {
+            EventType = "OrderPlaced", Path = path, From = FieldType.String, To = to, Source = "orders-service", ChangedAt = Day(1)
+        };
+    }
+
     [Fact]
     public void ApplyTo_NamesNoRulePathCanContain_AreSkipped()
     {

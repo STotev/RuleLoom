@@ -74,4 +74,63 @@ public class SchemaJsonTests
     {
         Assert.ThrowsAny<JsonException>(() => EventSchemaDefinition.Parse(json));
     }
+
+    // Written by hand, or sent by a producer: C# schemas only refer to an ancestor.
+    [Fact]
+    public void Parse_FieldsThatReferToOneTarget_AreDescribedByIt_WithoutItsFields()
+    {
+        var schema = EventSchemaDefinition.Parse("""
+            { "x-ruleloom-event": "OrderPlaced", "$defs": {
+                "status": { "enum": ["Placed", null, "Paid"], "title": "Status", "deprecated": true },
+                "customer": { "type": ["object", "null"], "properties": { "tier": { "type": "string" } } },
+                "amount": { "anyOf": [{ "type": "number" }, { "type": "integer" }] } },
+              "required": ["status"],
+              "properties": {
+                "status": { "$ref": "#/$defs/status" }, "previousStatus": { "$ref": "#/$defs/status", "title": "Before", "type": "integer" },
+                "customer": { "$ref": "#/$defs/customer" }, "buyer": { "$ref": "#/$defs/customer" },
+                "total": { "$ref": "#/$defs/amount" }, "tax": { "$ref": "#/$defs/amount" } } }
+            """);
+
+        Assert.Equal<FieldDefinition>(
+        [
+            new() { Name = "status", Type = FieldType.Enum, IsNullable = true, IsRequired = true, EnumValues = ["Placed", "Paid"] },
+            new() { Name = "previousStatus", Type = FieldType.Enum, IsNullable = true, Label = "Before", EnumValues = ["Placed", "Paid"] },
+            new() { Name = "customer", Type = FieldType.Object, IsNullable = true },
+            new() { Name = "buyer", Type = FieldType.Object, IsNullable = true },
+            new() { Name = "total", Type = FieldType.Integer },
+            new() { Name = "tax", Type = FieldType.Integer }
+        ], schema.Fields);
+        Assert.Same(schema.Fields[0].EnumValues, schema.Fields[1].EnumValues);   // a copy for each field could use up the memory
+    }
+
+    [Theory]
+    [InlineData("""{ "$ref": "#/$defs/missing" }""", "'second' has a '$ref'")]
+    [InlineData("""{ "$ref": "#/$defs/shape" }""", "'second' has an unknown type 'shape'")]
+    public void Parse_ReferenceItCannotRead_NamesTheField(string second, string message)
+    {
+        var error = Assert.ThrowsAny<JsonException>(() => EventSchemaDefinition.Parse($$"""
+            { "x-ruleloom-event": "OrderPlaced", "$defs": { "text": { "type": "string" }, "shape": { "type": "shape" } },
+              "properties": { "first": { "$ref": "#/$defs/text" }, "second": {{second}}, "third": {{second}} } }
+            """));
+
+        Assert.Contains(message, error.Message);
+    }
+
+    // Each definition refers to the next one twice. Expanded, that would be 2^40 fields.
+    [Fact]
+    public void Parse_ReferencesInAChain_AreNotExpanded()
+    {
+        var definitions = Enumerable.Range(0, 40).Select(i => $$""" "d{{i}}": { "type": "object", "properties": { "a": { "$ref": "#/$defs/d{{i + 1}}" }, "b": { "$ref": "#/$defs/d{{i + 1}}" } } } """);
+
+        var schema = EventSchemaDefinition.Parse($$"""
+            { "x-ruleloom-event": "OrderPlaced", "$defs": { {{string.Join(",", definitions)}}, "d40": { "type": "string" } },
+              "properties": { "a": { "$ref": "#/$defs/d0" }, "own": { "type": "object", "properties": { "b": { "$ref": "#/$defs/d0" } } } } }
+            """);
+
+        Assert.All([schema.Fields[0], Assert.Single(schema.Fields[1].Fields)], field =>
+        {
+            Assert.Equal(FieldType.Object, field.Type);
+            Assert.Empty(field.Fields);
+        });
+    }
 }

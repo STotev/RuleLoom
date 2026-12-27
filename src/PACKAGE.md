@@ -17,8 +17,8 @@ runs or schedules their actions.
 |---|---|
 | `RuleLoom` | The engine, built-in operators, validation |
 | `RuleLoom.Abstractions` | Contracts and models only (no dependencies) |
-| `RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(...)` |
-| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: the catalog and rule validation endpoints for an authoring UI |
+| `RuleLoom.Extensions.DependencyInjection` | `services.AddRuleLoom(...)`, and `services.AddRuleLoomPublishing(...)` to publish event schemas to another service |
+| `RuleLoom.AspNetCore` | `app.MapRuleLoom("/rules")`: the catalog and rule validation endpoints for an authoring UI; `app.MapRuleLoomReceiver()`: receiving other services' event schemas |
 | `RuleLoom.EntityFrameworkCore` | `UseEntityFrameworkCatalogStore<AppDbContext>()`: the catalog in your PostgreSQL database, with your migrations |
 | `RuleLoom.Schemas` | Event schemas (fields, labels, contexts) as JSON Schema, generated from your DTOs |
 

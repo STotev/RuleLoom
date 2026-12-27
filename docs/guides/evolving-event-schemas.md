@@ -19,7 +19,7 @@ tax. You want to call it `grossTotal` to distinguish it from a new subtotal.
    Field(o => o.Total).Deprecated("Renamed. It will be removed in March.");   // optional: the reason
    ```
 
-2. **Roll out the producer and rebuild the catalog.** Check actual event JSON from every producer version.
+2. **Roll out the producer and rebuild the catalog**, or [publish](publishing-schemas.md) the new schemas. Check actual event JSON from every producer version.
    During the transition, the current state of a qualifying order might be `{"total":125,"grossTotal":125}`.
    Older messages containing only `total` still need the old rule. Drain them or adapt them before switching.
 3. **Check pending [scheduled actions](dispatching-scheduled-actions.md) before switching rules.**

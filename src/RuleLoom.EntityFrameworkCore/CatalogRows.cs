@@ -74,7 +74,7 @@ internal class CatalogEntry
     public override string ToString() => Describe(Kind, new EventKey(Scope, Name));
 
     /// <summary>The document's entries; its other sections aren't stored.</summary>
-    /// <exception cref="ArgumentException">An operator or action has no name, or a name is too long.</exception>
+    /// <exception cref="ArgumentException">An operator or action has no name, or a name is too long or contains a NUL character.</exception>
     public static List<CatalogEntry> From(CatalogDocument document) =>
     [
         .. document.Events.Select(e => Create(Event, e.Key.Scope, e.EventType, e.ToJson())),
@@ -114,6 +114,10 @@ internal class CatalogEntry
 
         if (name.Length > MaxNameLength || scope?.Length > MaxNameLength)
             throw new ArgumentException($"The {kind} '{new EventKey(scope, name)}' can't be stored: names and scopes can have up to {MaxNameLength} characters.");
+
+        // PostgreSQL's text can't contain it. In the definition it's escaped.
+        if (name.Contains('\0') || scope?.Contains('\0') == true)
+            throw new ArgumentException($"The {kind} '{new EventKey(scope, name)}' can't be stored: names and scopes can't contain a NUL character.");
 
         return new CatalogEntry { Kind = kind, ScopeKey = KeyOf(scope), NameKey = KeyOf(name), Scope = scope, Name = name, Definition = definition };
     }

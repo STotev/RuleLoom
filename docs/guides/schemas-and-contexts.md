@@ -331,7 +331,9 @@ that don't fit (a context without a provider) don't stop the app; they're listed
 that use them. Fields that a producer removed or retyped are listed there too (see
 [incompatible changes](#10-keeping-the-catalog-in-a-store)).
 
-**Publishing a scope.** A service that only raises events publishes all of its scope's events at once:
+**Publishing a scope.** A service that only raises events publishes all of its scope's events at once. Over HTTP, use the
+ready-made producer and endpoint in [publishing schemas](publishing-schemas.md), which use the scope's name as the source. With
+code of your own, choose the source:
 
 ```csharp
 var events = new SchemaCollection().UseScope("orders").AddFromAssemblyOf<OrderPlacedSchema>().Build().Events;
@@ -373,8 +375,9 @@ What is reported, and for how long:
   replacement is somewhere else.
 - What a producer sends as `x-ruleloom-incompatible-changes` is ignored.
 
-**Handing a scope over.** When another service takes over a scope, for example after a rename, reassign it once, from an
-operational script or a migration:
+**Handing a scope over.** When another service takes over a scope that your own code stores with `ReplaceScopeAsync`, for
+example after a rename, reassign it once, from an operational script or a migration. Scopes published over HTTP don't need this
+([why](publishing-schemas.md#5-when-a-scope-is-already-taken)):
 
 ```csharp
 await store.ReassignScopeAsync("orders", "sales-service");
@@ -446,7 +449,7 @@ One application can do everything, or these roles can be deployed separately, on
 | Host | Needs |
 |---|---|
 | Rule runner: receives events and runs the rules | `AddRuleLoom` with the store and every action, operator and context provider |
-| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
+| Publish API: receives producers' schemas ([`MapRuleLoomReceiver`](publishing-schemas.md)) | The store. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
 | Authoring API: serves the catalog and validates rules (`MapRuleLoom`) | `AddRuleLoom` with the store and **the same actions, operators and context providers as the runner** |
 
 Actions and operators only ever come from code: the store keeps their descriptions, but a catalog doesn't read them back.
@@ -536,7 +539,8 @@ With a schema of its own, also `GRANT USAGE ON SCHEMA rules`.
 **Your context.** The store creates its own instance of `AppDbContext` for each call, in its own DI scope. It never saves your
 pending changes or joins your transaction, so a publish stays even when your transaction rolls back. Your interceptors and
 `SaveChanges` override run for that instance too, without a request's services. `EnableRetryOnFailure` works, and your
-model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters.
+model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters,
+and no NUL character.
 
 A context with the catalog can't use a compiled model (`dotnet ef dbcontext optimize`) or `UseChangeTrackingProxies()`;
 `UseLazyLoadingProxies()` works. A column type or value converter that you set for all strings

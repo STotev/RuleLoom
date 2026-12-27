@@ -52,6 +52,10 @@ factory; without DI, pass one to the `RuleEngine` constructor (`loggerFactory:`)
 | Warning | Catalog problems (after a refresh, only new ones); a failed refresh; a context that failed to load; a failed rule or action; an overdue action skipped |
 | Debug | Each rule's and action's outcome for an event, with the subject and the event id: "why didn't my rule fire?" |
 
+[Publishing schemas](publishing-schemas.md) to another service logs in the category `RuleLoom.Publishing`, on both sides:
+publishes as Information; removed events, incompatible changes, rejected documents and attempts that are repeated as
+Warning; a publish that is given up as Error. Headers, tokens and bodies are never logged.
+
 The subject and the event id appear in logs only at Debug, because a subject can itself be personal data (e.g. a
 customer's email). Error messages are written as they are: some of RuleLoom's own messages quote the offending value so
 it can be fixed (an impossible wall-clock time, a parameter that can't be bound), and exceptions from your actions and
