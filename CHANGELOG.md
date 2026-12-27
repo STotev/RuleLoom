@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file. It is generated
 [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/) — do not edit it by hand.
 
+## [0.10.0](https://github.com/STotev/RuleLoom/compare/v0.9.0...v0.10.0) (2026-12-27)
+
+
+### Features
+
+* capture event state as JSON ([#201](https://github.com/STotev/RuleLoom/issues/201)) ([056badc](https://github.com/STotev/RuleLoom/commit/056badcf6a6c217d86ef1ef0d99c540a3c59852a))
+* deprecate events and fields ([#207](https://github.com/STotev/RuleLoom/issues/207)) ([5de800b](https://github.com/STotev/RuleLoom/commit/5de800babb5a808f0ba4c0c8aa2523f09fca703f))
+* keep the catalog in PostgreSQL with EF Core ([#206](https://github.com/STotev/RuleLoom/issues/206)) ([97ba5d3](https://github.com/STotev/RuleLoom/commit/97ba5d3fde6954e837cf425603223a0a6223d25f))
+* publish a scope's event schemas over HTTP ([#209](https://github.com/STotev/RuleLoom/issues/209)) ([23a1e14](https://github.com/STotev/RuleLoom/commit/23a1e14bb1c527b0336687f1c75d6c367968efb9))
+* record and report incompatible schema changes ([#205](https://github.com/STotev/RuleLoom/issues/205)) ([08a633f](https://github.com/STotev/RuleLoom/commit/08a633f311527f82ea97d8c9db53c37dd608ea31))
+* refresh the catalog when its store changes ([#204](https://github.com/STotev/RuleLoom/issues/204)) ([1312a3d](https://github.com/STotev/RuleLoom/commit/1312a3ddeb11af0e44c38d3441b77e9d9e5fec51))
+
+
+### Bug Fixes
+
+* keep published schemas when a host starts and complete ownership transfers ([#202](https://github.com/STotev/RuleLoom/issues/202)) ([3e22b38](https://github.com/STotev/RuleLoom/commit/3e22b38db18b126d0855e5432e7c11f4d932938c))
+
 ## [0.9.0](https://github.com/STotev/RuleLoom/compare/v0.8.1...v0.9.0) (2026-12-24)
 
 
