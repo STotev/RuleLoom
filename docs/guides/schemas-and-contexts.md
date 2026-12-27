@@ -316,8 +316,9 @@ are read as naming the context's own name.
 
 ## 10. Keeping the catalog in a store
 
-A catalog store keeps the catalog document outside the app, in a database for example: `UseCatalogStore<MyStore>()`
-(implement `ICatalogStore`). At startup the catalog is built from your code plus the event and context schemas the
+A catalog store keeps the catalog document outside the app: in your PostgreSQL database
+[with EF Core](#12-the-catalog-in-postgresql-with-ef-core), or anywhere else with `UseCatalogStore<MyStore>()` (implement
+`ICatalogStore`). At startup the catalog is built from your code plus the event and context schemas the
 store holds (code wins), and what your code defines is saved to the store. Entries only the store holds aren't saved
 back, so starting an app doesn't undo what a producer publishes, unless the app defines the same event in code. Saves
 add or update entries and never delete. While the app runs, it picks up what others change in the store
@@ -405,7 +406,7 @@ apps without a host, where nothing checks regularly, or with the interval off.
 - **Failures keep the last good catalog.** The failure is logged as a warning and the next check tries again.
   `RefreshRuleLoomAsync` also throws it. A regular check that takes longer than 30 seconds is cancelled and counts as
   failed; `RefreshRuleLoomAsync` is limited only by the token you pass.
-- **The store has to report a version.** `InMemoryCatalogStore` does. A custom store implements
+- **The store has to report a version.** `InMemoryCatalogStore` and the EF Core store do. A custom store implements
   `ICatalogStore.GetVersionAsync` ([below](#versions-in-a-custom-store)). A store without it is read only at startup.
 
 ### Versions in a custom store
@@ -441,7 +442,7 @@ One application can do everything, or these roles can be deployed separately, on
 | Host | Needs |
 |---|---|
 | Rule runner: receives events and runs the rules | `AddRuleLoom` with the store and every action, operator and context provider |
-| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so `AddRuleLoom` is optional |
+| Publish API: receives producers' schemas | The store, to call `ReplaceScopeAsync`. No catalog, so a store of your own works without `AddRuleLoom`; the [EF Core store](#12-the-catalog-in-postgresql-with-ef-core) needs it |
 | Authoring API: serves the catalog and validates rules (`MapRuleLoom`) | `AddRuleLoom` with the store and **the same actions, operators and context providers as the runner** |
 
 Actions and operators only ever come from code: the store keeps their descriptions, but a catalog doesn't read them back.
@@ -470,3 +471,115 @@ of service, because its other rules still run; they're in the check's data (`pro
 `refreshFailedAt`). The failure is the exception's message, which can name hosts, databases or users, so don't write the
 data to a public endpoint. The check never queries the store. In an app without ASP.NET Core, the singleton
 `CatalogStatus` tells the same: `IsBuilt` and `LastRefreshFailure`.
+
+## 12. The catalog in PostgreSQL with EF Core
+
+`RuleLoom.EntityFrameworkCore` keeps the catalog in your application's database, in tables that your own migrations
+create. It needs EF Core 10 and PostgreSQL 15 or later.
+
+```bash
+dotnet add package RuleLoom.EntityFrameworkCore
+dotnet add package Npgsql.EntityFrameworkCore.PostgreSQL
+```
+
+Add the tables to your context's model, and tell RuleLoom to use them:
+
+```csharp
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.AddRuleLoomCatalog();
+}
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
+builder.Services.AddRuleLoom(rules => rules
+    .UseEntityFrameworkCatalogStore<AppDbContext>()
+    .AddCatalog(catalog => catalog.AddFromAssemblyOf<OrderPlacedSchema>()));
+```
+
+Then create a migration, and apply it before the app starts, for example as SQL from your pipeline:
+
+```bash
+dotnet ef migrations add AddRuleLoomCatalog
+dotnet ef migrations script --idempotent --output migrations.sql
+```
+
+RuleLoom never creates or changes tables. When they're missing, the app doesn't start and the error says to add the
+migration.
+
+**Names.** Set the database schema or any table's name; columns follow your model's naming convention. Changing a name later
+is another migration, which renames the table:
+
+```csharp
+modelBuilder.AddRuleLoomCatalog(o =>
+{
+    o.Schema = "rules";                         // the model's default schema unless set
+    o.EntriesTable = "catalog_entries";         // RuleLoomCatalogEntries
+    o.VersionTable = "catalog_version";         // RuleLoomCatalogVersion
+    o.RevisionsTable = "catalog_revisions";     // RuleLoomCatalogRevisions
+});
+```
+
+**Permissions.** The application's database user needs no more than:
+
+| Table | Permissions |
+|---|---|
+| Entries | `SELECT`, `INSERT`, `UPDATE` |
+| Version | `SELECT`, `UPDATE` |
+| Revisions | `SELECT`, `INSERT` |
+
+With a schema of its own, also `GRANT USAGE ON SCHEMA rules`.
+
+**Your context.** The store creates its own instance of `AppDbContext` for each call, in its own DI scope. It never saves your
+pending changes or joins your transaction, so a publish stays even when your transaction rolls back. Your interceptors and
+`SaveChanges` override run for that instance too, without a request's services. `EnableRetryOnFailure` works, and your
+model's query filters don't apply to the catalog. Scopes and names can have up to 256 characters.
+
+A context with the catalog can't use a compiled model (`dotnet ef dbcontext optimize`) or `UseChangeTrackingProxies()`;
+`UseLazyLoadingProxies()` works. A column type or value converter that you set for all strings
+(`configurationBuilder.Properties<string>()`) also applies to the catalog's columns and must not shorten or change their text;
+`HaveMaxLength` doesn't affect the JSON. If any of this is in the way, give the catalog a separate small `DbContext` on the
+same database, with its own migrations (`dotnet ef migrations add AddRuleLoomCatalog --context CatalogDbContext`).
+
+**A host that only receives publishes** calls `AddRuleLoom` too, since that registers the store. It needs no `AddCatalog`, and
+`UseCatalogRefresh(null)` turns off the regular checks it has no use for.
+
+**What changed, and when.** Every change adds a row to the revisions table; an unchanged publish or restart adds none:
+
+| Column | |
+|---|---|
+| `Version` | The store's version after the change |
+| `ChangedAt` | When |
+| `Scope`, `Source` | The scope and who published it or took it over; `NULL` when an app saved what its code defines |
+| `Added`, `Changed`, `Removed` | Arrays of entries, e.g. `event orders/OrderPlaced`. All empty when only the owner changed |
+| `Before` | The scope's events before the change, or the entries an app's save replaced, as a catalog document |
+| `WriteId` | Used by the store |
+
+```sql
+SELECT "Version", "ChangedAt", "Source", "Added", "Changed", "Removed"
+FROM "RuleLoomCatalogRevisions"
+WHERE upper("Scope") = 'ORDERS'
+ORDER BY "Version" DESC;
+
+-- when an event was removed, and its schema until then
+SELECT "ChangedAt", event
+FROM "RuleLoomCatalogRevisions", jsonb_array_elements("Before"::jsonb -> 'events') AS event
+WHERE 'event orders/OrderPlaced' = ANY("Removed") AND event ->> 'x-ruleloom-event' = 'OrderPlaced';
+```
+
+RuleLoom doesn't delete revisions. You can, for example those older than a year, but keep the latest one.
+
+**Changing entries yourself.** A script that edits the entries table has to increase the version in the same transaction, and
+first, as the store does. Otherwise running apps don't notice:
+`UPDATE "RuleLoomCatalogVersion" SET "Version" = "Version" + 1;`. After restoring a backup, restart the apps: the version can reach
+a number they've already seen.
+
+The version must never be lower than the highest one in the revisions table, or every later change fails. If its row is lost,
+insert it again and restart the apps:
+
+```sql
+INSERT INTO "RuleLoomCatalogVersion" ("Id", "Version")
+SELECT 1, coalesce(max("Version"), 0) FROM "RuleLoomCatalogRevisions";
+```
+
+**After upgrading RuleLoom.** When a version changes the tables, the [upgrading guide](upgrading.md) says so. Add a migration
+after updating the package and apply it before you deploy. EF Core also reports the difference as pending model changes.
