@@ -1,11 +1,36 @@
 #nullable enable
+Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions
 Microsoft.Extensions.DependencyInjection.RuleLoomServiceCollectionExtensions
 Microsoft.Extensions.DependencyInjection.RuleLoomServiceProviderExtensions
+Microsoft.Extensions.DependencyInjection.SchemaPublishingBuilderHttpExtensions
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure.At.get -> System.DateTimeOffset
+RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure.Message.get -> string!
+RuleLoom.Extensions.DependencyInjection.CatalogStatus
+RuleLoom.Extensions.DependencyInjection.CatalogStatus.IsBuilt.get -> bool
+RuleLoom.Extensions.DependencyInjection.CatalogStatus.LastRefreshFailure.get -> RuleLoom.Extensions.DependencyInjection.CatalogRefreshFailure?
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.AddCatalog(System.Action<RuleLoom.CatalogBuilder!>! configure) -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.Configure(System.Action<RuleLoom.Engine.RuleEngineOptions!>! configure) -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseCatalogRefresh(System.TimeSpan? interval) -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseCatalogStore(RuleLoom.Schemas.ICatalogStore! store) -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
 RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder.UseCatalogStore<TStore>() -> RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaHttpOptions
+RuleLoom.Extensions.DependencyInjection.SchemaHttpOptions.Client.get -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaHttpOptions.Endpoint.get -> System.Uri?
+RuleLoom.Extensions.DependencyInjection.SchemaHttpOptions.Endpoint.set -> void
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.AddEvent<TSchema>() -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.ForScope(string! scope) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.PublishOnlyOnDemand() -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.UseJsonOptions(System.Text.Json.JsonSerializerOptions! options) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.UsePublisher(System.Func<System.IServiceProvider!, RuleLoom.Schemas.ISchemaPublisher!>! create) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder.UsePublisher<TPublisher>() -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!
+static Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions.AddRuleLoomPublishing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RuleLoomPublishingExtensions.PublishRuleLoomSchemasAsync(this System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Schemas.SchemaPublishResult?>!
 static Microsoft.Extensions.DependencyInjection.RuleLoomServiceCollectionExtensions.AddRuleLoom(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<RuleLoom.Extensions.DependencyInjection.RuleLoomBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.RuleLoomServiceProviderExtensions.RefreshRuleLoomAsync(this System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static Microsoft.Extensions.DependencyInjection.RuleLoomServiceProviderExtensions.StartRuleLoomAsync(this System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Microsoft.Extensions.DependencyInjection.SchemaPublishingBuilderHttpExtensions.UseHttp(this RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder! builder, System.Action<RuleLoom.Extensions.DependencyInjection.SchemaHttpOptions!>! configure) -> RuleLoom.Extensions.DependencyInjection.SchemaPublishingBuilder!

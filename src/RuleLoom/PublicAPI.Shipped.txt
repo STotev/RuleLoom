@@ -17,6 +17,7 @@ RuleLoom.CatalogBuilder.AddFromAssemblyOf<T>() -> RuleLoom.CatalogBuilder!
 RuleLoom.CatalogBuilder.AddOperator(RuleLoom.Abstractions.Condition.IConditionOperator! operator) -> RuleLoom.CatalogBuilder!
 RuleLoom.CatalogBuilder.AddOperator<TOperator>() -> RuleLoom.CatalogBuilder!
 RuleLoom.CatalogBuilder.Build() -> RuleLoom.Abstractions.Catalog!
+RuleLoom.CatalogBuilder.Build(RuleLoom.Schemas.CatalogDocument! stored) -> RuleLoom.Abstractions.Catalog!
 RuleLoom.CatalogBuilder.BuildAsync(RuleLoom.Schemas.ICatalogStore! store, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RuleLoom.Abstractions.Catalog!>!
 RuleLoom.CatalogBuilder.CatalogBuilder() -> void
 RuleLoom.CatalogBuilder.RemoveBuiltInOperators() -> RuleLoom.CatalogBuilder!

@@ -30,6 +30,7 @@ connect to historical docs — they were reused inconsistently between documents
 | 0.8.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.0) 2026-11-17 | Time zones and calendar dates, the `RuleEvent` envelope, scheduled actions re-checked when due (`ExecuteScheduledAsync`), OpenTelemetry and logging |
 | 0.8.1 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.8.1) 2026-11-28 | Duplicate JSON keys rejected (#163), throwing getters fail the rule (#164) |
 | 0.9.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.9.0) 2026-12-25 | Everything breaking before 1.0 (PRD #170): scopes, tenants, scope snapshots in the catalog store, the path model, the public-API review and its guardrails |
+| 0.10.0 | [Released](https://github.com/STotev/RuleLoom/releases/tag/v0.10.0) 2026-12-27 | Service to service (PRD #190): publishing event schemas over HTTP, catalog refresh, incompatible changes, deprecation, `EventState.Capture`, `RuleLoom.EntityFrameworkCore` (the catalog in PostgreSQL) |
 
 ---
 
@@ -133,7 +134,7 @@ From 0.5.0: NuGet packages published by the release workflow with trusted publis
 ## 🎯 Milestones
 
 Agreed 2026-10-07 after settling the deployment and ownership questions in [`vision.md`](vision.md). Each milestone
-becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), **0.9** is done (PRD #170, below), and **0.10** is done (PRD #190, below), waiting for its release; next is **1.0**;
+becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), **0.9** is done (PRD #170, below), and **0.10** is done (PRD #190, below); next is **1.0**;
 the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings) shaped 0.7–0.8 below.
 
 | Milestone | Contents | Notes |
@@ -214,8 +215,9 @@ Several services share one engine: each publishes its own event schemas, and run
 | [#200](https://github.com/STotev/RuleLoom/issues/200) | Deprecate events and fields | AFK | #199 | [#207](https://github.com/STotev/RuleLoom/pull/207) | [deprecation](specs/2026-12-26-deprecation-design.md) |
 | [#194](https://github.com/STotev/RuleLoom/issues/194) | Publish a scope's event schemas over HTTP | AFK | #198, #199 | [#209](https://github.com/STotev/RuleLoom/pull/209) | [http-publishing](specs/2026-12-26-http-publishing-design.md) |
 
-Left for later: publishing several scopes from one application, a source per caller, faster catalog building for schemas with thousands of
-contexts, and refusing replacements whose names start with `@`, `$` or `#`.
+Left for later: publishing several scopes from one application ([#211](https://github.com/STotev/RuleLoom/issues/211)), a source
+per caller, faster catalog building for events with thousands of contexts ([#212](https://github.com/STotev/RuleLoom/issues/212)), and
+replacements that aren't fields ([#213](https://github.com/STotev/RuleLoom/issues/213)).
 
 ---
 

@@ -67,6 +67,7 @@ RuleLoom.Schemas.CatalogScopeSnapshot.Events.get -> System.Collections.Generic.I
 RuleLoom.Schemas.CatalogScopeSnapshot.PublishedAt.get -> System.DateTimeOffset
 RuleLoom.Schemas.CatalogScopeSnapshot.Scope.get -> string!
 RuleLoom.Schemas.CatalogScopeSnapshot.Source.get -> string!
+RuleLoom.Schemas.CatalogStoreExtensions
 RuleLoom.Schemas.CatalogVariable
 RuleLoom.Schemas.CatalogVariable.<Clone>$() -> RuleLoom.Schemas.CatalogVariable!
 RuleLoom.Schemas.CatalogVariable.CatalogVariable(string! Name, string? Label, string? Description, bool HasPreviousState, RuleLoom.Schemas.ParametersSchemaDefinition? Schema = null) -> void
@@ -123,6 +124,7 @@ RuleLoom.Schemas.ContextSchemaDefinition
 RuleLoom.Schemas.ContextSchemaDefinition.IsMany.get -> bool
 RuleLoom.Schemas.ContextSchemaDefinition.Name.get -> string!
 RuleLoom.Schemas.EventBuilder
+RuleLoom.Schemas.EventBuilder.Deprecated(string? reason = null) -> RuleLoom.Schemas.EventBuilder!
 RuleLoom.Schemas.EventBuilder.Description(string! description) -> RuleLoom.Schemas.EventBuilder!
 RuleLoom.Schemas.EventBuilder.Label(string! label) -> RuleLoom.Schemas.EventBuilder!
 RuleLoom.Schemas.EventKey
@@ -136,12 +138,16 @@ RuleLoom.Schemas.EventSchema<T>.Build(System.Text.Json.JsonSerializerOptions? op
 RuleLoom.Schemas.EventSchema<T>.Context(string! name) -> RuleLoom.Schemas.ContextBuilder<T>!
 RuleLoom.Schemas.EventSchema<T>.Event(string! eventType) -> RuleLoom.Schemas.EventBuilder!
 RuleLoom.Schemas.EventSchema<T>.EventSchema() -> void
+RuleLoom.Schemas.EventSchema<T>.Field<TProperty, TDeprecated>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! property, System.Linq.Expressions.Expression<System.Func<T, TDeprecated>!>! deprecates) -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.EventSchema<T>.Field<TProperty>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! property) -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.EventSchema<T>.Subject<TIdentity>(System.Linq.Expressions.Expression<System.Func<T, TIdentity>!>! identity) -> RuleLoom.Schemas.SubjectBuilder!
 RuleLoom.Schemas.EventSchemaDefinition
 RuleLoom.Schemas.EventSchemaDefinition.ContentHash.get -> string!
 RuleLoom.Schemas.EventSchemaDefinition.Contexts.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.ContextDefinition!>!
+RuleLoom.Schemas.EventSchemaDefinition.DeprecationReason.get -> string?
 RuleLoom.Schemas.EventSchemaDefinition.EventType.get -> string!
+RuleLoom.Schemas.EventSchemaDefinition.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.EventSchemaDefinition.IsDeprecated.get -> bool
 RuleLoom.Schemas.EventSchemaDefinition.Key.get -> RuleLoom.Schemas.EventKey
 RuleLoom.Schemas.EventSchemaDefinition.Published(string! source, System.DateTimeOffset publishedAt) -> RuleLoom.Schemas.EventSchemaDefinition!
 RuleLoom.Schemas.EventSchemaDefinition.PublishedAt.get -> System.DateTimeOffset?
@@ -152,11 +158,14 @@ RuleLoom.Schemas.EventSchemaDefinition.Source.get -> string?
 RuleLoom.Schemas.EventSchemaDefinition.Subject.get -> RuleLoom.Schemas.SubjectDefinition?
 RuleLoom.Schemas.EventSchemaDefinition.WithScope(string? scope) -> RuleLoom.Schemas.EventSchemaDefinition!
 RuleLoom.Schemas.FieldBuilder
+RuleLoom.Schemas.FieldBuilder.Deprecated(string? reason = null) -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.FieldBuilder.Description(string! description) -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.FieldBuilder.Ignore() -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.FieldBuilder.Label(string! label) -> RuleLoom.Schemas.FieldBuilder!
 RuleLoom.Schemas.FieldDefinition
 RuleLoom.Schemas.FieldDefinition.<Clone>$() -> RuleLoom.Schemas.FieldDefinition!
+RuleLoom.Schemas.FieldDefinition.DeprecationReason.get -> string?
+RuleLoom.Schemas.FieldDefinition.DeprecationReason.init -> void
 RuleLoom.Schemas.FieldDefinition.Description.get -> string?
 RuleLoom.Schemas.FieldDefinition.Description.init -> void
 RuleLoom.Schemas.FieldDefinition.EnumValues.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -165,6 +174,8 @@ RuleLoom.Schemas.FieldDefinition.Equals(RuleLoom.Schemas.FieldDefinition? other)
 RuleLoom.Schemas.FieldDefinition.FieldDefinition() -> void
 RuleLoom.Schemas.FieldDefinition.Fields.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>!
 RuleLoom.Schemas.FieldDefinition.Fields.init -> void
+RuleLoom.Schemas.FieldDefinition.IsDeprecated.get -> bool
+RuleLoom.Schemas.FieldDefinition.IsDeprecated.init -> void
 RuleLoom.Schemas.FieldDefinition.IsNullable.get -> bool
 RuleLoom.Schemas.FieldDefinition.IsNullable.init -> void
 RuleLoom.Schemas.FieldDefinition.IsRequired.get -> bool
@@ -175,6 +186,8 @@ RuleLoom.Schemas.FieldDefinition.Label.get -> string?
 RuleLoom.Schemas.FieldDefinition.Label.init -> void
 RuleLoom.Schemas.FieldDefinition.Name.get -> string!
 RuleLoom.Schemas.FieldDefinition.Name.init -> void
+RuleLoom.Schemas.FieldDefinition.ReplacedBy.get -> string?
+RuleLoom.Schemas.FieldDefinition.ReplacedBy.init -> void
 RuleLoom.Schemas.FieldDefinition.Type.get -> RuleLoom.Schemas.FieldType
 RuleLoom.Schemas.FieldDefinition.Type.init -> void
 RuleLoom.Schemas.FieldType
@@ -189,6 +202,7 @@ RuleLoom.Schemas.FieldType.Number = 2 -> RuleLoom.Schemas.FieldType
 RuleLoom.Schemas.FieldType.Object = 7 -> RuleLoom.Schemas.FieldType
 RuleLoom.Schemas.FieldType.String = 0 -> RuleLoom.Schemas.FieldType
 RuleLoom.Schemas.ICatalogStore
+RuleLoom.Schemas.ICatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.ICatalogStore.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.CatalogDocument!>
 RuleLoom.Schemas.ICatalogStore.ReplaceScopeAsync(RuleLoom.Schemas.CatalogScopeSnapshot! snapshot, bool reassignOwner = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
 RuleLoom.Schemas.ICatalogStore.SaveAsync(RuleLoom.Schemas.CatalogDocument! document, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
@@ -197,11 +211,32 @@ RuleLoom.Schemas.IContextSchema.Build(string! name, bool isMany = false, System.
 RuleLoom.Schemas.IContextSchema.DataType.get -> System.Type!
 RuleLoom.Schemas.IEventSchema
 RuleLoom.Schemas.IEventSchema.Build(System.Text.Json.JsonSerializerOptions? options = null) -> RuleLoom.Schemas.EventSchemaDefinition!
+RuleLoom.Schemas.ISchemaPublisher
+RuleLoom.Schemas.ISchemaPublisher.PublishAsync(RuleLoom.Schemas.SchemaPublication! publication, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<RuleLoom.Schemas.SchemaPublishResult?>!
 RuleLoom.Schemas.InMemoryCatalogStore
+RuleLoom.Schemas.InMemoryCatalogStore.GetVersionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
 RuleLoom.Schemas.InMemoryCatalogStore.InMemoryCatalogStore() -> void
 RuleLoom.Schemas.InMemoryCatalogStore.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.CatalogDocument!>
 RuleLoom.Schemas.InMemoryCatalogStore.ReplaceScopeAsync(RuleLoom.Schemas.CatalogScopeSnapshot! snapshot, bool reassignOwner = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
 RuleLoom.Schemas.InMemoryCatalogStore.SaveAsync(RuleLoom.Schemas.CatalogDocument! document, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+RuleLoom.Schemas.IncompatibleChange
+RuleLoom.Schemas.IncompatibleChange.<Clone>$() -> RuleLoom.Schemas.IncompatibleChange!
+RuleLoom.Schemas.IncompatibleChange.ChangedAt.get -> System.DateTimeOffset
+RuleLoom.Schemas.IncompatibleChange.ChangedAt.init -> void
+RuleLoom.Schemas.IncompatibleChange.Equals(RuleLoom.Schemas.IncompatibleChange? other) -> bool
+RuleLoom.Schemas.IncompatibleChange.EventType.get -> string!
+RuleLoom.Schemas.IncompatibleChange.EventType.init -> void
+RuleLoom.Schemas.IncompatibleChange.From.get -> RuleLoom.Schemas.FieldType
+RuleLoom.Schemas.IncompatibleChange.From.init -> void
+RuleLoom.Schemas.IncompatibleChange.IncompatibleChange() -> void
+RuleLoom.Schemas.IncompatibleChange.Path.get -> string!
+RuleLoom.Schemas.IncompatibleChange.Path.init -> void
+RuleLoom.Schemas.IncompatibleChange.ReplacedBy.get -> string?
+RuleLoom.Schemas.IncompatibleChange.ReplacedBy.init -> void
+RuleLoom.Schemas.IncompatibleChange.Source.get -> string!
+RuleLoom.Schemas.IncompatibleChange.Source.init -> void
+RuleLoom.Schemas.IncompatibleChange.To.get -> RuleLoom.Schemas.FieldType?
+RuleLoom.Schemas.IncompatibleChange.To.init -> void
 RuleLoom.Schemas.ParametersSchema<T>
 RuleLoom.Schemas.ParametersSchema<T>.Build() -> RuleLoom.Schemas.ParametersSchemaDefinition!
 RuleLoom.Schemas.ParametersSchema<T>.Parameter<TProperty>(System.Linq.Expressions.Expression<System.Func<T, TProperty>!>! parameter) -> RuleLoom.Schemas.FieldBuilder!
@@ -221,6 +256,28 @@ RuleLoom.Schemas.SchemaDefinition.Description.get -> string?
 RuleLoom.Schemas.SchemaDefinition.Fields.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>!
 RuleLoom.Schemas.SchemaDefinition.Label.get -> string?
 RuleLoom.Schemas.SchemaDefinition.ToJson() -> string!
+RuleLoom.Schemas.SchemaPublication
+RuleLoom.Schemas.SchemaPublication.Document.get -> string!
+RuleLoom.Schemas.SchemaPublication.SchemaPublication(string! scope, string! document) -> void
+RuleLoom.Schemas.SchemaPublication.Scope.get -> string!
+RuleLoom.Schemas.SchemaPublishException
+RuleLoom.Schemas.SchemaPublishException.IsTemporary.get -> bool
+RuleLoom.Schemas.SchemaPublishException.RetryAfter.get -> System.TimeSpan?
+RuleLoom.Schemas.SchemaPublishException.RetryAfter.init -> void
+RuleLoom.Schemas.SchemaPublishException.SchemaPublishException(string! message, bool isTemporary, System.Exception? innerException = null) -> void
+RuleLoom.Schemas.SchemaPublishResult
+RuleLoom.Schemas.SchemaPublishResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Added.init -> void
+RuleLoom.Schemas.SchemaPublishResult.Changed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Changed.init -> void
+RuleLoom.Schemas.SchemaPublishResult.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.SchemaPublishResult.IncompatibleChanges.init -> void
+RuleLoom.Schemas.SchemaPublishResult.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.Removed.init -> void
+RuleLoom.Schemas.SchemaPublishResult.RemovedWithoutDeprecation.get -> System.Collections.Generic.IReadOnlyList<string!>!
+RuleLoom.Schemas.SchemaPublishResult.RemovedWithoutDeprecation.init -> void
+RuleLoom.Schemas.SchemaPublishResult.SchemaPublishResult() -> void
+RuleLoom.Schemas.SchemaPublishResult.ToJson() -> string!
 RuleLoom.Schemas.ScopeOwnershipException
 RuleLoom.Schemas.ScopeOwnershipException.Owner.get -> string?
 RuleLoom.Schemas.ScopeOwnershipException.Publisher.get -> string!
@@ -236,6 +293,8 @@ RuleLoom.Schemas.ScopeReplacement.Deconstruct(out System.Collections.Generic.IRe
 RuleLoom.Schemas.ScopeReplacement.Equals(RuleLoom.Schemas.ScopeReplacement? other) -> bool
 RuleLoom.Schemas.ScopeReplacement.Events.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>!
 RuleLoom.Schemas.ScopeReplacement.Events.init -> void
+RuleLoom.Schemas.ScopeReplacement.IncompatibleChanges.get -> System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.IncompatibleChange!>!
+RuleLoom.Schemas.ScopeReplacement.IncompatibleChanges.init -> void
 RuleLoom.Schemas.ScopeReplacement.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
 RuleLoom.Schemas.ScopeReplacement.Removed.init -> void
 RuleLoom.Schemas.ScopeReplacement.ScopeReplacement(System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.EventSchemaDefinition!>! Events, System.Collections.Generic.IReadOnlyList<string!>! Added, System.Collections.Generic.IReadOnlyList<string!>! Changed, System.Collections.Generic.IReadOnlyList<string!>! Removed) -> void
@@ -274,6 +333,9 @@ override RuleLoom.Schemas.EventKey.ToString() -> string!
 override RuleLoom.Schemas.FieldDefinition.Equals(object? obj) -> bool
 override RuleLoom.Schemas.FieldDefinition.GetHashCode() -> int
 override RuleLoom.Schemas.FieldDefinition.ToString() -> string!
+override RuleLoom.Schemas.IncompatibleChange.Equals(object? obj) -> bool
+override RuleLoom.Schemas.IncompatibleChange.GetHashCode() -> int
+override RuleLoom.Schemas.IncompatibleChange.ToString() -> string!
 override RuleLoom.Schemas.ScopeReplacement.Equals(object? obj) -> bool
 override RuleLoom.Schemas.ScopeReplacement.GetHashCode() -> int
 override RuleLoom.Schemas.ScopeReplacement.ToString() -> string!
@@ -287,6 +349,7 @@ static RuleLoom.Schemas.CatalogOperator.operator !=(RuleLoom.Schemas.CatalogOper
 static RuleLoom.Schemas.CatalogOperator.operator ==(RuleLoom.Schemas.CatalogOperator? left, RuleLoom.Schemas.CatalogOperator? right) -> bool
 static RuleLoom.Schemas.CatalogProblem.operator !=(RuleLoom.Schemas.CatalogProblem? left, RuleLoom.Schemas.CatalogProblem? right) -> bool
 static RuleLoom.Schemas.CatalogProblem.operator ==(RuleLoom.Schemas.CatalogProblem? left, RuleLoom.Schemas.CatalogProblem? right) -> bool
+static RuleLoom.Schemas.CatalogStoreExtensions.ReassignScopeAsync(this RuleLoom.Schemas.ICatalogStore! store, string! scope, string! newSource, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<RuleLoom.Schemas.ScopeReplacement!>
 static RuleLoom.Schemas.CatalogVariable.operator !=(RuleLoom.Schemas.CatalogVariable? left, RuleLoom.Schemas.CatalogVariable? right) -> bool
 static RuleLoom.Schemas.CatalogVariable.operator ==(RuleLoom.Schemas.CatalogVariable? left, RuleLoom.Schemas.CatalogVariable? right) -> bool
 static RuleLoom.Schemas.ContextDefinition.operator !=(RuleLoom.Schemas.ContextDefinition? left, RuleLoom.Schemas.ContextDefinition? right) -> bool
@@ -300,8 +363,11 @@ static RuleLoom.Schemas.EventSchemaDefinition.Parse(string! json) -> RuleLoom.Sc
 static RuleLoom.Schemas.FieldDefinition.Find(System.Collections.Generic.IReadOnlyList<RuleLoom.Schemas.FieldDefinition!>! fields, string! name) -> RuleLoom.Schemas.FieldDefinition?
 static RuleLoom.Schemas.FieldDefinition.operator !=(RuleLoom.Schemas.FieldDefinition? left, RuleLoom.Schemas.FieldDefinition? right) -> bool
 static RuleLoom.Schemas.FieldDefinition.operator ==(RuleLoom.Schemas.FieldDefinition? left, RuleLoom.Schemas.FieldDefinition? right) -> bool
+static RuleLoom.Schemas.IncompatibleChange.operator !=(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool
+static RuleLoom.Schemas.IncompatibleChange.operator ==(RuleLoom.Schemas.IncompatibleChange? left, RuleLoom.Schemas.IncompatibleChange? right) -> bool
 static RuleLoom.Schemas.ParametersSchemaDefinition.JsonOptions.get -> System.Text.Json.JsonSerializerOptions!
 static RuleLoom.Schemas.ParametersSchemaDefinition.Parse(string! json) -> RuleLoom.Schemas.ParametersSchemaDefinition!
+static RuleLoom.Schemas.SchemaPublishResult.Parse(string! json) -> RuleLoom.Schemas.SchemaPublishResult!
 static RuleLoom.Schemas.ScopeReplacement.operator !=(RuleLoom.Schemas.ScopeReplacement? left, RuleLoom.Schemas.ScopeReplacement? right) -> bool
 static RuleLoom.Schemas.ScopeReplacement.operator ==(RuleLoom.Schemas.ScopeReplacement? left, RuleLoom.Schemas.ScopeReplacement? right) -> bool
 static RuleLoom.Schemas.SubjectDefinition.operator !=(RuleLoom.Schemas.SubjectDefinition? left, RuleLoom.Schemas.SubjectDefinition? right) -> bool

@@ -220,6 +220,7 @@ RuleLoom.Abstractions.EvaluationContext.Previous.get -> object?
 RuleLoom.Abstractions.EvaluationContext.Resolve(RuleLoom.Abstractions.RulePath! path) -> object?
 RuleLoom.Abstractions.EvaluationContext.Resolve(string! path) -> object?
 RuleLoom.Abstractions.EvaluationContext.TemporalRules.get -> RuleLoom.Abstractions.Values.TemporalRules!
+RuleLoom.Abstractions.EventState
 RuleLoom.Abstractions.PathKind
 RuleLoom.Abstractions.PathKind.Context = 1 -> RuleLoom.Abstractions.PathKind
 RuleLoom.Abstractions.PathKind.Variable = 0 -> RuleLoom.Abstractions.PathKind
@@ -433,6 +434,8 @@ static RuleLoom.Abstractions.Context.ContextProviderRegistration.operator !=(Rul
 static RuleLoom.Abstractions.Context.ContextProviderRegistration.operator ==(RuleLoom.Abstractions.Context.ContextProviderRegistration? left, RuleLoom.Abstractions.Context.ContextProviderRegistration? right) -> bool
 static RuleLoom.Abstractions.Context.ContextRequest.operator !=(RuleLoom.Abstractions.Context.ContextRequest? left, RuleLoom.Abstractions.Context.ContextRequest? right) -> bool
 static RuleLoom.Abstractions.Context.ContextRequest.operator ==(RuleLoom.Abstractions.Context.ContextRequest? left, RuleLoom.Abstractions.Context.ContextRequest? right) -> bool
+static RuleLoom.Abstractions.EventState.Capture(object! state, System.Text.Json.JsonSerializerOptions? options = null) -> System.Text.Json.JsonElement
+static RuleLoom.Abstractions.EventState.New() -> System.Text.Json.JsonElement
 static RuleLoom.Abstractions.PreviousState.FromChanges(object! current, object! changes) -> RuleLoom.Abstractions.PreviousState!
 static RuleLoom.Abstractions.Rule.RuleEngineResult.operator !=(RuleLoom.Abstractions.Rule.RuleEngineResult? left, RuleLoom.Abstractions.Rule.RuleEngineResult? right) -> bool
 static RuleLoom.Abstractions.Rule.RuleEngineResult.operator ==(RuleLoom.Abstractions.Rule.RuleEngineResult? left, RuleLoom.Abstractions.Rule.RuleEngineResult? right) -> bool
