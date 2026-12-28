@@ -61,7 +61,8 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/). PRs are 
 the **PR title** becomes the commit on `main` and must be a Conventional Commit — release-please
 uses it to pick the next version and write the `CHANGELOG.md` entry (don't edit the changelog by
 hand). `feat:` and `fix:` appear in the changelog; `docs:`, `test:`, `refactor:`, `ci:`, `chore:`
-do not. Use `feat!:` / `fix!:` in the PR title for breaking API changes.
+do not. Use `feat!:` / `fix!:` in the PR title for breaking API changes. The *PR title* check fails a PR whose
+title isn't one.
 
 Commits within a PR should follow the same format, but only the PR title reaches the changelog.
 
