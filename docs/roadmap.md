@@ -1,6 +1,6 @@
 # RuleLoom Roadmap
 
-**Last reviewed**: 2026-12-27
+**Last reviewed**: 2026-12-30
 
 The single overview of what has been built, what is next, and what is planned but not yet scheduled.
 Details live in GitHub issues and in [`specs/`](specs/); this page links to them rather than repeating them.
@@ -134,7 +134,7 @@ From 0.5.0: NuGet packages published by the release workflow with trusted publis
 ## 🎯 Milestones
 
 Agreed 2026-10-07 after settling the deployment and ownership questions in [`vision.md`](vision.md). Each milestone
-becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), **0.9** is done (PRD #170, below), and **0.10** is done (PRD #190, below); next is **1.0**;
+becomes a PRD (or a few issues) when it starts. **0.5** shipped (PRD #66), **0.6** is done (PRD #87), see *Done*, **0.7** is done (PRD #113, below), **0.8** is done (PRD #134, below), **0.9** is done (PRD #170, below), and **0.10** is done (PRD #190, below); next is **0.11** (PRD #208, below), then **1.0**;
 the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings) shaped 0.7–0.8 below.
 
 | Milestone | Contents | Notes |
@@ -143,7 +143,8 @@ the 0.5 spike's [findings](specs/2026-10-14-aspnetcore-sample-design.md#findings
 | **0.8: Time, scheduled actions & observability** ([PRD #134](https://github.com/STotev/RuleLoom/issues/134)) | **Time semantics** (catalog time zone, calendar dates, `TemporalRules`; [ADR 0004](adr/0004-time-zone-and-calendar-dates.md)); **event envelope** `RuleEvent` with `$event.` paths; **subjects** loaded fresh for scheduled actions; `ExecuteScheduledAsync` re-checking rules when due ([ADR 0005](adr/0005-scheduled-actions-are-rechecked-when-due.md)); keys and JSON for persistent job stores; due times in the past and overdue actions (`RuleEngineOptions`); **OpenTelemetry** and `ILogger`; "dispatching scheduled actions" guide | Designed 2026-10-28/29: [time semantics](specs/2026-10-28-time-semantics-design.md), [envelope and scheduled actions](specs/2026-10-29-rule-event-and-scheduled-actions-design.md), [observability](specs/2026-10-29-observability-design.md). Detail below |
 | **0.9: Everything breaking** | The path model ([variables proposal](proposals/variables-and-functions.md)); [#165](https://github.com/STotev/RuleLoom/issues/165); **scope** on rules, events and schemas, and scope matching; `RuleEvent.Tenant` and the tenant in scheduled-action keys; catalog document format version and per-schema `source`/`publishedAt`/hash; `ICatalogStore` scope replace; telemetry tags; a public-API review (smaller surface, sealing, consistent contracts); public API tracking and package validation in CI | Decided 2026-11-28/29 in the [road to 1.0](proposals/road-to-1.0.md); PRD [#170](https://github.com/STotev/RuleLoom/issues/170), detail below |
 | **0.10: Service to service** ([PRD #190](https://github.com/STotev/RuleLoom/issues/190)) | **Schema publishing over HTTP** (`AddRuleLoomPublishing`, `MapRuleLoomReceiver`; other ways through `ISchemaPublisher`); **catalog refresh** without a restart ([ADR 0006](adr/0006-catalog-is-refreshed-from-its-store.md)); **incompatible changes** recorded and reported; **deprecation** of events and fields; the catalog in PostgreSQL with **EF Core** (`RuleLoom.EntityFrameworkCore`); `EventState.Capture`; "Evolving event schemas" guide | Ends monolith-first: several services share one engine. Detail below |
-| **1.0: Stable** | The promise in the [road to 1.0](proposals/road-to-1.0.md) (decision 14), after 0.9–0.10 run in a real service (and a small 0.11 if that use requires fixes). Release readiness: benchmarks ([#27](https://github.com/STotev/RuleLoom/issues/27)), XML docs, guides, a **documentation site** (see below) | Packages are already published from 0.5.0 |
+| **0.11: Catalog for authoring UIs** ([PRD #208](https://github.com/STotev/RuleLoom/issues/208)) | What a front-end library needs to build rule forms from the catalog alone: the **validate response in one format** whatever the host's JSON options; a stable **code** on every validation and parse problem; **operand descriptions** on operators (what each operand accepts and the field types it is meant for), which the validator warns from | For [`ruleloom-ui`](vision.md#decided), a separate repository. Additive; designed 2026-12-30. Detail below |
+| **1.0: Stable** | The promise in the [road to 1.0](proposals/road-to-1.0.md) (decision 14), after 0.9–0.11 run in a real service (and a small 0.12 if that use requires fixes). Release readiness: benchmarks ([#27](https://github.com/STotev/RuleLoom/issues/27)), XML docs, guides, a **documentation site** (see below) | Packages are already published from 0.5.0 |
 | **1.x** | Functions (`[Experimental]`); rule storage, history and tracking with tenancy (a layer above the engine); **first-match / exclusive groups**; **rule chaining**; operations dashboard; EF Core snapshotter; scheduler integration packages; list operations; the **fluent rule builder** (pushed back 2026-11-28, when needed) | All additive by design; order to be decided |
 
 ### 0.7 — PRD [#113](https://github.com/STotev/RuleLoom/issues/113) ✅
@@ -219,6 +220,23 @@ Left for later: publishing several scopes from one application ([#211](https://g
 per caller, faster catalog building for events with thousands of contexts ([#212](https://github.com/STotev/RuleLoom/issues/212)), and
 replacements that aren't fields ([#213](https://github.com/STotev/RuleLoom/issues/213)).
 
+### 0.11 — PRD [#208](https://github.com/STotev/RuleLoom/issues/208)
+
+An authoring UI builds rule forms from the catalog alone. Today it has to hard-code which operands an operator takes and
+what each validation error means. The front-end library `ruleloom-ui` (a separate repository) reads the catalog document
+and the validate endpoint; these are the changes in RuleLoom that support it.
+
+| Issue | Slice | Type | Blocked by | PR | Spec |
+|---|---|---|---|---|---|
+| [#216](https://github.com/STotev/RuleLoom/issues/216) | Roadmap and vision name `ruleloom-ui` and the catalog work for it | AFK | — | — | — |
+| [#217](https://github.com/STotev/RuleLoom/issues/217) | The validate response has one format, whatever the host's JSON options | AFK | — | — | — |
+| [#218](https://github.com/STotev/RuleLoom/issues/218) | Validation and parse problems carry a stable code (`operands.too_few`) | AFK once the spec's list of codes is accepted | #217 | — | — |
+| [#219](https://github.com/STotev/RuleLoom/issues/219) | The catalog describes each operator's operands (`accepts`, `types`); the validator warns from the same declaration | AFK once the spec's declarations are accepted | #218 | — | — |
+
+Left for later: shared fixture files for a second implementation (the formats are guarded by RuleLoom's own tests; revisit
+when someone else writes one), a machine-readable description of rule JSON and the catalog document (consider at 1.0; it
+would also cover schedule modes and units), and an authoring sample.
+
 ---
 
 ## 📋 Backlog — not yet scheduled
@@ -291,7 +309,8 @@ catalog (#109); typed actions and parameter validation follow in 0.7 ([PRD #113]
 sketch: old roadmap §1.2.
 
 The schema is intended as the single source for:
-- **UI form generation**: fields, types and labels for rule-authoring UIs (read from the catalog: `catalog.ToJson()`).
+- **UI form generation**: fields, types and labels for rule-authoring UIs (read from the catalog: `catalog.ToJson()`); operand
+  descriptions and problem codes follow in 0.11 ([PRD #208](https://github.com/STotev/RuleLoom/issues/208)).
 - **Path validation / whitelisting**: reject unknown paths when a rule is saved (0.6). `RuleValidator` in #22 can't do this
   because it doesn't know an event's CLR type.
 - **Path cache**: pre-warm or bound the shared accessor cache (#15) to schema paths, possibly as a DI registration
@@ -334,8 +353,9 @@ Detail: old roadmap Phase 2.
 
 With those operators, consider **typed operands**: a base class for "value op argument" operators that declares
 operand types, e.g. `ValueOperator<string, string>`, so that conversion (`ValueConverter` with the catalog's `TemporalRules`; `false` on null or a failed conversion), `ValidateOperands`
-(field types that can't convert) and operand types in `CatalogOperator` (UIs filter operators by field type) are derived
-from the signature. `IConditionOperator` stays the low-level contract (`and` `or` `not` `changed`, and the comparisons,
+(field types that can't convert) and the operand description in `CatalogOperator` are derived from the signature. The
+description's shape is decided in 0.11 ([#219](https://github.com/STotev/RuleLoom/issues/219): what each operand accepts and
+the field types it is meant for, so UIs filter operators by field type); the base class reuses it. `IConditionOperator` stays the low-level contract (`and` `or` `not` `changed`, and the comparisons,
 whose cross-type `ValueComparer` semantics don't fit one signature). Only worth it with several users; decide in that
 batch's spec.
 
